@@ -41,13 +41,18 @@ export default function SuppliersPage() {
 
   const handleFormSubmit = async (values: SupplierFormValues) => {
     setIsSubmitting(true);
-    if (editingSupplier) {
-      await updateSupplier(editingSupplier.id, values);
-    } else {
-      await addSupplier(values);
+    try {
+      if (editingSupplier) {
+        await updateSupplier(editingSupplier.id, values);
+      } else {
+        await addSupplier(values);
+      }
+      handleCloseDialog();
+    } catch (error) {
+      console.error("Failed to submit supplier form:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
-    handleCloseDialog();
   };
 
   const handleDelete = async (supplierId: string) => {

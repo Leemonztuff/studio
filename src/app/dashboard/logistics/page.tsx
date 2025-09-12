@@ -59,12 +59,16 @@ export default function LogisticsPage() {
   }
 
   const handleFormSubmit = async (values: ShipmentUpdateInput) => {
-    if (selectedShipment) {
-      setIsSubmitting(true);
+    if (!selectedShipment) return;
+    setIsSubmitting(true);
+    try {
       await updateShipment(selectedShipment.id, values);
+      handleCloseDialog();
+    } catch (error) {
+      console.error("Failed to submit shipment form:", error);
+    } finally {
       setIsSubmitting(false);
     }
-    handleCloseDialog();
   };
 
   return (

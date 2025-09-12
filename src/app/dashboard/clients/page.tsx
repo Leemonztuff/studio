@@ -39,13 +39,19 @@ export default function ClientsPage() {
 
   const handleFormSubmit = async (values: ClientFormValues) => {
     setIsSubmitting(true);
-    if (editingClient) {
-      await updateClient(editingClient.id, values);
-    } else {
-      await addClient(values);
+    try {
+      if (editingClient) {
+        await updateClient(editingClient.id, values);
+      } else {
+        await addClient(values);
+      }
+      handleCloseDialog();
+    } catch (error) {
+      // El hook use-clients ya muestra un toast de error.
+      console.error("Failed to submit client form:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
-    handleCloseDialog();
   };
 
   const handleDelete = async (clientId: string) => {

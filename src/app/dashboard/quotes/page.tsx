@@ -64,13 +64,18 @@ export default function QuotesPage() {
 
   const handleFormSubmit = async (values: QuoteInput) => {
     setIsSubmitting(true);
-    if (editingQuote) {
-      await updateQuote(editingQuote.id, values);
-    } else {
-      await addQuote(values);
+    try {
+      if (editingQuote) {
+        await updateQuote(editingQuote.id, values);
+      } else {
+        await addQuote(values);
+      }
+      handleCloseDialog();
+    } catch (error) {
+      console.error("Failed to submit quote form:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
-    handleCloseDialog();
   };
 
   const handleDelete = async (quoteId: string) => {

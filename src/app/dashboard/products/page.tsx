@@ -41,13 +41,18 @@ export default function ProductsPage() {
 
   const handleFormSubmit = async (values: ProductFormValues) => {
     setIsSubmitting(true);
-    if (editingProduct) {
-      await updateProduct(editingProduct.id, values);
-    } else {
-      await addProduct(values);
+    try {
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, values);
+      } else {
+        await addProduct(values);
+      }
+      handleCloseDialog();
+    } catch (error) {
+      console.error("Failed to submit product form:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
-    handleCloseDialog();
   };
 
   const handleDelete = async (productId: string) => {

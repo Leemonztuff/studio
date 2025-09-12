@@ -63,13 +63,18 @@ export default function SalesPage() {
 
   const handleFormSubmit = async (values: SaleFormValues) => {
     setIsSubmitting(true);
-    if (editingSale) {
-      await updateSale(editingSale.id, values);
-    } else {
-      await addSale(values);
+    try {
+      if (editingSale) {
+        await updateSale(editingSale.id, values);
+      } else {
+        await addSale(values);
+      }
+      handleCloseDialog();
+    } catch (error) {
+      console.error("Failed to submit sale form:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
-    handleCloseDialog();
   };
 
   const handleDelete = async (saleId: string) => {

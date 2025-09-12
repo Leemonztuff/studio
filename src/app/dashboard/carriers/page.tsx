@@ -41,13 +41,18 @@ export default function CarriersPage() {
 
   const handleFormSubmit = async (values: CarrierFormValues) => {
     setIsSubmitting(true);
-    if (editingCarrier) {
-      await updateCarrier(editingCarrier.id, values);
-    } else {
-      await addCarrier(values);
+    try {
+      if (editingCarrier) {
+        await updateCarrier(editingCarrier.id, values);
+      } else {
+        await addCarrier(values);
+      }
+      handleCloseDialog();
+    } catch (error) {
+      console.error("Failed to submit carrier form:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
-    handleCloseDialog();
   };
 
   const handleDelete = async (carrierId: string) => {
