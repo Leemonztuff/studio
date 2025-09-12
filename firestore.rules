@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+  
+    // =================================
+    // REGLAS PARA LA COLECCIÓN DE USUARIOS
+    // =================================
+    match /users/{userId} {
+      // Un usuario solo puede leer y escribir en su propio documento de usuario.
+      // Nadie más puede ver la lista de roles de otros usuarios.
+      allow read, update: if request.auth.uid == userId;
+      
+      // La creación de usuarios se maneja desde una Cloud Function (o al registrarse), no directamente.
+      allow create: if request.auth.uid == userId;
+    }
+
+    // ===================================
+    // REGLAS PARA LA COLECCIÓN DE EMPRESAS
+    // ===================================
+    match /companies/{companyId} {
+      // De momento, nadie puede listar todas las empresas.
+      allow list: if false;
+
+      // Un usuario puede acceder a cualquier subcolección de una empresa
+      // si y solo si tiene un rol asignado para esa companyId en sus Custom Claims.
+      // Esta es la regla principal que garantiza el aislamiento de datos.
+      function hasCompanyRole() {
+        return request.auth.token.roles[companyId] != null;
+      }
+      
+      // La información de la empresa puede ser leída por cualquier miembro de esa empresa.
+      // Solo un admin puede modificarla.
+      match /info/{doc} {
+         allow read: if hasCompanyRole();
+         allow write: if request.auth.token.roles[companyId] == 'admin';
+      }
+
+      // Regla general para todas las subcolecciones (clientes, productos, ventas, etc.)
+      // Un usuario puede realizar operaciones CRUD si pertenece a la empresa.
+      // Esto se puede hacer más granular después.
+      match /{collection}/{docId} {
+        allow read, write, delete: if hasCompanyRole();
+      }
+      
+      // Ejemplo de regla más granular (para el futuro):
+      // Solo admins o vendedores pueden crear ventas.
+      // match /sales/{saleId} {
+      //   allow create: if request.auth.token.roles[companyId] in ['admin', 'salesperson'];
+      //   allow read, update, delete: if hasCompanyRole();
+      // }
+    }
+  }
+}
