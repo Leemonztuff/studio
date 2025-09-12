@@ -207,7 +207,7 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecciona un estado" />
-                    </Trigger>
+                    </SelectTrigger>
                   </FormControl>
                   <SelectContent>
                     <SelectItem value="pending">Pendiente</SelectItem>
