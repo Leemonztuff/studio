@@ -9,7 +9,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 const FetchCuitInfoInputSchema = z.object({
   cuit: z.string().describe('The 11-digit CUIT number of the Argentinian taxpayer to look up.'),
@@ -31,7 +31,7 @@ export async function fetchCuitInfo(input: FetchCuitInfoInput): Promise<FetchCui
 
 /**
  * Fetches data from a third-party CUIT API.
- * This function now contains the logic to call a real external service.
+ * This function now contains the logic to call a real external service (afipsdk.com).
  * 
  * @param cuit The CUIT number to look up.
  * @returns A promise that resolves to the taxpayer's data or null if not found.
@@ -39,7 +39,6 @@ export async function fetchCuitInfo(input: FetchCuitInfoInput): Promise<FetchCui
 async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput | null> {
   console.log(`Executing real API call for CUIT: ${cuit}`);
   
-  // 1. Get the API Key from environment variables for security.
   const apiKey = process.env.CUIT_API_KEY;
   if (!apiKey) {
     console.error("CUIT API Key not found in environment variables.");
@@ -47,35 +46,50 @@ async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput |
     return null; 
   }
 
-  // 2. Define the endpoint URL for the third-party service.
-  // This is an example URL, you'd replace it with the one from your chosen provider.
-  const apiUrl = `https://api.proveedor-cuit.com/v1/taxpayer/${cuit}`;
+  const apiUrl = `https://api.afipsdk.com/v1/taxpayer/${cuit}`;
 
   try {
-    // 3. Make the actual network request using fetch.
     const response = await fetch(apiUrl, {
       headers: {
-        'Authorization': `Bearer ${apiKey}`, // Common authentication method
+        'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
       }
     });
 
     if (!response.ok) {
-      // If the API returns an error (e.g., 404 Not Found, 401 Unauthorized)
       console.error(`API call failed with status: ${response.status}`);
       return null;
     }
 
-    // 4. Parse the JSON response from the API.
     const data = await response.json();
 
-    // 5. Map the fields from the API response to our internal `FetchCuitInfoOutput` schema.
-    // The field names ('razonSocial', 'domicilioFiscal', etc.) will depend on your specific provider.
+    // Mapping fields from afipsdk.com response to our schema
+    const fiscalAddress = data.address?.find((a: any) => a.type === 'FISCAL');
+    const fullAddress = fiscalAddress ? `${fiscalAddress.address}, ${fiscalAddress.locality}, ${fiscalAddress.province}` : "";
+    
+    let taxCondition = "Consumidor Final"; // Default value
+    if (data.taxes) {
+        const hasIVATax = data.taxes.some((tax: any) => tax.taxDesc.toUpperCase().includes('IVA'));
+        if (hasIVATax) {
+            taxCondition = "Responsable Inscripto";
+        } else {
+            // This is a simplification. A taxpayer could be 'Exento' or 'Monotributista'.
+            // AFIPSDK might provide a more direct field for this. For now, we'll check for Monotributo.
+            const isMonotributo = data.taxes.some((tax: any) => tax.taxDesc.toUpperCase().includes('MONOTRIBUTO'));
+            if (isMonotributo) {
+                taxCondition = "Monotributista";
+            } else if (data.taxes.length > 0) {
+                 taxCondition = "Exento";
+            }
+        }
+    }
+
+
     const mappedData: FetchCuitInfoOutput = {
-      name: data.businessName || data.fullName || data.razonSocial, // Handle different possible field names
-      taxId: data.cuit || data.taxId,
-      address: data.fiscalAddress ? `${data.fiscalAddress.street} ${data.fiscalAddress.number}, ${data.fiscalAddress.city}` : data.domicilioFiscal,
-      taxCondition: data.taxCondition || data.condicionIva,
+      name: data.name,
+      taxId: data.taxId,
+      address: fullAddress,
+      taxCondition: taxCondition,
     };
 
     return mappedData;
