@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "user-avatar-header",
+      "description": "User avatar in header",
+      "imageUrl": "https://picsum.photos/seed/10/36/36",
+      "imageHint": "person face"
+    },
+    {
+      "id": "recent-sale-1",
+      "description": "Avatar for recent sale from Olivia Martin",
+      "imageUrl": "https://picsum.photos/seed/1/36/36",
+      "imageHint": "person face"
+    },
+    {
+      "id": "recent-sale-2",
+      "description": "Avatar for recent sale from Jackson Lee",
+      "imageUrl": "https://picsum.photos/seed/2/36/36",
+      "imageHint": "person face"
+    },
+    {
+      "id": "recent-sale-3",
+      "description": "Avatar for recent sale from Isabella Nguyen",
+      "imageUrl": "https://picsum.photos/seed/3/36/36",
+      "imageHint": "person face"
+    },
+    {
+      "id": "recent-sale-4",
+      "description": "Avatar for recent sale from William Kim",
+      "imageUrl": "https://picsum.photos/seed/4/36/36",
+      "imageHint": "person face"
+    },
+    {
+      "id": "recent-sale-5",
+      "description": "Avatar for recent sale from Sofia Davis",
+      "imageUrl": "https://picsum.photos/seed/5/36/36",
+      "imageHint": "person face"
+    }
+  ]
 }

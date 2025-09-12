@@ -1,0 +1,75 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import {
+  Home,
+  Users,
+  Package,
+  ShoppingCart,
+  LineChart,
+  Briefcase,
+  Settings,
+} from 'lucide-react';
+
+import {
+  Sidebar,
+  SidebarHeader,
+  SidebarContent,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarFooter,
+} from '@/components/ui/sidebar';
+
+const menuItems = [
+  { href: '/dashboard', label: 'Dashboard', icon: Home },
+  { href: '/dashboard/sales', label: 'Ventas', icon: ShoppingCart },
+  { href: '/dashboard/products', label: 'Productos', icon: Package },
+  { href: '/dashboard/clients', label: 'Clientes', icon: Users },
+  { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
+];
+
+export default function AppSidebar() {
+  const pathname = usePathname();
+
+  return (
+    <Sidebar side="left" collapsible="icon">
+      <SidebarHeader className="p-4 justify-center">
+        <Link href="/dashboard" className="flex items-center gap-2 font-bold text-lg font-headline text-sidebar-foreground">
+          <Briefcase className="h-6 w-6 shrink-0" />
+          <span className="group-data-[collapsible=icon]:hidden">PymeWise</span>
+        </Link>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarMenu>
+          {menuItems.map((item) => (
+            <SidebarMenuItem key={item.href}>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
+                tooltip={item.label}
+              >
+                <Link href={item.href}>
+                  <item.icon />
+                  <span>{item.label}</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+        </SidebarMenu>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Ajustes">
+                    <Link href="#">
+                        <Settings />
+                        <span>Ajustes</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
