@@ -6,19 +6,36 @@ import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Briefcase } from "lucide-react";
 import { auth } from "@/lib/firebase";
-import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth";
+import React from "react";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    const checkRedirect = async () => {
+        try {
+            setIsLoading(true);
+            const result = await getRedirectResult(auth);
+            if (result) {
+                // User is signed in. onAuthStateChanged will handle the redirect to dashboard.
+            }
+        } catch (error) {
+            console.error("Error during redirect result check: ", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    checkRedirect();
+  }, []);
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-      router.push("/dashboard");
-    } catch (error) {
-      console.error("Error signing in with Google: ", error);
-    }
+    setIsLoading(true);
+    await signInWithRedirect(auth, provider);
+    // After this, the user is redirected to Google. They will be redirected back to this page.
+    // The useEffect hook will then handle the result.
   };
 
   return (
@@ -32,8 +49,8 @@ export default function LoginPage() {
             </p>
           </div>
           <div className="grid gap-4">
-            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-              Iniciar Sesión con Google
+            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
+              {isLoading ? "Iniciando sesión..." : "Iniciar Sesión con Google"}
             </Button>
           </div>
           <div className="mt-4 text-center text-sm">
