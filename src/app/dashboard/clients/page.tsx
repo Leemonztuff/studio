@@ -1,103 +1,169 @@
-import { PlusCircle, File } from "lucide-react";
+
+"use client";
+
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
 import Image from "next/image";
-import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useClients, Client } from "@/hooks/use-clients";
+import { ClientForm, ClientFormValues } from "./client-form";
+import { format } from "date-fns";
 
 export default function ClientsPage() {
+  const { clients, loading, addClient, updateClient, deleteClient } = useClients();
+  const [open, setOpen] = useState(false);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
+
+  const handleOpenDialog = (client?: Client) => {
+    setEditingClient(client || null);
+    setOpen(true);
+  };
+
+  const handleFormSubmit = async (values: ClientFormValues) => {
+    if (editingClient) {
+      await updateClient(editingClient.id, values);
+    } else {
+      await addClient(values);
+    }
+    setOpen(false);
+    setEditingClient(null);
+  };
+
+  const handleDelete = async (clientId: string) => {
+    // Optional: Add a confirmation dialog before deleting
+    await deleteClient(clientId);
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-       <div className="flex items-center">
-        <div className="ml-auto flex items-center gap-2">
+    <>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <div className="flex items-center">
+          <div className="ml-auto flex items-center gap-2">
             <Button size="sm" variant="outline" className="h-8 gap-1">
               <File className="h-3.5 w-3.5" />
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                 Exportar
               </span>
             </Button>
-            <Button size="sm" className="h-8 gap-1">
-              <PlusCircle className="h-3.5 w-3.5" />
-              <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                Añadir Cliente
-              </span>
-            </Button>
+            <DialogTrigger asChild>
+              <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()}>
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                  Añadir Cliente
+                </span>
+              </Button>
+            </DialogTrigger>
           </div>
-      </div>
-      <Tabs defaultValue="all">
-        <div className="flex items-center">
-          <TabsList>
-            <TabsTrigger value="all">Todos</TabsTrigger>
-            <TabsTrigger value="active">Activos</TabsTrigger>
-            <TabsTrigger value="inactive">Inactivos</TabsTrigger>
-          </TabsList>
         </div>
-        <TabsContent value="all">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-headline">Clientes</CardTitle>
-              <CardDescription>
-                Gestiona tus clientes y visualiza su historial de compras.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline">Clientes</CardTitle>
+            <CardDescription>
+              Gestiona tus clientes y visualiza su información de contacto.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead className="hidden md:table-cell">Teléfono</TableHead>
+                  <TableHead className="hidden md:table-cell">Registrado el</TableHead>
+                   <TableHead>
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: 3 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                      <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-8" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : clients.length > 0 ? (
+                  clients.map((client) => (
+                    <TableRow key={client.id}>
+                      <TableCell className="font-medium">{client.name}</TableCell>
+                      <TableCell>{client.email}</TableCell>
+                      <TableCell className="hidden md:table-cell">{client.phone || '-'}</TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        {client.createdAt ? format(client.createdAt.toDate(), 'dd/MM/yyyy') : '-'}
+                      </TableCell>
+                       <TableCell>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button aria-haspopup="true" size="icon" variant="ghost">
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                              <DropdownMenuItem onClick={() => handleOpenDialog(client)}>
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Editar
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(client.id)}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Eliminar
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
                   <TableRow>
-                    <TableHead className="hidden w-[100px] sm:table-cell">
-                      <span className="sr-only">Avatar</span>
-                    </TableHead>
-                    <TableHead>Nombre</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead className="hidden md:table-cell">Última Compra</TableHead>
-                    <TableHead className="hidden md:table-cell">Total Gastado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell className="hidden sm:table-cell">
-                      <Image
-                        alt="Avatar cliente"
-                        className="aspect-square rounded-md object-cover"
-                        height="48"
-                        src="https://picsum.photos/seed/c1/48/48"
-                        width="48"
-                        data-ai-hint="person face"
-                      />
+                    <TableCell colSpan={5} className="h-24 text-center">
+                       <Alert className="max-w-md mx-auto">
+                          <Users className="h-4 w-4" />
+                          <AlertTitle>No hay clientes todavía.</AlertTitle>
+                          <AlertDescription>
+                              Comienza a construir tu base de clientes haciendo clic en "Añadir Cliente".
+                          </AlertDescription>
+                      </Alert>
                     </TableCell>
-                    <TableCell className="font-medium">Liam Johnson</TableCell>
-                    <TableCell>liam@example.com</TableCell>
-                    <TableCell className="hidden md:table-cell">2023-07-12</TableCell>
-                    <TableCell className="hidden md:table-cell">$250.00</TableCell>
                   </TableRow>
-                   <TableRow>
-                    <TableCell className="hidden sm:table-cell">
-                      <Image
-                        alt="Avatar cliente"
-                        className="aspect-square rounded-md object-cover"
-                        height="48"
-                        src="https://picsum.photos/seed/c2/48/48"
-                        width="48"
-                        data-ai-hint="person face"
-                      />
-                    </TableCell>
-                    <TableCell className="font-medium">Olivia Smith</TableCell>
-                    <TableCell>olivia@example.com</TableCell>
-                    <TableCell className="hidden md:table-cell">2023-10-04</TableCell>
-                     <TableCell className="hidden md:table-cell">$150.00</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            </CardContent>
-            <CardFooter>
-              <div className="text-xs text-muted-foreground">
-                Mostrando <strong>1-10</strong> de <strong>32</strong> clientes
-              </div>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+          <CardFooter>
+            <div className="text-xs text-muted-foreground">
+              Mostrando <strong>{clients.length}</strong> de <strong>{clients.length}</strong> clientes
+            </div>
+          </CardFooter>
+        </Card>
+      </Dialog>
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader>
+            <DialogTitle className="font-headline">{editingClient ? "Editar Cliente" : "Crear Nuevo Cliente"}</DialogTitle>
+        </DialogHeader>
+        <ClientForm
+            onSubmit={handleFormSubmit}
+            defaultValues={editingClient}
+            isSaving={loading}
+        />
+      </DialogContent>
+    </>
   );
 }

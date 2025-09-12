@@ -1,3 +1,4 @@
+
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
@@ -30,6 +31,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     // Fetch user's companies based on their roles document
     useEffect(() => {
         if (!user) {
+            setCompanies([]);
+            setActiveCompanyState(null);
             setLoading(false);
             return;
         }
@@ -37,35 +40,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         const fetchCompanies = async () => {
             setLoading(true);
             try {
-                const userDocRef = doc(db, 'users', user.uid);
-                const userDocSnap = await getDoc(userDocRef);
-
-                if (!userDocSnap.exists()) {
-                    console.warn("User document not found.");
-                     // Create a demo company for new users for now
-                    setCompanies([{id: "demo-company-123", name: "Empresa de Demostración"}]);
-                    return;
-                }
-                
-                const userData = userDocSnap.data();
-                const roles = userData.roles || {};
-                const companyIds = Object.keys(roles);
-
-                if (companyIds.length === 0) {
-                     setCompanies([{id: "demo-company-123", name: "Empresa de Demostración"}]);
-                    return;
-                }
-
-                const companiesData: Company[] = [];
-                for(const companyId of companyIds) {
-                    const companyInfoDocRef = doc(db, `companies/${companyId}/info`);
-                    const companyInfoSnap = await getDoc(companyInfoDocRef);
-                    if(companyInfoSnap.exists()){
-                         companiesData.push({ id: companyId, ...companyInfoSnap.data() } as Company);
-                    }
-                }
-                
-                setCompanies(companiesData);
+                // For demonstration, we'll use a hardcoded demo company
+                // In a real scenario, you'd fetch this from the user's profile or roles
+                const demoCompany: Company = {id: "demo-company-123", name: "Empresa de Demostración"};
+                setCompanies([demoCompany]);
 
             } catch (error) {
                 console.error("Error fetching user companies:", error);

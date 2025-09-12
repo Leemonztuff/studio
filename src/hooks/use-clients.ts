@@ -1,0 +1,165 @@
+
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  doc,
+  serverTimestamp,
+  updateDoc,
+  deleteDoc,
+  Timestamp,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useCompany } from "@/hooks/use-company";
+import { useToast } from "./use-toast";
+
+// Interface for Client data coming from Firestore
+export interface Client {
+  id: string;
+  name: string;
+  taxId?: string;
+  taxCondition?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  notes?: string;
+  createdAt: Timestamp;
+  totalSpent?: number;
+  lastPurchaseDate?: Timestamp;
+}
+
+// Interface for new client data
+export type ClientInput = Omit<Client, "id" | "createdAt" | "totalSpent" | "lastPurchaseDate">;
+export type ClientUpdateInput = Partial<ClientInput>;
+
+export function useClients() {
+  const { activeCompany } = useCompany();
+  const [clients, setClients] = useState<Client[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!activeCompany) {
+      setClients([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const clientsCollectionRef = collection(db, `companies/${activeCompany.id}/clients`);
+    const q = query(clientsCollectionRef);
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const clientsData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        } as Client));
+        setClients(clientsData);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Error fetching clients:", error);
+        toast({
+          title: "Error al cargar clientes",
+          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [activeCompany, toast]);
+
+  const getClientsCollection = useCallback(() => {
+    if (!activeCompany) {
+      toast({
+        title: "Error",
+        description: "No se ha podido identificar la empresa.",
+        variant: "destructive",
+      });
+      throw new Error("No company ID available");
+    }
+    return collection(db, `companies/${activeCompany.id}/clients`);
+  }, [activeCompany, toast]);
+
+  const addClient = useCallback(
+    async (clientData: ClientInput) => {
+      try {
+        const clientsCollectionRef = getClientsCollection();
+        await addDoc(clientsCollectionRef, {
+          ...clientData,
+          createdAt: serverTimestamp(),
+          totalSpent: 0,
+        });
+        toast({
+          title: "¡Éxito!",
+          description: "El cliente se ha añadido correctamente.",
+        });
+      } catch (error) {
+        console.error("Error adding client: ", error);
+        toast({
+          title: "Error al añadir cliente",
+          description: "Hubo un problema al crear el cliente.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getClientsCollection, toast]
+  );
+
+  const updateClient = useCallback(
+    async (clientId: string, clientData: ClientUpdateInput) => {
+      try {
+        const clientsCollectionRef = getClientsCollection();
+        const clientRef = doc(clientsCollectionRef, clientId);
+        await updateDoc(clientRef, {
+          ...clientData,
+          updatedAt: serverTimestamp(),
+        });
+        toast({
+          title: "¡Éxito!",
+          description: "El cliente se ha actualizado correctamente.",
+        });
+      } catch (error) {
+        console.error("Error updating client: ", error);
+        toast({
+          title: "Error al actualizar",
+          description: "Hubo un problema al modificar el cliente.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getClientsCollection, toast]
+  );
+
+  const deleteClient = useCallback(
+    async (clientId: string) => {
+      try {
+        const clientsCollectionRef = getClientsCollection();
+        const clientRef = doc(clientsCollectionRef, clientId);
+        await deleteDoc(clientRef);
+        toast({
+          title: "Cliente Eliminado",
+          description: "El cliente ha sido eliminado correctamente.",
+        });
+      } catch (error) {
+        console.error("Error deleting client: ", error);
+        toast({
+          title: "Error al eliminar",
+          description: "Hubo un problema al eliminar el cliente.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getClientsCollection, toast]
+  );
+
+  return { clients, loading, addClient, updateClient, deleteClient };
+}

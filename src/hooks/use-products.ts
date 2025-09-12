@@ -86,7 +86,7 @@ export function useProducts() {
           description: "No se ha podido identificar la empresa.",
           variant: "destructive",
         });
-        throw new Error("No company ID available");
+        throw new Error("No active company found");
       }
       return collection(db, `companies/${activeCompany.id}/products`);
   }, [activeCompany, toast]);
