@@ -147,7 +147,30 @@ Registros de los clientes de la empresa.
 
 ---
 
-### 2.5. Ventas (`sales`)
+### 2.5. Proveedores (`suppliers`)
+
+Registros de los proveedores de la empresa.
+
+- **Colección:** `companies/{companyId}/suppliers`
+- **Documento:** `{supplierId}`
+
+#### Esquema JSON (`suppliers/{supplierId}`)
+
+```json
+{
+  "name": "string",
+  "taxId": "string",
+  "email": "string",
+  "phone": "string",
+  "address": "string",
+  "notes": "string",
+  "createdAt": "timestamp"
+}
+```
+
+---
+
+### 2.6. Ventas (`sales`)
 
 Registros de todas las ventas realizadas.
 
@@ -185,7 +208,7 @@ Registros de todas las ventas realizadas.
 
 ---
 
-### 2.6. Caja y Bancos (`cash_entries`)
+### 2.7. Caja y Bancos (`cash_entries`)
 
 Movimientos de entrada y salida de dinero.
 
@@ -233,4 +256,5 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
 
 ---
 
-Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `suppliers`, `purchases`, `quotes`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?
+Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `purchases`, `quotes`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?
+```

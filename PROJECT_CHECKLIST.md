@@ -57,9 +57,10 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Módulo de Productos/Servicios:** CRUD implementado.
 -   ✅ **Módulo de Clientes:** CRUD implementado.
 -   ✅ **Módulo de Ventas:** CRUD implementado.
+-   🔲 **Módulo de Proveedores:** En curso.
 -   🔲 **Módulo de Caja/Bancos:** Pendiente.
     -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se complete una venta o una compra.
--   🔲 **Módulos Restantes:** Proveedores, Presupuestos, Compras, Contabilidad, Órdenes de Trabajo.
+-   🔲 **Módulos Restantes:** Presupuestos, Compras, Contabilidad, Órdenes de Trabajo.
     -   **Acción:** Abordar cada módulo progresivamente, siguiendo el patrón: 1. Modelo de datos -> 2. Hook de lógica -> 3. UI del componente.
 
 ## Fase 6: Escalabilidad y Funcionalidades Avanzadas
@@ -79,3 +80,5 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   **Riesgo Medio (Deuda Técnica):** La lógica para obtener la `companyId` (`"demo-company-123"`) es un hardcodeo temporal. Aunque funciona, lo ideal es obtener las empresas reales del usuario. **Prioridad media.**
 -   **Mejora (Developer Experience):** Crear componentes genéricos para las operaciones CRUD (ej: una `DataTable` reutilizable que gestione paginación, filtros, y acciones) aceleraría enormemente el desarrollo de los módulos restantes.
 -   **Mejora (UX):** El sistema de notificaciones (`Toaster`) está implementado, pero se usa para todo. Sería ideal diferenciar entre notificaciones de éxito (transitorias) y errores críticos (que quizás requieran más atención del usuario).
+
+```

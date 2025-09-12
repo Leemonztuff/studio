@@ -9,6 +9,7 @@ import {
   LineChart,
   Briefcase,
   Settings,
+  Truck,
 } from 'lucide-react';
 
 import {
@@ -26,6 +27,7 @@ const menuItems = [
   { href: '/dashboard/sales', label: 'Ventas', icon: ShoppingCart },
   { href: '/dashboard/products', label: 'Productos', icon: Package },
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
+  { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
 
