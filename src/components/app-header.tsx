@@ -35,12 +35,12 @@ import { Skeleton } from "./ui/skeleton";
 
 const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard': 'Dashboard',
-  '/dashboard/sales': 'Ventas',
-  '/dashboard/quotes': 'Presupuestos',
+  '/dashboard/invoices': 'Facturas',
+  '/dashboard/orders': 'Pedidos',
   '/dashboard/products': 'Productos',
   '/dashboard/clients': 'Clientes',
   '/dashboard/suppliers': 'Proveedores',
-  '/dashboard/logistics': 'Logística',
+  '/dashboard/delivery-notes': 'Remitos',
   '/dashboard/carriers': 'Transportistas',
   '/dashboard/reports': 'Reportes',
   '/dashboard/settings': 'Ajustes',

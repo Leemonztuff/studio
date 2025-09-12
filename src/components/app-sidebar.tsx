@@ -11,8 +11,9 @@ import {
   Briefcase,
   Settings,
   Truck,
-  Rocket,
   FileText,
+  Rocket,
+  Receipt,
 } from 'lucide-react';
 
 import {
@@ -27,12 +28,12 @@ import {
 
 const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/dashboard/sales', label: 'Ventas', icon: ShoppingCart },
-  { href: '/dashboard/quotes', label: 'Presupuestos', icon: FileText },
+  { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingCart },
+  { href: '/dashboard/delivery-notes', label: 'Remitos', icon: Rocket },
+  { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
   { href: '/dashboard/products', label: 'Productos', icon: Package },
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
-  { href: '/dashboard/logistics', label: 'Logística', icon: Rocket },
   { href: '/dashboard/carriers', label: 'Transportistas', icon: Truck },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
