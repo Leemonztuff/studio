@@ -1,0 +1,290 @@
+
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  doc,
+  serverTimestamp,
+  updateDoc,
+  deleteDoc,
+  Timestamp,
+  getDoc,
+  runTransaction,
+  orderBy,
+  limit,
+  getDocs,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useCompany } from "@/hooks/use-company";
+import { useToast } from "./use-toast";
+
+interface OrderItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  clientId: string;
+  clientName: string;
+  date: Timestamp;
+  validUntil?: Timestamp;
+  status: "pending" | "completed" | "cancelled";
+  items: OrderItem[];
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+  notes?: string;
+  relatedInvoiceId?: string;
+}
+
+export type OrderFormValues = {
+  clientId: string;
+  date: Date;
+  validUntil?: Date;
+  items: {
+    productId: string;
+    quantity: number;
+    unitPrice: number;
+  }[];
+  notes?: string;
+};
+
+export type OrderUpdateInput = Partial<OrderFormValues>;
+
+export function useOrders() {
+  const { activeCompany } = useCompany();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const { toast } = useToast();
+
+  const getOrdersCollection = useCallback(() => {
+    if (!activeCompany) throw new Error("No active company found");
+    return collection(db, `companies/${activeCompany.id}/orders`);
+  }, [activeCompany]);
+
+  useEffect(() => {
+    if (!activeCompany) {
+      setOrders([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    const ordersCollectionRef = getOrdersCollection();
+    const q = query(ordersCollectionRef, orderBy("date", "desc"));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const ordersData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        } as Order));
+        setOrders(ordersData);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Error fetching orders:", err);
+        setError(err);
+        toast({
+          title: "Error al cargar pedidos",
+          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [activeCompany, getOrdersCollection, toast]);
+
+  const generateOrderNumber = async (): Promise<string> => {
+    const ordersCollectionRef = getOrdersCollection();
+    const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "PED-001";
+    }
+    const lastNumber = querySnapshot.docs[0].data().orderNumber;
+    const lastNum = parseInt(lastNumber.split("-")[1]);
+    const newNum = (lastNum + 1).toString().padStart(3, "0");
+    return `PED-${newNum}`;
+  };
+
+  const addOrder = useCallback(
+    async (orderData: OrderFormValues) => {
+      if (!activeCompany) throw new Error("No active company found");
+      const ordersCollectionRef = getOrdersCollection();
+
+      try {
+        await runTransaction(db, async (transaction) => {
+          const clientRef = doc(db, `companies/${activeCompany.id}/clients`, orderData.clientId);
+          const clientSnap = await transaction.get(clientRef);
+          if (!clientSnap.exists()) throw new Error("Client not found");
+          
+          const clientName = clientSnap.data().name;
+          const orderNumber = await generateOrderNumber();
+
+          let subtotal = 0;
+          const itemsPromises = orderData.items.map(async (item) => {
+            const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+            const productSnap = await transaction.get(productRef);
+            if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+            
+            subtotal += item.quantity * item.unitPrice;
+            return {
+              ...item,
+              productName: productSnap.data().name,
+            };
+          });
+
+          const items = await Promise.all(itemsPromises);
+          const taxAmount = subtotal * 0.21; // Assuming 21% tax
+          const total = subtotal + taxAmount;
+
+          const newOrder: Omit<Order, 'id'> = {
+            orderNumber,
+            clientId: orderData.clientId,
+            clientName,
+            date: Timestamp.fromDate(orderData.date),
+            status: "pending",
+            items,
+            subtotal,
+            taxAmount,
+            total,
+            notes: orderData.notes || "",
+            ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
+          };
+
+          transaction.set(doc(ordersCollectionRef), newOrder);
+        });
+
+        toast({
+          title: "¡Éxito!",
+          description: "El pedido se ha creado correctamente.",
+        });
+
+      } catch (error) {
+        console.error("Error adding order: ", error);
+        toast({
+          title: "Error al crear el pedido",
+          description: "Hubo un problema al guardar los datos.",
+          variant: "destructive",
+        });
+        throw error;
+      }
+    },
+    [getOrdersCollection, toast, activeCompany]
+  );
+  
+  const updateOrder = useCallback(
+    async (orderId: string, orderData: OrderUpdateInput) => {
+       if (!activeCompany) throw new Error("No active company found");
+      const orderRef = doc(getOrdersCollection(), orderId);
+
+      try {
+        await runTransaction(db, async (transaction) => {
+            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, orderData.clientId!);
+            const clientSnap = await transaction.get(clientRef);
+            if (!clientSnap.exists()) throw new Error("Client not found");
+
+            const clientName = clientSnap.data().name;
+
+            let subtotal = 0;
+            const itemsPromises = orderData.items!.map(async (item) => {
+                const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+                const productSnap = await transaction.get(productRef);
+                if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+                
+                subtotal += item.quantity * item.unitPrice;
+                return {
+                    ...item,
+                    productName: productSnap.data().name,
+                };
+            });
+
+            const items = await Promise.all(itemsPromises);
+            const taxAmount = subtotal * 0.21;
+            const total = subtotal + taxAmount;
+
+            const updatedData = {
+                ...orderData,
+                clientName,
+                items,
+                subtotal,
+                taxAmount,
+                total,
+                date: Timestamp.fromDate(orderData.date!),
+                ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
+                updatedAt: serverTimestamp()
+            };
+             transaction.update(orderRef, updatedData);
+        });
+        
+         toast({
+            title: "¡Éxito!",
+            description: "El pedido se ha actualizado correctamente.",
+        });
+
+      } catch(error) {
+         console.error("Error updating order: ", error);
+        toast({
+            title: "Error al actualizar",
+            description: "Hubo un problema al modificar el pedido.",
+            variant: "destructive",
+        });
+        throw error;
+      }
+    },
+    [getOrdersCollection, toast, activeCompany]
+  );
+  
+
+  const deleteOrder = useCallback(
+    async (orderId: string) => {
+      try {
+        const orderRef = doc(getOrdersCollection(), orderId);
+        await deleteDoc(orderRef);
+        toast({
+          title: "Pedido Eliminado",
+          description: "El pedido ha sido eliminado correctamente.",
+        });
+      } catch (error) {
+        console.error("Error deleting order: ", error);
+        toast({
+          title: "Error al eliminar",
+          description: "Hubo un problema al eliminar el pedido.",
+          variant: "destructive",
+        });
+        throw error;
+      }
+    },
+    [getOrdersCollection, toast]
+  );
+  
+  const getOrder = useCallback(async (orderId: string): Promise<Order | null> => {
+    try {
+        const orderRef = doc(getOrdersCollection(), orderId);
+        const docSnap = await getDoc(orderRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as Order;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting order:", error);
+        return null;
+    }
+  }, [getOrdersCollection]);
+
+  return { orders, loading, error, addOrder, updateOrder, deleteOrder, getOrder };
+}

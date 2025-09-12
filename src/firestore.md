@@ -13,9 +13,9 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - clients (colección)
   - products (colección)
   - suppliers (colección)
-  - sales (colección)
-  - quotes (colección)
-  - shipments (colección)
+  - orders (colección)
+  - delivery_notes (colección)
+  - invoices (colección)
   - carriers (colección)
   - purchases (colección)
   - cash_entries (colección)
@@ -150,7 +150,7 @@ Registros de los clientes de la empresa.
 - **Optimización y Denormalización:**
   - `totalSpent`: Se actualiza con `increment()` de Firestore cada vez que una venta se completa. Representa el gasto total histórico del cliente.
   - `lastPurchaseDate`: Se actualiza con la fecha de la venta cada vez que una venta se completa. Permite encontrar rápidamente a los clientes más recientes.
-  - Estas operaciones se realizan mediante transacciones en el backend (`useSales` hook) para garantizar la consistencia de los datos.
+  - Estas operaciones se realizan mediante transacciones en el backend (`useInvoices` hook) para garantizar la consistencia de los datos.
 
 ---
 
@@ -178,22 +178,88 @@ Registros de los proveedores de la empresa.
 
 ---
 
-### 2.6. Ventas (`sales`)
+### 2.6. Pedidos (Notas de Pedido) (`orders`)
 
-Registros de todas las ventas realizadas.
+Registros de pedidos o notas de pedido de clientes.
 
-- **Colección:** `companies/{companyId}/sales`
-- **Documento:** `{saleId}`
+- **Colección:** `companies/{companyId}/orders`
+- **Documento:** `{orderId}`
 
-#### Esquema JSON (`sales/{saleId}`)
+#### Esquema JSON (`orders/{orderId}`)
 
 ```json
 {
-  "saleNumber": "string", // Número de factura/remito
+  "orderNumber": "string",
+  "clientId": "string",
+  "clientName": "string",
+  "date": "timestamp",
+  "validUntil": "timestamp", // Fecha de vencimiento del pedido/presupuesto
+  "status": "string", // "pending" | "completed" | "cancelled" (pending: esperando remito, completed: remito generado)
+  "items": [
+    {
+      "productId": "string",
+      "productName": "string",
+      "quantity": "number",
+      "unitPrice": "number"
+    }
+  ],
+  "subtotal": "number",
+  "taxAmount": "number",
+  "total": "number",
+  "notes": "string",
+  "relatedDeliveryNoteId": "string" // ID del remito si fue generado
+}
+```
+
+---
+
+### 2.7. Remitos (`delivery_notes`)
+
+Registros de los despachos de mercadería asociados a los pedidos.
+
+- **Colección:** `companies/{companyId}/delivery_notes`
+- **Documento:** `{deliveryNoteId}`
+
+#### Esquema JSON (`delivery_notes/{deliveryNoteId}`)
+
+```json
+{
+  "deliveryNoteNumber": "string", // ej. REM-001
+  "orderId": "string",
+  "orderNumber": "string",
+  "clientId": "string",
+  "clientName": "string",
+  "shippingAddress": "string",
+  "carrierId": "string",
+  "carrierName": "string",
+  "trackingNumber": "string",
+  "status": "string", // "pending" | "in_transit" | "delivered" | "cancelled"
+  "dispatchDate": "timestamp",
+  "estimatedDeliveryDate": "timestamp",
+  "notes": "string",
+  "createdAt": "timestamp",
+  "relatedInvoiceId": "string" // ID de la factura si fue generada
+}
+```
+
+---
+
+### 2.8. Facturas de Venta (`invoices`)
+
+Registros de todas las facturas emitidas para cobranza.
+
+- **Colección:** `companies/{companyId}/invoices`
+- **Documento:** `{invoiceId}`
+
+#### Esquema JSON (`invoices/{invoiceId}`)
+
+```json
+{
+  "invoiceNumber": "string", // ej. FAC-001
   "clientId": "string",
   "clientName": "string", // Denormalizado para visualización rápida
   "date": "timestamp",
-  "status": "string", // "completed", "pending", "cancelled"
+  "status": "string", // "pending", "paid", "cancelled"
   "items": [
     {
       "productId": "string",
@@ -208,74 +274,12 @@ Registros de todas las ventas realizadas.
   "total": "number",
   "paymentMethod": "string", // "cash", "credit_card", "bank_transfer"
   "sellerId": "string", // UID del vendedor
-  "pdfUrl": "string" // URL al PDF de la venta en Firebase Storage
+  "orderId": "string", // Opcional, si viene de un pedido
+  "deliveryNoteId": "string" // Opcional, si viene de un remito
 }
 ```
 
-- **Optimización:** Denormalizar `clientName` y `productName`/`type` en los ítems evita tener que hacer `joins` (lecturas adicionales) al listar o ver una venta. Los totales se pre-calculan y guardan para no tener que sumarlos en cada lectura.
-
----
-
-### 2.7. Presupuestos (`quotes`)
-
-Registros de presupuestos o cotizaciones enviadas a clientes.
-
-- **Colección:** `companies/{companyId}/quotes`
-- **Documento:** `{quoteId}`
-
-#### Esquema JSON (`quotes/{quoteId}`)
-
-```json
-{
-  "quoteNumber": "string",
-  "clientId": "string",
-  "clientName": "string",
-  "date": "timestamp",
-  "validUntil": "timestamp", // Fecha de vencimiento del presupuesto
-  "status": "string", // "draft" | "sent" | "accepted" | "rejected"
-  "items": [
-    {
-      "productId": "string",
-      "productName": "string",
-      "quantity": "number",
-      "unitPrice": "number"
-    }
-  ],
-  "subtotal": "number",
-  "taxAmount": "number",
-  "total": "number",
-  "notes": "string",
-  "relatedSaleId": "string" // ID de la venta si fue aceptado y convertido
-}
-```
-
----
-
-### 2.8. Envíos (`shipments`)
-
-Registros de los despachos de mercadería asociados a las ventas.
-
-- **Colección:** `companies/{companyId}/shipments`
-- **Documento:** `{shipmentId}`
-
-#### Esquema JSON (`shipments/{shipmentId}`)
-
-```json
-{
-  "saleId": "string",
-  "saleNumber": "string",
-  "clientId": "string",
-  "clientName": "string",
-  "shippingAddress": "string",
-  "transportCompany": "string", // Se convertirá en transportCompanyId
-  "trackingNumber": "string",
-  "status": "string", // "pending" | "in_transit" | "delivered" | "cancelled"
-  "dispatchDate": "timestamp",
-  "estimatedDeliveryDate": "timestamp",
-  "notes": "string",
-  "createdAt": "timestamp"
-}
-```
+- **Optimización:** Denormalizar `clientName` y `productName`/`type` en los ítems evita tener que hacer `joins` (lecturas adicionales) al listar o ver una factura. Los totales se pre-calculan y guardan.
 
 ---
 
@@ -302,7 +306,6 @@ Empresas de transporte con las que trabaja la pyme.
 
 ---
 
-
 ### 2.10. Caja y Bancos (`cash_entries`)
 
 Movimientos de entrada y salida de dinero.
@@ -320,7 +323,7 @@ Movimientos de entrada y salida de dinero.
   "amount": "number", // Siempre positivo, el tipo define la operación
   "category": "string", // "Venta", "Compra", "Sueldo", "Servicios"
   "paymentMethod": "string", // "cash", "bank_transfer", etc.
-  "relatedDocId": "string", // Opcional, ID de la venta o compra relacionada
+  "relatedDocId": "string", // Opcional, ID de la factura o compra relacionada
   "balance": "number" // Saldo acumulado *después* de esta transacción
 }
 ```
@@ -333,30 +336,30 @@ Movimientos de entrada y salida de dinero.
 
 Para que las consultas complejas y el ordenamiento sean eficientes, se necesitarán los siguientes índices compuestos en Firestore. Deben crearse desde la consola de Firebase o definirse en `firestore.indexes.json`.
 
-1.  **Ventas por Cliente y Fecha:** Para ver el historial de un cliente.
-    - **Colección:** `sales`
+1.  **Facturas por Cliente y Fecha:**
+    - **Colección:** `invoices`
     - **Campos:** `clientId` (ascendente), `date` (descendente)
 
-2.  **Ventas por Estado y Fecha:** Para filtrar ventas pendientes, canceladas, etc.
-    - **Colección:** `sales`
+2.  **Facturas por Estado y Fecha:**
+    - **Colección:** `invoices`
     - **Campos:** `status` (ascendente), `date` (descendente)
 
-3.  **Presupuestos por Estado y Fecha:**
-    - **Colección:** `quotes`
+3.  **Pedidos por Estado y Fecha:**
+    - **Colección:** `orders`
     - **Campos:** `status` (ascendente), `date` (descendente)
 
-4.  **Movimientos de Caja por Fecha:** Para obtener el balance mensual/diario.
+4.  **Movimientos de Caja por Fecha:**
     - **Colección:** `cash_entries`
     - **Campos:** `date` (descendente)
 
-5.  **Productos por Estado y Nombre:** Para listar productos activos y ordenarlos.
+5.  **Productos por Estado y Nombre:**
     - **Colección:** `products`
     - **Campos:** `status` (ascendente), `name` (ascendente)
 
-6.  **Envíos por Estado y Fecha:** Para filtrar envíos por su estado.
-    - **Colección:** `shipments`
+6.  **Remitos por Estado y Fecha:**
+    - **Colección:** `delivery_notes`
     - **Campos:** `status` (ascendente), `dispatchDate` (descendente)
 
 ---
 
-Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `purchases`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?
+Este modelo de datos proporciona una base sólida y escalable, reflejando un flujo de negocio realista.

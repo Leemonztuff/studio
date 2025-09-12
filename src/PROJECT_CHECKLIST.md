@@ -8,7 +8,7 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 ## Fase 1: Arquitectura y Configuración Base
 
 -   ✅ **Configuración de Next.js con App Router:** El proyecto está inicializado y sigue las mejores prácticas de Next.js 14+.
--   ✅ **Integración con Firebase (SDK v9+):** Se ha configurado el fichero `src/lib/firebase.ts` para la conexión.
+-   ✅ **Integración con Firebase (SDK v9+):** Se ha configurado el fichero `src/lib/firebase.ts` para la conexión, incluyendo persistencia offline.
 -   ✅ **Estructura de Ficheros y Alias:** El proyecto está organizado con carpetas (`components`, `lib`, `hooks`, `app`) y alias de ruta (`@/*`).
 -   ✅ **Estrategia Multi-empresa:** Definida en `firestore.md`. Se basa en el aislamiento de datos por `companyId` en las rutas de Firestore.
 -   ✅ **Variables de Entorno:** Se ha centralizado la configuración de Firebase en un fichero `.env.local` para mayor seguridad y flexibilidad entre entornos.
@@ -21,11 +21,11 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Modelo para `companies`:** Definido.
 -   ✅ **Modelo para `products`:** Definido e implementado.
 -   ✅ **Modelo para `clients`:** Definido e implementado.
--   ✅ **Modelo para `sales`:** Definido e implementado.
 -   ✅ **Modelo para `suppliers`:** Definido e implementado.
--   ✅ **Modelo para `shipments`:** Definido e implementado.
--   ✅ **Modelo para `quotes` (Presupuestos):** Definido e implementado.
 -   ✅ **Modelo para `carriers` (Transportistas):** Definido e implementado.
+-   ✅ **Modelo para `orders` (Pedidos):** Definido e implementado.
+-   ✅ **Modelo para `delivery_notes` (Remitos):** Definido e implementado.
+-   ✅ **Modelo para `invoices` (Facturas):** Definido e implementado.
 -   🔲 **Modelos Pendientes:** Aún falta por detallar y/o implementar los esquemas para el resto de los módulos.
     -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
 -   🔲 **Índices de Firestore:** Se han recomendado en `firestore.md`, pero deben ser creados en la consola de Firebase.
@@ -36,17 +36,16 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Setup de `shadcn/ui` y Tailwind CSS:** El sistema de diseño está configurado y funcionando.
 -   ✅ **Layout Principal del Dashboard:** Creado con menú lateral (`AppSidebar`) y cabecera (`AppHeader`).
 -   ✅ **Página de Dashboard (`/dashboard`):** Implementada con KPIs y gráficos de ejemplo.
--   ✅ **Módulo de Productos (UI):** CRUD completo implementado con formularios modales.
--   ✅ **Módulo de Clientes (UI):** CRUD completo implementado con formularios modales.
--   ✅ **Módulo de Ventas (UI):** CRUD completo implementado con formularios modales.
+-   ✅ **Módulo de Productos (UI):** CRUD completo implementado con formularios modales responsivos.
+-   ✅ **Módulo de Clientes (UI):** CRUD completo implementado con formularios modales responsivos.
 -   ✅ **Módulo de Proveedores (UI):** CRUD completo implementado con formularios modales y búsqueda.
--   ✅ **Módulo de Logística (UI):** Implementado con gestión de estado de envíos.
 -   ✅ **Módulo de Transportistas (UI):** CRUD completo implementado con formularios modales y búsqueda.
--   ✅ **Módulo de Presupuestos (UI):** CRUD completo implementado con conversión a venta.
+-   ✅ **Módulo de Pedidos (UI):** CRUD completo implementado con conversión a remito.
+-   ✅ **Módulo de Remitos (UI):** Implementado con gestión de estado de envíos.
+-   ✅ **Módulo de Facturas (UI):** CRUD completo implementado.
+-   ✅ **Manejo de Errores y Estados Vacíos:** Implementado un sistema de alertas en las tablas para comunicar errores de carga o la ausencia de datos.
 -   🔲 **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
     -   **Acción:** Diseñar y construir las páginas para `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
--   🔲 **Consistencia en Formularios y Tablas:** Estandarizar la gestión de estados (carga, vacío, error) en todos los módulos.
-    -   **Acción:** Crear componentes genéricos reutilizables para tablas (`DataTable`) y formularios para acelerar el desarrollo de nuevos módulos.
 -   ⚠️ **Adaptabilidad de Marca (Theming):** Aunque el diseño es minimalista, no hay un mecanismo para que cada empresa personalice colores o logos.
     -   **Acción:** Explorar la posibilidad de almacenar preferencias de tema en `companies/{companyId}/info` y cargarlas dinámicamente en `globals.css`.
 
@@ -64,13 +63,14 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 ## Fase 5: Módulos de Negocio
 
 -   ✅ **Módulo de Productos/Servicios:** CRUD implementado.
--   ✅ **Módulo de Clientes:** CRUD implementado y enlazado a la creación de ventas.
--   ✅ **Módulo de Ventas:** CRUD implementado con gestión de stock y actualización de datos de cliente.
+-   ✅ **Módulo de Clientes:** CRUD implementado y enlazado a la creación de pedidos y facturas.
 -   ✅ **Módulo de Proveedores:** CRUD implementado con búsqueda.
--   ✅ **Módulo de Logística:** Implementado y enlazado a la creación de ventas.
--   ✅ **Módulo de Presupuestos:** CRUD implementado y enlazado a la creación de ventas.
+-   ✅ **Módulo de Transportistas:** CRUD implementado e integrado con remitos.
+-   ✅ **Flujo Pedido -> Remito:** Implementado. Desde un pedido pendiente se puede generar un remito, lo cual actualiza el estado del pedido a "completado".
+-   ✅ **Flujo de Facturación:** Implementado, por ahora de forma manual. El stock se descuenta al marcar una factura como "pagada".
+-   🔲 **Flujo Remito -> Factura:** Pendiente. Se debe poder generar una factura a partir de uno o varios remitos.
 -   🔲 **Módulo de Caja/Bancos:** Pendiente.
-    -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se complete una venta o una compra.
+    -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se marque una factura como pagada.
 -   🔲 **Módulos Restantes:** Compras, Contabilidad, Órdenes de Trabajo.
     -   **Acción:** Abordar cada módulo progresivamente, siguiendo el patrón: 1. Modelo de datos -> 2. Hook de lógica -> 3. UI del componente.
 
@@ -78,7 +78,7 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 
 -   ✅ **Estrategias de Escalabilidad Definidas:** El documento `architecture.md` ya contiene una excelente hoja de ruta teórica.
 -   🔲 **Exportación a PDF/Excel:** Pendiente.
-    -   **Acción:** Implementar una Cloud Function con `Puppeteer` para generar PDFs de facturas/presupuestos a partir de una plantilla HTML. Para Excel, usar una librería como `xlsx` en el cliente para exportaciones simples.
+    -   **Acción:** Implementar una Cloud Function con `Puppeteer` para generar PDFs de facturas/pedidos a partir de una plantilla HTML. Para Excel, usar una librería como `xlsx` en el cliente para exportaciones simples.
 -   🔲 **Pasarelas de Pago:** Pendiente.
     -   **Acción:** Integrar el SDK de MercadoPago, creando una Cloud Function `crearPreferenciaDePago` y un webhook para confirmar los pagos.
 -   🔲 **Backups y Restauración:** Pendiente.
@@ -89,5 +89,4 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 ## Riesgos Detectados y Mejoras Recomendadas
 
 -   **Mejora (Developer Experience):** Crear componentes genéricos para las operaciones CRUD (ej: una `DataTable` reutilizable que gestione paginación, filtros, y acciones) aceleraría enormemente el desarrollo de los módulos restantes.
--   **Mejora (UX):** El sistema de notificaciones (`Toaster`) está implementado, pero se usa para todo. Sería ideal diferenciar entre notificaciones de éxito (transitorias) y errores críticos (que quizás requieran más atención del usuario).
-
+-   **Mejora (UX):** El sistema de notificaciones (`Toaster`) está implementado. Sería ideal refinarlo para diferenciar entre notificaciones de éxito, informativas y errores críticos.

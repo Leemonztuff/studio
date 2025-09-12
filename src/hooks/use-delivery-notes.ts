@@ -1,0 +1,210 @@
+
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  doc,
+  serverTimestamp,
+  updateDoc,
+  deleteDoc,
+  Timestamp,
+  writeBatch,
+  getDocs,
+  limit,
+  orderBy,
+  runTransaction
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useCompany } from "@/hooks/use-company";
+import { useToast } from "./use-toast";
+import { Order } from "./use-orders";
+
+export interface DeliveryNote {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  deliveryNoteNumber: string;
+  clientId: string;
+  clientName: string;
+  shippingAddress: string;
+  carrierId?: string;
+  carrierName?: string;
+  trackingNumber?: string;
+  status: "pending" | "in_transit" | "delivered" | "cancelled";
+  dispatchDate?: Timestamp;
+  estimatedDeliveryDate?: Timestamp;
+  notes?: string;
+  createdAt: Timestamp;
+}
+
+export type DeliveryNoteStatusUpdateInput = {
+    status: DeliveryNote['status'];
+    dispatchDate?: Date;
+    estimatedDeliveryDate?: Date;
+    carrierId?: string;
+    trackingNumber?: string;
+    notes?: string;
+};
+
+export function useDeliveryNotes() {
+  const { activeCompany } = useCompany();
+  const [deliveryNotes, setDeliveryNotes] = useState<DeliveryNote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+  const { toast } = useToast();
+
+  const getDeliveryNotesCollection = useCallback(() => {
+    if (!activeCompany) throw new Error("No active company found");
+    return collection(db, `companies/${activeCompany.id}/delivery_notes`);
+  }, [activeCompany]);
+
+  useEffect(() => {
+    if (!activeCompany) {
+      setDeliveryNotes([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    const deliveryNotesCollectionRef = getDeliveryNotesCollection();
+    const q = query(deliveryNotesCollectionRef);
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const notesData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        } as DeliveryNote));
+        setDeliveryNotes(notesData);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Error fetching delivery notes:", err);
+        setError(err);
+        toast({
+          title: "Error al cargar remitos",
+          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [activeCompany, getDeliveryNotesCollection, toast]);
+
+  const generateDeliveryNoteNumber = async (): Promise<string> => {
+    const deliveryNotesCollectionRef = getDeliveryNotesCollection();
+    const q = query(deliveryNotesCollectionRef, orderBy("deliveryNoteNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "REM-001";
+    }
+    const lastNumber = querySnapshot.docs[0].data().deliveryNoteNumber;
+    const lastNum = parseInt(lastNumber.split("-")[1]);
+    const newNum = (lastNum + 1).toString().padStart(3, "0");
+    return `REM-${newNum}`;
+  };
+
+  const createDeliveryNoteFromOrder = useCallback(
+    async (order: Order) => {
+      if (!activeCompany) throw new Error("No active company found");
+
+      try {
+        await runTransaction(db, async (transaction) => {
+            const orderRef = doc(db, `companies/${activeCompany.id}/orders`, order.id);
+            const orderSnap = await transaction.get(orderRef);
+            if (!orderSnap.exists() || orderSnap.data().status !== 'pending') {
+                throw new Error("El pedido ya no está disponible para generar un remito.");
+            }
+            
+            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, order.clientId);
+            const clientSnap = await transaction.get(clientRef);
+            if (!clientSnap.exists()) throw new Error("Client not found");
+
+            const deliveryNoteNumber = await generateDeliveryNoteNumber();
+
+            const newDeliveryNote: Omit<DeliveryNote, 'id'> = {
+                orderId: order.id,
+                orderNumber: order.orderNumber,
+                deliveryNoteNumber,
+                clientId: order.clientId,
+                clientName: order.clientName,
+                shippingAddress: clientSnap.data().address || "Dirección no especificada",
+                status: "pending",
+                createdAt: serverTimestamp() as Timestamp,
+            };
+
+            const deliveryNotesCollectionRef = getDeliveryNotesCollection();
+            transaction.set(doc(deliveryNotesCollectionRef), newDeliveryNote);
+            transaction.update(orderRef, { status: 'completed' });
+        });
+
+        toast({
+            title: "¡Remito Generado!",
+            description: `Se ha creado el remito para el pedido ${order.orderNumber}.`,
+        });
+
+      } catch (error: any) {
+        console.error("Error creating delivery note from order: ", error);
+        toast({
+          title: "Error al generar el remito",
+          description: error.message || "Hubo un problema al procesar la solicitud.",
+          variant: "destructive",
+        });
+      }
+    },
+    [activeCompany, getDeliveryNotesCollection, toast]
+  );
+  
+  const updateDeliveryNoteStatus = useCallback(
+    async (deliveryNoteId: string, data: DeliveryNoteStatusUpdateInput) => {
+        if (!activeCompany) throw new Error("No active company found");
+        const deliveryNoteRef = doc(getDeliveryNotesCollection(), deliveryNoteId);
+
+        try {
+            await runTransaction(db, async (transaction) => {
+                let carrierName;
+                if (data.carrierId) {
+                    const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
+                    const carrierSnap = await transaction.get(carrierRef);
+                    if (!carrierSnap.exists()) throw new Error("Carrier not found");
+                    carrierName = carrierSnap.data().name;
+                }
+
+                const updateData: any = {
+                    ...data,
+                    ...(carrierName && { carrierName }),
+                    ...(data.dispatchDate && { dispatchDate: Timestamp.fromDate(data.dispatchDate) }),
+                    ...(data.estimatedDeliveryDate && { estimatedDeliveryDate: Timestamp.fromDate(data.estimatedDeliveryDate) }),
+                    updatedAt: serverTimestamp(),
+                };
+                
+                transaction.update(deliveryNoteRef, updateData);
+            });
+            
+            toast({
+                title: "¡Éxito!",
+                description: "El estado del remito se ha actualizado correctamente.",
+            });
+        } catch (error) {
+             console.error("Error updating delivery note status: ", error);
+            toast({
+                title: "Error al actualizar",
+                description: "Hubo un problema al modificar el estado del remito.",
+                variant: "destructive",
+            });
+            throw error;
+        }
+    },
+    [getDeliveryNotesCollection, toast, activeCompany]
+  );
+
+  return { deliveryNotes, loading, error, createDeliveryNoteFromOrder, updateDeliveryNoteStatus };
+}
