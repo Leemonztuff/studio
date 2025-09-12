@@ -14,7 +14,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - products (colección)
   - suppliers (colección)
   - sales (colección)
-  - shipments (colección) // NUEVO
+  - shipments (colección)
   - purchases (colección)
   - cash_entries (colección)
   - work_orders (colección)
@@ -145,7 +145,10 @@ Registros de los clientes de la empresa.
 }
 ```
 
-- **Optimización:** `totalSpent` y `lastPurchaseDate` son campos denormalizados. Se actualizan mediante Cloud Functions cada vez que se registra una nueva venta para este cliente, evitando cálculos costosos en lecturas.
+- **Optimización y Denormalización:**
+  - `totalSpent`: Se actualiza con `increment()` de Firestore cada vez que una venta se completa. Representa el gasto total histórico del cliente.
+  - `lastPurchaseDate`: Se actualiza con la fecha de la venta cada vez que una venta se completa. Permite encontrar rápidamente a los clientes más recientes.
+  - Estas operaciones se realizan mediante transacciones en el backend (`useSales` hook) para garantizar la consistencia de los datos.
 
 ---
 
@@ -195,7 +198,7 @@ Registros de todas las ventas realizadas.
       "productName": "string",
       "quantity": "number",
       "unitPrice": "number",
-      "taxRate": "number"
+      "type": "string" // "product" | "service", denormalizado del producto
     }
   ],
   "subtotal": "number",
@@ -207,11 +210,11 @@ Registros de todas las ventas realizadas.
 }
 ```
 
-- **Optimización:** Denormalizar `clientName` evita tener que hacer un `join` (lectura adicional) al listar ventas. Los totales (`subtotal`, `taxAmount`, `total`) se pre-calculan y guardan para no tener que sumarlos en cada lectura.
+- **Optimización:** Denormalizar `clientName` y `productName`/`type` en los ítems evita tener que hacer `joins` (lecturas adicionales) al listar o ver una venta. Los totales se pre-calculan y guardan para no tener que sumarlos en cada lectura.
 
 ---
 
-### 2.7. Envíos (`shipments`) - ¡NUEVO!
+### 2.7. Envíos (`shipments`)
 
 Registros de los despachos de mercadería asociados a las ventas.
 
@@ -261,7 +264,7 @@ Movimientos de entrada y salida de dinero.
 }
 ```
 
-- **Optimización:** El campo `balance` representa el saldo de la caja *en ese momento*. Para obtener el saldo actual, solo necesitamos leer el último documento ordenado por fecha. Esto es mucho más eficiente que sumar todos los movimientos cada vez. Se mantiene con Cloud Functions.
+- **Optimización:** El campo `balance` representa el saldo de la caja *en ese momento*. Para obtener el saldo actual, solo necesitamos leer el último documento ordenado por fecha. Esto es mucho más eficiente que sumar todos los movimientos cada vez. Se mantiene con Cloud Functions o transacciones.
 
 ---
 
@@ -283,7 +286,7 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
 
 4.  **Productos por Estado y Nombre:** Para listar productos activos y ordenarlos.
     - **Colección:** `products`
-    -_ **Campos:** `status` (ascendente), `name` (ascendente)
+    - **Campos:** `status` (ascendente), `name` (ascendente)
 
 5.  **Envíos por Estado y Fecha:** Para filtrar envíos por su estado.
     - **Colección:** `shipments`

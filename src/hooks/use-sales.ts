@@ -15,6 +15,7 @@ import {
   orderBy,
   getDoc,
   writeBatch,
+  increment,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -33,7 +34,7 @@ export interface SaleItem {
   type: 'product' | 'service'; // To know if it should generate a shipment
 }
 
-export interface SaleItemInput extends Omit<SaleItem, 'productName' | 'type'> {}
+export interface SaleItemInput extends Omit<SaleItem, 'productName' | 'unitPrice' | 'type'> {}
 
 // Interface for Sale data coming from Firestore
 export interface Sale {
@@ -63,6 +64,22 @@ export interface SaleInput {
 }
 
 export type SaleUpdateInput = Partial<SaleInput>;
+
+// Helper to manage stock updates within a transaction
+const manageStockUpdates = async (
+    batch: any,
+    companyId: string,
+    items: SaleItem[],
+    operation: 'decrease' | 'increase'
+) => {
+    const multiplier = operation === 'decrease' ? -1 : 1;
+    for (const item of items) {
+        if (item.type === 'product') {
+            const productRef = doc(db, `companies/${companyId}/products`, item.productId);
+            batch.update(productRef, { stock: increment(item.quantity * multiplier) });
+        }
+    }
+};
 
 export function useSales() {
   const { activeCompany } = useCompany();
@@ -118,23 +135,23 @@ export function useSales() {
   }, [activeCompany, toast, getCollectionRef]);
 
   // Helper to get client details
-  const getClientDetails = async (clientId: string): Promise<Client | null> => {
+  const getClientDetails = async (clientId: string): Promise<Client & { id: string } | null> => {
       if (!activeCompany) return null;
       const clientDocRef = doc(db, `companies/${activeCompany.id}/clients`, clientId);
       const clientDoc = await getDoc(clientDocRef);
-      return clientDoc.exists() ? clientDoc.data() as Client : null;
+      return clientDoc.exists() ? { id: clientDoc.id, ...clientDoc.data() } as Client & { id: string } : null;
   }
 
   // Helper to get product details
-  const getProductDetails = async (productId: string): Promise<Product | null> => {
+  const getProductDetails = async (productId: string): Promise<Product & { id: string } | null> => {
     if(!activeCompany) return null;
     const productDocRef = doc(db, `companies/${activeCompany.id}/products`, productId);
     const productDoc = await getDoc(productDocRef);
-    return productDoc.exists() ? productDoc.data() as Product : null;
+    return productDoc.exists() ? { id: productDoc.id, ...productDoc.data() } as Product & { id: string } : null;
   }
 
   // Helper function to create a shipment if needed
-  const createShipmentIfNeeded = async (sale: Sale) => {
+  const createShipmentIfNeeded = async (batch: any, sale: Sale, companyId: string) => {
       const hasPhysicalProducts = sale.items.some(item => item.type === 'product');
       if (sale.status !== 'completed' || !hasPhysicalProducts) {
           return;
@@ -143,8 +160,10 @@ export function useSales() {
       const clientDetails = await getClientDetails(sale.clientId);
       if (!clientDetails) return;
 
-      const shipmentsCollectionRef = getCollectionRef("shipments");
-      await addDoc(shipmentsCollectionRef, {
+      const shipmentsCollectionRef = collection(db, `companies/${companyId}/shipments`);
+      const newShipmentRef = doc(shipmentsCollectionRef); // Create a new ref for the shipment
+
+      batch.set(newShipmentRef, {
           saleId: sale.id,
           saleNumber: `VTA-${sale.id.substring(0, 5).toUpperCase()}`, // Example sale number
           clientId: sale.clientId,
@@ -166,9 +185,11 @@ export function useSales() {
 
   const addSale = useCallback(
     async (saleData: SaleInput) => {
+      if (!activeCompany) return;
       setLoading(true);
+      const batch = writeBatch(db);
+      
       try {
-        const batch = writeBatch(db);
         const salesCollectionRef = getCollectionRef("sales");
         const newSaleRef = doc(salesCollectionRef);
 
@@ -205,10 +226,22 @@ export function useSales() {
         };
 
         batch.set(newSaleRef, { ...newSale, createdAt: serverTimestamp() });
+        
+        // --- Integrations ---
+        if (newSale.status === 'completed') {
+          // 1. Update stock
+          await manageStockUpdates(batch, activeCompany.id, newSale.items, 'decrease');
+          // 2. Update client aggregate data
+          const clientRef = doc(db, `companies/${activeCompany.id}/clients`, newSale.clientId);
+          batch.update(clientRef, {
+              totalSpent: increment(total),
+              lastPurchaseDate: newSale.date,
+          });
+          // 3. Create shipment if needed
+          await createShipmentIfNeeded(batch, { ...newSale, id: newSaleRef.id }, activeCompany.id);
+        }
+        
         await batch.commit();
-
-        // Now create shipment with the final sale data
-        await createShipmentIfNeeded({ ...newSale, id: newSaleRef.id });
 
         toast({
           title: "¡Éxito!",
@@ -218,26 +251,32 @@ export function useSales() {
         console.error("Error adding sale: ", error);
         toast({
           title: "Error al añadir venta",
-          description: "Hubo un problema al crear la venta.",
+          description: "Hubo un problema al crear la venta. El stock no fue modificado.",
           variant: "destructive",
         });
       } finally {
         setLoading(false);
       }
     },
-    [getCollectionRef, toast]
+    [getCollectionRef, toast, activeCompany]
   );
 
   const updateSale = useCallback(
     async (saleId: string, saleData: SaleUpdateInput) => {
+       if (!activeCompany) return;
        setLoading(true);
+       const batch = writeBatch(db);
+
       try {
         const salesCollectionRef = getCollectionRef("sales");
         const saleRef = doc(salesCollectionRef, saleId);
-        
+        const originalSaleSnap = await getDoc(saleRef);
+        if (!originalSaleSnap.exists()) throw new Error("Sale not found");
+        const originalSale = originalSaleSnap.data() as Sale;
+
         const updatePayload: any = { ...saleData };
 
-        if (saleData.clientId) {
+        if (saleData.clientId && saleData.clientId !== originalSale.clientId) {
             const clientDetails = await getClientDetails(saleData.clientId);
             if (!clientDetails) throw new Error("Client not found");
             updatePayload.clientName = clientDetails.name;
@@ -269,14 +308,40 @@ export function useSales() {
             updatePayload.date = Timestamp.fromDate(saleData.date);
         }
 
-        await updateDoc(saleRef, {
-          ...updatePayload,
-          updatedAt: serverTimestamp(),
-        });
+        batch.update(saleRef, { ...updatePayload, updatedAt: serverTimestamp() });
+        
+        const finalSaleData = { ...originalSale, ...updatePayload, id: saleId } as Sale;
 
-        const updatedSaleDoc = await getDoc(saleRef);
-        const finalSaleData = { id: saleId, ...updatedSaleDoc.data() } as Sale;
-        await createShipmentIfNeeded(finalSaleData);
+        // --- Stock and Client Data Integration on Status Change ---
+        const newStatus = saleData.status;
+        const oldStatus = originalSale.status;
+
+        if (newStatus && newStatus !== oldStatus) {
+            // Case 1: From PENDING/CANCELLED to COMPLETED -> Decrease stock
+            if (newStatus === 'completed') {
+                await manageStockUpdates(batch, activeCompany.id, finalSaleData.items, 'decrease');
+                
+                const clientRef = doc(db, `companies/${activeCompany.id}/clients`, finalSaleData.clientId);
+                batch.update(clientRef, {
+                    totalSpent: increment(finalSaleData.total),
+                    lastPurchaseDate: finalSaleData.date,
+                });
+                await createShipmentIfNeeded(batch, finalSaleData, activeCompany.id);
+            }
+            // Case 2: From COMPLETED to CANCELLED/PENDING -> Increase stock
+            else if (oldStatus === 'completed') {
+                await manageStockUpdates(batch, activeCompany.id, originalSale.items, 'increase');
+                
+                const clientRef = doc(db, `companies/${activeCompany.id}/clients`, originalSale.clientId);
+                batch.update(clientRef, {
+                    totalSpent: increment(-originalSale.total)
+                });
+                // Note: We don't delete the shipment, it should be manually cancelled.
+            }
+        }
+
+
+        await batch.commit();
 
         toast({
           title: "¡Éxito!",
@@ -286,25 +351,41 @@ export function useSales() {
         console.error("Error updating sale: ", error);
         toast({
           title: "Error al actualizar",
-          description: "Hubo un problema al modificar la venta.",
+          description: "Hubo un problema al modificar la venta. El stock no ha sido afectado.",
           variant: "destructive",
         });
       } finally {
           setLoading(false);
       }
     },
-    [getCollectionRef, toast]
+    [getCollectionRef, toast, activeCompany]
   );
 
   const deleteSale = useCallback(
     async (saleId: string) => {
+      // Important: Deleting a sale should revert stock if it was completed.
+      if (!activeCompany) return;
+      const batch = writeBatch(db);
       try {
         const salesCollectionRef = getCollectionRef("sales");
         const saleRef = doc(salesCollectionRef, saleId);
-        await deleteDoc(saleRef);
+        const saleSnap = await getDoc(saleRef);
+        if (!saleSnap.exists()) throw new Error("Sale not found");
+        const saleToDelete = saleSnap.data() as Sale;
+
+        // If the sale was completed, revert stock and client data
+        if (saleToDelete.status === 'completed') {
+            await manageStockUpdates(batch, activeCompany.id, saleToDelete.items, 'increase');
+            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, saleToDelete.clientId);
+            batch.update(clientRef, { totalSpent: increment(-saleToDelete.total) });
+        }
+        
+        batch.delete(saleRef);
+        await batch.commit();
+        
         toast({
           title: "Venta Eliminada",
-          description: "La venta ha sido eliminada correctamente.",
+          description: "La venta ha sido eliminada y el stock ha sido ajustado si fue necesario.",
         });
       } catch (error) {
         console.error("Error deleting sale: ", error);
@@ -315,7 +396,7 @@ export function useSales() {
         });
       }
     },
-    [getCollectionRef, toast]
+    [getCollectionRef, toast, activeCompany]
   );
 
   return { sales, loading, addSale, updateSale, deleteSale };
