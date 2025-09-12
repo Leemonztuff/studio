@@ -13,6 +13,9 @@ import {
   deleteDoc,
   Timestamp,
   getDoc,
+  where,
+  getDocs,
+  limit,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -34,7 +37,15 @@ export interface Client {
 }
 
 // Interface for new client data
-export type ClientInput = Omit<Client, "id" | "createdAt" | "totalSpent" | "lastPurchaseDate">;
+export type ClientInput = {
+  name: string;
+  email?: string;
+  taxId?: string;
+  taxCondition?: string;
+  phone?: string;
+  address?: string;
+  notes?: string;
+};
 export type ClientUpdateInput = Partial<ClientInput>;
 
 export function useClients() {
@@ -97,6 +108,20 @@ export function useClients() {
     async (clientData: ClientInput) => {
       try {
         const clientsCollectionRef = getClientsCollection();
+        
+        if (clientData.taxId) {
+            const q = query(clientsCollectionRef, where("taxId", "==", clientData.taxId), limit(1));
+            const existing = await getDocs(q);
+            if (!existing.empty) {
+                toast({
+                    title: "Cliente Duplicado",
+                    description: `Ya existe un cliente con el CUIT ${clientData.taxId}.`,
+                    variant: "destructive",
+                });
+                throw new Error("Client with this taxId already exists");
+            }
+        }
+
         await addDoc(clientsCollectionRef, {
           ...clientData,
           createdAt: serverTimestamp(),
@@ -106,13 +131,16 @@ export function useClients() {
           title: "¡Éxito!",
           description: "El cliente se ha añadido correctamente.",
         });
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error adding client: ", error);
-        toast({
-          title: "Error al añadir cliente",
-          description: "Hubo un problema al crear el cliente.",
-          variant: "destructive",
-        });
+        if (error.message !== "Client with this taxId already exists") {
+            toast({
+              title: "Error al añadir cliente",
+              description: "Hubo un problema al crear el cliente.",
+              variant: "destructive",
+            });
+        }
+        throw error;
       }
     },
     [getClientsCollection, toast]

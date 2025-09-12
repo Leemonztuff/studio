@@ -17,11 +17,19 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Client } from "@/hooks/use-clients";
 import { Loader2 } from "lucide-react";
+import { 
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue 
+} from "@/components/ui/select";
 
 export const clientSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
   email: z.string().email({ message: "Debe ser un email válido." }).optional().or(z.literal('')),
   taxId: z.string().optional(),
+  taxCondition: z.string().optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
   notes: z.string().optional(),
@@ -31,7 +39,7 @@ export type ClientFormValues = z.infer<typeof clientSchema>;
 
 interface ClientFormProps {
   onSubmit: (values: ClientFormValues) => void;
-  defaultValues?: Client | null;
+  defaultValues?: Partial<ClientFormValues> | null;
   isSaving?: boolean;
 }
 
@@ -42,6 +50,7 @@ export function ClientForm({ onSubmit, defaultValues, isSaving }: ClientFormProp
       name: defaultValues?.name || "",
       email: defaultValues?.email || "",
       taxId: defaultValues?.taxId || "",
+      taxCondition: defaultValues?.taxCondition || "Consumidor Final",
       phone: defaultValues?.phone || "",
       address: defaultValues?.address || "",
       notes: defaultValues?.notes || "",
@@ -65,7 +74,7 @@ export function ClientForm({ onSubmit, defaultValues, isSaving }: ClientFormProp
           )}
         />
         
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
             control={form.control}
             name="email"
@@ -94,34 +103,59 @@ export function ClientForm({ onSubmit, defaultValues, isSaving }: ClientFormProp
             />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
-            control={form.control}
-            name="taxId"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>NIF/CIF (Opcional)</FormLabel>
-                <FormControl>
-                    <Input placeholder="20-12345678-9" {...field} />
-                </FormControl>
-                <FormMessage />
-                </FormItem>
-            )}
+                control={form.control}
+                name="taxId"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>CUIT/CUIL (Opcional)</FormLabel>
+                    <FormControl>
+                        <Input placeholder="20-12345678-9" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
             />
             <FormField
+                control={form.control}
+                name="taxCondition"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Condición frente al IVA</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Selecciona una condición" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                            <SelectItem value="Responsable Inscripto">Responsable Inscripto</SelectItem>
+                            <SelectItem value="Monotributista">Monotributista</SelectItem>
+                            <SelectItem value="Exento">Exento</SelectItem>
+                            <SelectItem value="Consumidor Final">Consumidor Final</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
+        
+        <FormField
             control={form.control}
             name="address"
             render={({ field }) => (
                 <FormItem>
                 <FormLabel>Dirección (Opcional)</FormLabel>
                 <FormControl>
-                    <Input placeholder="Calle Falsa 123" {...field} />
+                    <Input placeholder="Calle Falsa 123, Localidad, Provincia" {...field} />
                 </FormControl>
                 <FormMessage />
                 </FormItem>
             )}
-            />
-        </div>
+        />
+
 
         <FormField
           control={form.control}
