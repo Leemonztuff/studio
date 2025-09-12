@@ -115,4 +115,88 @@ graph TD
 
 Esta arquitectura modular nos permitirá desarrollar cada parte de forma independiente y conectarlas a medida que avanzamos en las fases del proyecto.
 
-Con esta base arquitectónica establecida, ¿cuál es el siguiente paso que quieres que implementemos? Sugiero empezar con el CRUD del módulo de **Artículos y Servicios**, ya que es una pieza central para casi todos los demás módulos.
+## 4. Escalabilidad y Futuro
+
+Aquí se describen estrategias para futuras implementaciones y para garantizar que el sistema pueda crecer de manera sostenible.
+
+### 4.1. Facturación Electrónica (Argentina - AFIP)
+
+La integración con AFIP es compleja y sensible. La mejor estrategia es delegar esta complejidad a un proveedor especializado.
+
+- **Estrategia:** Usar una API de terceros como **Facturante** o **Contagram para Developers**.
+- **Implementación:**
+  1.  **Cloud Function (backend):** Crear una función `https` llamada `generarFacturaElectronica`.
+  2.  **Seguridad:** Esta función debe verificar el rol del usuario (`admin` o `accountant`) a través de su token de autenticación.
+  3.  **Lógica:**
+      - Recibe el `saleId` y `companyId`.
+      - Lee los datos de la venta desde Firestore.
+      - Construye el objeto requerido por la API del proveedor de facturación.
+      - Llama a la API externa para generar el comprobante (Factura A, B, C, etc.).
+      - Recibe la respuesta con el CAE (Código de Autorización Electrónico) y el PDF de la factura.
+  4.  **Actualización:** Guarda el CAE, número de factura y la URL al PDF en el documento de la venta en Firestore.
+  - **Ventajas:** No manejamos la comunicación directa con los web services de AFIP, certificados digitales, ni cambios legislativos. El proveedor se encarga de todo.
+
+### 4.2. Exportación de Datos (PDF/Excel)
+
+- **PDF (Comprobantes, Reportes):**
+  - **Estrategia:** Generación en el servidor para mayor consistencia y control.
+  - **Implementación:** Crear una Cloud Function que use **Puppeteer** (un navegador sin cabeza) para "imprimir" una página HTML con el diseño de la factura a un fichero PDF.
+    1.  Diseñar una ruta privada en Next.js con el template de la factura (`/print/invoice/{saleId}`).
+    2.  La Cloud Function (`generarPdfVenta`) recibe el `saleId`, se autentica en esa ruta y guarda el PDF resultante en Firebase Storage.
+    3.  Se guarda el enlace al PDF en el documento de la venta.
+
+- **Excel (Listados, Reportes):**
+  - **Estrategia:** Generación en el cliente para reportes pequeños, y en el servidor para grandes volúmenes.
+  - **Implementación (Cliente):** Usar la librería `xlsx` o `exceljs`. Un botón "Exportar a Excel" en el frontend tomará los datos ya cargados en la tabla y generará el fichero `.xlsx` directamente en el navegador.
+  - **Implementación (Servidor):** Para exportar miles de registros, una Cloud Function puede leer los datos de Firestore y usar `exceljs` para crear el fichero, guardarlo en Storage y notificar al usuario para que lo descargue.
+
+### 4.3. Pasarelas de Pago (MercadoPago)
+
+- **Estrategia:** Usar el SDK oficial de MercadoPago y separar la lógica de frontend y backend.
+- **Implementación:**
+  1.  **Cloud Function (backend):** Crear una función `crearPreferenciaDePago` que recibe los datos de la venta/presupuesto. Esta función se comunica de forma segura con la API de MercadoPago usando las credenciales privadas y crea una preferencia de pago. Devuelve un `preferenceId`.
+  2.  **Frontend:** El cliente recibe el `preferenceId` y usa el SDK de frontend de MercadoPago para renderizar el botón de pago.
+  3.  **Webhook (backend):** Configurar un endpoint (otra Cloud Function) que actúe como webhook para recibir notificaciones de MercadoPago sobre el estado del pago (`aprobado`, `rechazado`). Cuando el pago es aprobado, se actualiza el estado de la venta en Firestore y se registra el ingreso en la caja.
+
+### 4.4. Notificaciones en Tiempo Real
+
+Firebase es ideal para esto.
+
+- **Estrategia:** Usar los listeners de Firestore en el frontend y Cloud Functions en el backend.
+- **Implementación:**
+  - **Ejemplo (Presupuesto Aprobado):** Cuando un cliente aprueba un presupuesto desde su portal, una Cloud Function se dispara.
+  - Esta función puede crear un documento en una colección `companies/{companyId}/notifications`.
+  - El frontend del usuario (vendedor/admin) tendrá un listener de `onSnapshot` en esa colección, mostrando una notificación (`Toast`) en tiempo real cuando llega un nuevo documento.
+
+### 4.5. Backup y Restauración
+
+- **Estrategia:** Usar las herramientas nativas de Google Cloud.
+- **Implementación:**
+  1.  **Backups Automáticos:** Desde la consola de Google Cloud (en la sección de Firestore), se pueden habilitar backups automáticos diarios (Point-in-Time Recovery - PITR) que guardan el estado de la base de datos hasta por 7 días.
+  2.  **Exports Manuales/Programados:** Se pueden configurar trabajos programados (Cloud Scheduler + Cloud Functions) para exportar toda la base de datos o colecciones específicas a un bucket de Google Cloud Storage en un formato legible. Esto es crucial para la portabilidad de los datos y para cumplir con normativas.
+  3.  **Restauración:** La restauración desde PITR es directa desde la consola. Para restaurar desde un export, se necesita un script (usando el SDK de Admin) que lea los ficheros y los re-importe a Firestore.
+
+### 4.6. Transición a Arquitectura Híbrida (Next.js API + Firestore + PostgreSQL)
+
+Eventualmente, la complejidad del negocio (especialmente en contabilidad o analítica avanzada) puede superar las capacidades de consulta de Firestore. Una migración a una arquitectura híbrida es una excelente estrategia a largo plazo.
+
+- **Estrategia:** Migración progresiva, no un "big bang".
+  1.  **Fase 1 (Coexistencia):**
+      - **Identificar el Módulo:** Empezar por el módulo más complejo o que más se beneficiaría de SQL, como **Contabilidad**.
+      - **Crear API en Next.js:** Usar las API Routes de Next.js para crear endpoints (ej: `/api/accounting/reports`).
+      - **Conectar a PostgreSQL:** Estos endpoints usarían un ORM como **Prisma** para conectarse a una base de datos PostgreSQL (ej: en Google Cloud SQL).
+      - **Sincronización:** Una Cloud Function se puede disparar con cada nueva venta en Firestore (`onWrite`) y replicar los datos relevantes en las tablas de PostgreSQL de forma estructurada para facilitar las consultas contables.
+      - **El resto de la aplicación (CRUDs simples) sigue usando Firestore directamente.**
+
+  2.  **Fase 2 (Migración Gradual):**
+      - A medida que se necesite, más lógica de negocio se puede mover de Cloud Functions a las API Routes de Next.js.
+      - Otros módulos pueden ser migrados a PostgreSQL si sus requerimientos de consulta se vuelven muy complejos.
+
+- **Ventajas de este enfoque:**
+  - **Lo mejor de ambos mundos:** Se mantiene la agilidad y el tiempo real de Firestore para operaciones CRUD y notificaciones, mientras se aprovecha la potencia de SQL para analítica y reportes complejos.
+  - **Menor Riesgo:** Se migra módulo por módulo, reduciendo el riesgo de una gran reescritura.
+  - **Escalabilidad Controlada:** La infraestructura SQL puede escalarse de forma independiente según la carga de los reportes.
+
+Estas son estrategias robustas y probadas en la industria para asegurar que "PymeWise" no solo tenga un gran comienzo, sino también un futuro brillante y escalable.
+
+¿Qué te parece esta hoja de ruta? Podemos empezar a implementar la funcionalidad de **exportar a PDF** el detalle de un producto como un primer paso práctico.
