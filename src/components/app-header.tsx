@@ -1,16 +1,9 @@
 'use client';
 import Link from "next/link";
 import React from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  Home,
-  LineChart,
-  Package,
   Search,
-  ShoppingCart,
-  Users,
-  Briefcase,
-  Settings,
 } from "lucide-react";
 
 import {
@@ -31,8 +24,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { useSidebar, SidebarTrigger } from '@/components/ui/sidebar';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 import Image from "next/image";
+import { useAuth } from "@/hooks/use-auth";
+import { auth } from "@/lib/firebase";
 
 const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard': 'Dashboard',
@@ -46,7 +41,14 @@ const breadcrumbNameMap: { [key: string]: string } = {
 
 export default function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user } = useAuth();
   const pathnames = pathname.split('/').filter(x => x);
+
+  const handleSignOut = async () => {
+    await auth.signOut();
+    router.push('/login');
+  };
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -96,7 +98,7 @@ export default function AppHeader() {
             className="overflow-hidden rounded-full"
           >
             <Image
-              src="https://picsum.photos/seed/10/36/36"
+              src={user?.photoURL || "https://picsum.photos/seed/10/36/36"}
               width={36}
               height={36}
               alt="Avatar"
@@ -106,15 +108,15 @@ export default function AppHeader() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
+          <DropdownMenuLabel>{user?.displayName || 'Mi Cuenta'}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/dashboard/settings">Ajustes</Link>
           </DropdownMenuItem>
           <DropdownMenuItem>Soporte</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/">Cerrar Sesión</Link>
+          <DropdownMenuItem onClick={handleSignOut}>
+            Cerrar Sesión
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
