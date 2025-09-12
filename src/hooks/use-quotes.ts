@@ -59,6 +59,7 @@ export type QuoteInput = {
     status: QuoteStatus;
     items: { productId: string; quantity: number }[];
     notes?: string;
+    saleId?: string;
 }
 export type QuoteUpdateInput = Partial<QuoteInput>;
 
@@ -250,5 +251,25 @@ export function useQuotes() {
       }
   }, [getQuotesCollection, toast]);
 
-  return { quotes, loading, addQuote, updateQuote, deleteQuote };
+  const getQuote = useCallback(async (quoteId: string): Promise<Quote | null> => {
+    if (!activeCompany) return null;
+    try {
+      const quoteRef = doc(getQuotesCollection(), quoteId);
+      const quoteSnap = await getDoc(quoteRef);
+      if (quoteSnap.exists()) {
+        return { id: quoteSnap.id, ...quoteSnap.data() } as Quote;
+      }
+      return null;
+    } catch (error) {
+      console.error("Error fetching quote: ", error);
+      toast({
+        title: "Error al obtener presupuesto",
+        description: "No se pudo cargar el presupuesto seleccionado.",
+        variant: "destructive",
+      });
+      return null;
+    }
+  }, [activeCompany, getQuotesCollection, toast]);
+
+  return { quotes, loading, addQuote, updateQuote, deleteQuote, getQuote };
 }

@@ -16,12 +16,14 @@ import {
   getDoc,
   writeBatch,
   increment,
+  runTransaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
 import { Product } from "./use-products";
 import { Client } from "./use-clients";
+import { Quote } from "./use-quotes";
 
 export type SaleStatus = "pending" | "completed" | "cancelled";
 
@@ -261,6 +263,72 @@ export function useSales() {
     [getCollectionRef, toast, activeCompany]
   );
 
+  const addSaleFromQuote = useCallback(async (quote: Quote) => {
+    if (!activeCompany) return;
+    setLoading(true);
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const quoteRef = doc(db, `companies/${activeCompany.id}/quotes`, quote.id);
+        const currentQuoteSnap = await transaction.get(quoteRef);
+
+        if (!currentQuoteSnap.exists() || currentQuoteSnap.data().status === 'accepted') {
+          throw new Error("Este presupuesto ya ha sido aceptado o no existe.");
+        }
+
+        const salesCollectionRef = getCollectionRef("sales");
+        const newSaleRef = doc(salesCollectionRef);
+
+        const saleData: Omit<Sale, 'id' | 'createdAt' | 'updatedAt'> = {
+          clientId: quote.clientId,
+          clientName: quote.clientName,
+          date: Timestamp.now(), // La venta se crea hoy
+          status: 'completed', // Se crea como completada por defecto
+          items: await Promise.all(quote.items.map(async (item) => {
+            const product = await getProductDetails(item.productId);
+            return { ...item, type: product?.type || 'product' };
+          })),
+          subtotal: quote.subtotal,
+          taxAmount: quote.taxAmount,
+          total: quote.total,
+          paymentMethod: 'pending',
+          notes: `Venta generada desde el presupuesto: ${quote.quoteNumber}.\n\nNotas originales:\n${quote.notes || ''}`,
+        };
+
+        transaction.set(newSaleRef, { ...saleData, createdAt: serverTimestamp() });
+        transaction.update(quoteRef, { status: 'accepted', relatedSaleId: newSaleRef.id });
+
+        const batch = writeBatch(db); // Use a separate batch for non-transactional stock/client updates
+        
+        // Stock and Client updates
+        await manageStockUpdates(batch, activeCompany.id, saleData.items, 'decrease');
+        const clientRef = doc(db, `companies/${activeCompany.id}/clients`, saleData.clientId);
+        batch.update(clientRef, {
+            totalSpent: increment(saleData.total),
+            lastPurchaseDate: saleData.date,
+        });
+
+        await createShipmentIfNeeded(batch, { ...saleData, id: newSaleRef.id }, activeCompany.id);
+        await batch.commit();
+      });
+
+      toast({
+        title: "¡Conversión Exitosa!",
+        description: `El presupuesto ${quote.quoteNumber} se ha convertido en una nueva venta.`,
+      });
+
+    } catch (error: any) {
+      console.error("Error converting quote to sale: ", error);
+      toast({
+        title: "Error en la Conversión",
+        description: error.message || "Hubo un problema al convertir el presupuesto.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [getCollectionRef, toast, activeCompany]);
+
   const updateSale = useCallback(
     async (saleId: string, saleData: SaleUpdateInput) => {
        if (!activeCompany) return;
@@ -399,5 +467,5 @@ export function useSales() {
     [getCollectionRef, toast, activeCompany]
   );
 
-  return { sales, loading, addSale, updateSale, deleteSale };
+  return { sales, loading, addSale, updateSale, deleteSale, addSaleFromQuote };
 }

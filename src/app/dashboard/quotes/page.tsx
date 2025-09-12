@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { useQuotes, Quote, QuoteStatus, QuoteInput } from "@/hooks/use-quotes";
 import { QuoteForm } from "./quote-form";
+import { useSales } from "@/hooks/use-sales";
 
 const statusTranslations: Record<QuoteStatus, string> = {
   draft: "Borrador",
@@ -32,7 +33,8 @@ const statusTranslations: Record<QuoteStatus, string> = {
 };
 
 export default function QuotesPage() {
-  const { quotes, loading, addQuote, updateQuote, deleteQuote } = useQuotes();
+  const { quotes, loading, addQuote, updateQuote, deleteQuote, getQuote } = useQuotes();
+  const { addSaleFromQuote } = useSales();
   const [open, setOpen] = useState(false);
   const [editingQuote, setEditingQuote] = useState<Quote | null>(null);
 
@@ -71,6 +73,12 @@ export default function QuotesPage() {
   const handleDelete = async (quoteId: string) => {
     await deleteQuote(quoteId);
   }
+  
+  const handleConvertToSale = async (quoteId: string) => {
+    const quote = await getQuote(quoteId);
+    if (!quote) return;
+    await addSaleFromQuote(quote);
+  };
 
   return (
     <>
@@ -158,7 +166,7 @@ export default function QuotesPage() {
                               <Pencil className="mr-2 h-4 w-4" />
                               Editar
                             </DropdownMenuItem>
-                             <DropdownMenuItem>Convertir en Venta</DropdownMenuItem>
+                             <DropdownMenuItem onClick={() => handleConvertToSale(quote.id)}>Convertir en Venta</DropdownMenuItem>
                             <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(quote.id)}>
                               <Trash2 className="mr-2 h-4 w-4" />
                               Eliminar
