@@ -9,9 +9,10 @@ import {
     updateProfile,
     signOut
 } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
+import { enableIndexedDbPersistence } from 'firebase/firestore';
 
 export interface User extends FirebaseUser {
   // We will add custom claims here later, e.g., roles.
@@ -32,6 +33,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    // Enable offline persistence for Firestore. This should only be done once.
+    enableIndexedDbPersistence(db)
+      .catch((err) => {
+        if (err.code == 'failed-precondition') {
+          // Multiple tabs open, persistence can only be enabled
+          // in one tab at a time.
+          console.log('Persistence failed, another tab is open.');
+        } else if (err.code == 'unimplemented') {
+          // The current browser does not support all of the
+          // features required to enable persistence
+          console.log('Persistence not available on this browser.');
+        }
+      });
+  }, []);
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
