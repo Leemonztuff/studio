@@ -1,5 +1,6 @@
 'use client';
 import Link from "next/link";
+import React from 'react';
 import { usePathname } from 'next/navigation';
 import {
   Home,
@@ -9,6 +10,7 @@ import {
   ShoppingCart,
   Users,
   Briefcase,
+  Settings,
 } from "lucide-react";
 
 import {
@@ -38,6 +40,7 @@ const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard/products': 'Productos',
   '/dashboard/clients': 'Clientes',
   '/dashboard/reports': 'Reportes',
+  '/dashboard/settings': 'Ajustes',
 };
 
 
@@ -105,7 +108,9 @@ export default function AppHeader() {
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>Ajustes</DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/settings">Ajustes</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem>Soporte</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>

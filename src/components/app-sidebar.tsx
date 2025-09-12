@@ -61,8 +61,8 @@ export default function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Ajustes">
-                    <Link href="#">
+                <SidebarMenuButton asChild tooltip="Ajustes" isActive={pathname.startsWith('/dashboard/settings')}>
+                    <Link href="/dashboard/settings">
                         <Settings />
                         <span>Ajustes</span>
                     </Link>
