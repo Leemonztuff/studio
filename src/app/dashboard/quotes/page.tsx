@@ -21,8 +21,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
-import { useQuotes, Quote, QuoteStatus } from "@/hooks/use-quotes";
-import { QuoteForm, QuoteFormValues } from "./quote-form";
+import { useQuotes, Quote, QuoteStatus, QuoteInput } from "@/hooks/use-quotes";
+import { QuoteForm } from "./quote-form";
 
 const statusTranslations: Record<QuoteStatus, string> = {
   draft: "Borrador",
@@ -59,19 +59,17 @@ export default function QuotesPage() {
     setOpen(false);
   }
 
-  const handleFormSubmit = async (values: QuoteFormValues) => {
-    // if (editingQuote) {
-    //   await updateQuote(editingQuote.id, values);
-    // } else {
-    //   await addQuote(values);
-    // }
-    console.log("Form submitted", values);
+  const handleFormSubmit = async (values: QuoteInput) => {
+    if (editingQuote) {
+      await updateQuote(editingQuote.id, values);
+    } else {
+      await addQuote(values);
+    }
     handleCloseDialog();
   };
 
   const handleDelete = async (quoteId: string) => {
-    // await deleteQuote(quoteId);
-    console.log("Deleting quote", quoteId);
+    await deleteQuote(quoteId);
   }
 
   return (
@@ -122,11 +120,11 @@ export default function QuotesPage() {
                     <TableRow key={i}>
                       <TableCell><Skeleton className="h-5 w-12" /></TableCell>
                       <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-                      <TableCell className="hidden sm:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+                      <TableCell className="hidden sm:table-cell"><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
                       <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
                       <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
                       <TableCell className="text-right"><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-8" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-8" /></TableCell>
                     </TableRow>
                   ))
                 ) : quotes.length > 0 ? (
@@ -140,10 +138,10 @@ export default function QuotesPage() {
                         {getStatusBadge(quote.status)}
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
-                        {quote.date ? format(quote.date, 'dd/MM/yyyy') : '-'}
+                        {quote.date ? format(quote.date.toDate(), 'dd/MM/yyyy') : '-'}
                       </TableCell>
                        <TableCell className="hidden md:table-cell">
-                        {quote.validUntil ? format(quote.validUntil, 'dd/MM/yyyy') : '-'}
+                        {quote.validUntil ? format(quote.validUntil.toDate(), 'dd/MM/yyyy') : '-'}
                       </TableCell>
                       <TableCell className="text-right">${quote.total.toFixed(2)}</TableCell>
                       <TableCell>

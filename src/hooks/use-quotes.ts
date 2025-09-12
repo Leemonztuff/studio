@@ -12,11 +12,17 @@ import {
   updateDoc,
   deleteDoc,
   Timestamp,
-  orderBy
+  orderBy,
+  runTransaction,
+  getDoc,
+  WriteBatch,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
+import { Client } from "./use-clients";
+import { Product } from "./use-products";
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected";
 
@@ -34,8 +40,8 @@ export interface Quote {
   quoteNumber: string;
   clientId: string;
   clientName: string;
-  date: Date;
-  validUntil: Date;
+  date: Timestamp;
+  validUntil: Timestamp;
   status: QuoteStatus;
   items: QuoteItem[];
   subtotal: number;
@@ -43,43 +49,30 @@ export interface Quote {
   total: number;
   notes?: string;
   relatedSaleId?: string;
-  createdAt: Date;
+  createdAt: Timestamp;
 }
 
-export type QuoteInput = Omit<Quote, "id" | "createdAt" | "quoteNumber" | "clientName" | "subtotal" | "taxAmount" | "total"> & { items: QuoteItemInput[] };
+export type QuoteInput = {
+    clientId: string;
+    date: Date;
+    validUntil: Date;
+    status: QuoteStatus;
+    items: { productId: string; quantity: number }[];
+    notes?: string;
+}
 export type QuoteUpdateInput = Partial<QuoteInput>;
 
-const demoQuotes: Quote[] = [
-    {
-        id: 'quote-1',
-        quoteNumber: 'PRE-001',
-        clientId: 'client-1',
-        clientName: 'Cliente de Demostración',
-        date: new Date(),
-        validUntil: new Date(new Date().setDate(new Date().getDate() + 15)),
-        status: 'sent',
-        items: [{ productId: 'prod-1', productName: 'Producto Demo', quantity: 2, unitPrice: 100 }],
-        subtotal: 200,
-        taxAmount: 42,
-        total: 242,
-        createdAt: new Date(),
-    },
-    {
-        id: 'quote-2',
-        quoteNumber: 'PRE-002',
-        clientId: 'client-2',
-        clientName: 'Otro Cliente',
-        date: new Date(),
-        validUntil: new Date(new Date().setDate(new Date().getDate() + 30)),
-        status: 'draft',
-        items: [{ productId: 'prod-2', productName: 'Servicio Demo', quantity: 1, unitPrice: 500 }],
-        subtotal: 500,
-        taxAmount: 105,
-        total: 605,
-        createdAt: new Date(),
-    }
-];
+const getClientDetails = async (companyId: string, clientId: string): Promise<Client & { id: string } | null> => {
+    const clientDocRef = doc(db, `companies/${companyId}/clients`, clientId);
+    const clientDoc = await getDoc(clientDocRef);
+    return clientDoc.exists() ? { id: clientDoc.id, ...clientDoc.data() } as Client & { id: string } : null;
+}
 
+const getProductDetails = async (companyId: string, productId: string): Promise<Product & { id: string } | null> => {
+    const productDocRef = doc(db, `companies/${companyId}/products`, productId);
+    const productDoc = await getDoc(productDocRef);
+    return productDoc.exists() ? { id: productDoc.id, ...productDoc.data() } as Product & { id: string } : null;
+}
 
 export function useQuotes() {
   const { activeCompany } = useCompany();
@@ -87,38 +80,175 @@ export function useQuotes() {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
+   const getQuotesCollection = useCallback(() => {
+    if (!activeCompany) {
+      toast({
+        title: "Error",
+        description: "No se ha podido identificar la empresa.",
+        variant: "destructive",
+      });
+      throw new Error("No company ID available");
+    }
+    return collection(db, `companies/${activeCompany.id}/quotes`);
+  }, [activeCompany, toast]);
+
   useEffect(() => {
-    // Replace with Firestore logic
     if (!activeCompany) {
       setQuotes([]);
       setLoading(false);
       return;
     }
+
     setLoading(true);
-    // Simulate fetching data
-    setTimeout(() => {
-      setQuotes(demoQuotes);
-      setLoading(false);
-    }, 1000);
-  }, [activeCompany]);
+    const quotesCollectionRef = getQuotesCollection();
+    const q = query(quotesCollectionRef, orderBy("date", "desc"));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const quotesData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        } as Quote));
+        setQuotes(quotesData);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Error fetching quotes:", error);
+        toast({
+          title: "Error al cargar presupuestos",
+          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [activeCompany, toast, getQuotesCollection]);
+  
+  const processAndValidateQuoteData = async (companyId: string, quoteData: QuoteInput | QuoteUpdateInput) => {
+      const clientDetails = quoteData.clientId ? await getClientDetails(companyId, quoteData.clientId) : null;
+      if (quoteData.clientId && !clientDetails) throw new Error("Client not found");
+
+      let subtotal = 0;
+      const processedItems: QuoteItem[] = await Promise.all(
+          (quoteData.items || []).map(async (item) => {
+              const productDetails = await getProductDetails(companyId, item.productId);
+              if (!productDetails) throw new Error(`Product ${item.productId} not found`);
+              subtotal += item.quantity * productDetails.price;
+              return {
+                  productId: item.productId,
+                  quantity: item.quantity,
+                  productName: productDetails.name,
+                  unitPrice: productDetails.price,
+              };
+          })
+      );
+      
+      const taxAmount = subtotal * 0.21;
+      const total = subtotal + taxAmount;
+
+      const finalData: Partial<Quote> & {clientName?: string} = {
+          ...quoteData,
+          items: processedItems.length > 0 ? processedItems : undefined,
+          subtotal: processedItems.length > 0 ? subtotal : undefined,
+          taxAmount: processedItems.length > 0 ? taxAmount : undefined,
+          total: processedItems.length > 0 ? total : undefined,
+      };
+
+      if (clientDetails) {
+          finalData.clientName = clientDetails.name;
+      }
+       if (quoteData.date) {
+        (finalData as any).date = Timestamp.fromDate(quoteData.date);
+      }
+      if (quoteData.validUntil) {
+        (finalData as any).validUntil = Timestamp.fromDate(quoteData.validUntil);
+      }
+
+      return finalData;
+  }
 
   const addQuote = useCallback(async (quoteData: QuoteInput) => {
-    // Add Firestore logic here
-    console.log("Adding quote", quoteData);
-    toast({ title: "Presupuesto añadido (simulación)" });
-  }, []);
+    if (!activeCompany) return;
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const companyConfigRef = doc(db, `companies/${activeCompany.id}/info`, 'config');
+            const companyConfigSnap = await transaction.get(companyConfigRef);
+            const nextQuoteNumber = (companyConfigSnap.data()?.lastQuoteNumber || 0) + 1;
+            
+            const processedData = await processAndValidateQuoteData(activeCompany.id, quoteData) as Omit<Quote, 'id' | 'createdAt' | 'quoteNumber'>;
+
+            const newQuoteRef = doc(getQuotesCollection());
+            transaction.set(newQuoteRef, {
+                ...processedData,
+                quoteNumber: `PRE-${String(nextQuoteNumber).padStart(3, '0')}`,
+                createdAt: serverTimestamp(),
+            });
+
+            transaction.set(companyConfigRef, { lastQuoteNumber: nextQuoteNumber }, { merge: true });
+        });
+
+        toast({
+          title: "¡Éxito!",
+          description: "El presupuesto se ha creado correctamente.",
+        });
+      } catch (error) {
+        console.error("Error adding quote: ", error);
+        toast({
+          title: "Error al crear presupuesto",
+          description: "Hubo un problema al guardar el presupuesto.",
+          variant: "destructive",
+        });
+      }
+  }, [activeCompany, getQuotesCollection, toast]);
 
   const updateQuote = useCallback(async (quoteId: string, quoteData: QuoteUpdateInput) => {
-    // Add Firestore logic here
-    console.log("Updating quote", quoteId, quoteData);
-    toast({ title: "Presupuesto actualizado (simulación)" });
-  }, []);
+    if (!activeCompany) return;
+    try {
+        const quotesCollectionRef = getQuotesCollection();
+        const quoteRef = doc(quotesCollectionRef, quoteId);
+        
+        const processedData = await processAndValidateQuoteData(activeCompany.id, quoteData);
+
+        await updateDoc(quoteRef, {
+            ...processedData,
+            updatedAt: serverTimestamp()
+        });
+        toast({
+          title: "¡Éxito!",
+          description: "El presupuesto se ha actualizado correctamente.",
+        });
+    } catch (error) {
+        console.error("Error updating quote: ", error);
+        toast({
+          title: "Error al actualizar",
+          description: "Hubo un problema al modificar el presupuesto.",
+          variant: "destructive",
+        });
+    }
+  }, [activeCompany, getQuotesCollection, toast]);
+
 
   const deleteQuote = useCallback(async (quoteId: string) => {
-    // Add Firestore logic here
-    console.log("Deleting quote", quoteId);
-    toast({ title: "Presupuesto eliminado (simulación)" });
-  }, []);
+     try {
+        const quoteRef = doc(getQuotesCollection(), quoteId);
+        await deleteDoc(quoteRef);
+        toast({
+          title: "Presupuesto Eliminado",
+          description: "El presupuesto ha sido eliminado correctamente.",
+        });
+      } catch (error) {
+        console.error("Error deleting quote: ", error);
+        toast({
+          title: "Error al eliminar",
+          description: "Hubo un problema al eliminar el presupuesto.",
+          variant: "destructive",
+        });
+      }
+  }, [getQuotesCollection, toast]);
 
   return { quotes, loading, addQuote, updateQuote, deleteQuote };
 }

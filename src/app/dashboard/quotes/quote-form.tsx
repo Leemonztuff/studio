@@ -28,33 +28,30 @@ import { cn } from "@/lib/utils";
 import { format, add } from "date-fns";
 import { useClients } from "@/hooks/use-clients";
 import { useProducts } from "@/hooks/use-products";
-import { Quote } from "@/hooks/use-quotes";
+import { Quote, QuoteInput } from "@/hooks/use-quotes";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Combobox } from "@/components/ui/combobox";
 
-export const quoteSchema = z.object({
+export const quoteFormSchema = z.object({
   clientId: z.string().min(1, "Debe seleccionar un cliente."),
-  clientName: z.string(),
   date: z.date({ required_error: "La fecha es obligatoria." }),
   validUntil: z.date({ required_error: "La fecha de validez es obligatoria." }),
-  status: z.enum(["draft", "sent", "accepted", "rejected"], {
-    required_error: "Debe seleccionar un estado.",
-  }),
+  status: z.enum(["draft", "sent", "accepted", "rejected"]),
   items: z.array(z.object({
       productId: z.string().min(1, "Debe seleccionar un producto."),
       quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
+      // Los siguientes campos son para la UI, no para la validación final
       unitPrice: z.coerce.number().optional(),
       productName: z.string().optional(),
   })).min(1, "Debe añadir al menos un producto."),
   notes: z.string().optional(),
 });
 
-export type QuoteFormValues = Omit<z.infer<typeof quoteSchema>, 'clientName'>;
 
 interface QuoteFormProps {
-  onSubmit: (values: QuoteFormValues) => void;
+  onSubmit: (values: QuoteInput) => void;
   defaultValues?: Quote | null;
   isSaving?: boolean;
 }
@@ -63,13 +60,12 @@ export function QuoteForm({ onSubmit, defaultValues, isSaving }: QuoteFormProps)
   const { clients } = useClients();
   const { products } = useProducts();
 
-  const form = useForm<z.infer<typeof quoteSchema>>({
-    resolver: zodResolver(quoteSchema),
+  const form = useForm<z.infer<typeof quoteFormSchema>>({
+    resolver: zodResolver(quoteFormSchema),
     defaultValues: {
       clientId: defaultValues?.clientId || "",
-      clientName: defaultValues?.clientName || "",
-      date: defaultValues?.date ? defaultValues.date : new Date(),
-      validUntil: defaultValues?.validUntil ? defaultValues.validUntil : add(new Date(), { days: 15 }),
+      date: defaultValues?.date ? defaultValues.date.toDate() : new Date(),
+      validUntil: defaultValues?.validUntil ? defaultValues.validUntil.toDate() : add(new Date(), { days: 15 }),
       status: defaultValues?.status || "draft",
       items: defaultValues?.items.map(item => ({...item, unitPrice: item.unitPrice || 0})) || [],
       notes: defaultValues?.notes || "",
@@ -82,8 +78,11 @@ export function QuoteForm({ onSubmit, defaultValues, isSaving }: QuoteFormProps)
   });
 
   const watchItems = form.watch("items");
-  const subtotal = watchItems.reduce((acc, item) => acc + ((item.quantity || 0) * (item.unitPrice || 0)), 0);
-
+  const subtotal = useMemo(() => 
+    watchItems.reduce((acc, item) => acc + ((item.quantity || 0) * (item.unitPrice || 0)), 0),
+    [watchItems]
+  );
+  
   const handleAddProduct = () => {
     append({ 
         productId: '', 
@@ -105,30 +104,15 @@ export function QuoteForm({ onSubmit, defaultValues, isSaving }: QuoteFormProps)
     }
   }
 
-  const handleClientChange = (clientId: string) => {
-    const client = clients.find(c => c.id === clientId);
-    if (client) {
-      form.setValue('clientId', client.id, { shouldValidate: true });
-      form.setValue('clientName', client.name);
-    } else {
-      form.setValue('clientId', '', { shouldValidate: true });
-      form.setValue('clientName', '');
-    }
-  }
-
-  useEffect(() => {
-    if (defaultValues?.clientId && clients.length > 0) {
-      const client = clients.find(c => c.id === defaultValues.clientId);
-      if (client) {
-        form.setValue('clientName', client.name);
-      }
-    }
-  }, [defaultValues, clients, form]);
-
-  const internalOnSubmit = (data: z.infer<typeof quoteSchema>) => {
-    const { clientName, ...submissionData } = data;
-    const finalItems = submissionData.items.map(({ productName, unitPrice, ...rest }) => rest);
-    onSubmit({ ...submissionData, items: finalItems as any });
+  const internalOnSubmit = (data: z.infer<typeof quoteFormSchema>) => {
+    const submissionData = {
+        ...data,
+        items: data.items.map(item => ({
+            productId: item.productId,
+            quantity: item.quantity,
+        })),
+    };
+    onSubmit(submissionData);
   }
   
   const clientOptions = clients.map(client => ({ value: client.id, label: client.name }));
@@ -148,7 +132,7 @@ export function QuoteForm({ onSubmit, defaultValues, isSaving }: QuoteFormProps)
                         <Combobox
                         options={clientOptions}
                         value={field.value}
-                        onChange={handleClientChange}
+                        onChange={field.onChange}
                         placeholder="Selecciona un cliente"
                         searchPlaceholder="Buscar cliente..."
                         emptyText="No se encontraron clientes."
@@ -319,7 +303,7 @@ export function QuoteForm({ onSubmit, defaultValues, isSaving }: QuoteFormProps)
                 <PlusCircle className="h-3.5 w-3.5" />
                 Añadir Producto
             </Button>
-            {form.formState.errors.items && <p className="text-sm font-medium text-destructive">{form.formState.errors.items.message}</p>}
+            {form.formState.errors.items && <p className="text-sm font-medium text-destructive">{form.formState.errors.items.root?.message || form.formState.errors.items.message}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-8">
