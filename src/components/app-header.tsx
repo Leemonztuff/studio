@@ -4,6 +4,8 @@ import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Search,
+  Building,
+  ChevronsUpDown
 } from "lucide-react";
 
 import {
@@ -28,6 +30,8 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
 import { auth } from "@/lib/firebase";
+import { useCompany } from "@/hooks/use-company";
+import { Skeleton } from "./ui/skeleton";
 
 const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard': 'Dashboard',
@@ -35,6 +39,7 @@ const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard/products': 'Productos',
   '/dashboard/clients': 'Clientes',
   '/dashboard/reports': 'Reportes',
+  '/dashboard/settings': 'Ajustes',
 };
 
 
@@ -42,6 +47,7 @@ export default function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
+  const { activeCompany, companies, setActiveCompany, loading: companyLoading } = useCompany();
   const pathnames = pathname.split('/').filter(x => x);
 
   const handleSignOut = async () => {
@@ -81,42 +87,62 @@ export default function AppHeader() {
           })}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="relative ml-auto flex-1 md:grow-0">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder="Buscar..."
-          className="w-full rounded-lg bg-background pl-8 md:w-[200px] lg:w-[320px]"
-        />
+      <div className="relative ml-auto flex items-center gap-4">
+        
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-[200px] justify-between">
+                    {companyLoading ? <Skeleton className="h-5 w-3/4" /> : 
+                    activeCompany ? (
+                        <>
+                            <Building className="mr-2 h-4 w-4" />
+                            <span className="truncate">{activeCompany.name}</span>
+                        </>
+                    ) : "Seleccionar Empresa"}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-[200px]" align="end">
+                <DropdownMenuLabel>Mis Empresas</DropdownMenuLabel>
+                {companies.map(company => (
+                    <DropdownMenuItem key={company.id} onSelect={() => setActiveCompany(company.id)}>
+                        {company.name}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+            <Button
+                variant="outline"
+                size="icon"
+                className="overflow-hidden rounded-full"
+            >
+                <Image
+                src={user?.photoURL || "https://picsum.photos/seed/10/36/36"}
+                width={36}
+                height={36}
+                alt="Avatar"
+                className="overflow-hidden rounded-full"
+                data-ai-hint="person face"
+                />
+            </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+            <DropdownMenuLabel>{user?.displayName || 'Mi Cuenta'}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+                <Link href="/dashboard/settings">Ajustes</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem>Soporte</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleSignOut}>
+                Cerrar Sesión
+            </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            className="overflow-hidden rounded-full"
-          >
-            <Image
-              src={user?.photoURL || "https://picsum.photos/seed/10/36/36"}
-              width={36}
-              height={36}
-              alt="Avatar"
-              className="overflow-hidden rounded-full"
-              data-ai-hint="person face"
-            />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuLabel>{user?.displayName || 'Mi Cuenta'}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem>Ajustes</DropdownMenuItem>
-          <DropdownMenuItem>Soporte</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleSignOut}>
-            Cerrar Sesión
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </header>
   );
 }

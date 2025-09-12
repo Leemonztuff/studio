@@ -8,14 +8,13 @@ import {
   onSnapshot,
   query,
   doc,
-  getDoc,
   serverTimestamp,
   updateDoc,
   deleteDoc,
   Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth } from "@/hooks/use-auth";
+import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
 
 // Interface for Product data coming from Firestore
@@ -38,55 +37,22 @@ export interface Product {
 export type ProductInput = Omit<Product, "id" | "createdAt" | "updatedAt">;
 export type ProductUpdateInput = Partial<ProductInput>;
 
-// Mock to get user's active company. In a real app, this would be part of a user/session context.
-async function getUserCompanyId(userId: string): Promise<string | null> {
-    const userDocRef = doc(db, "users", userId);
-    try {
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-            const userData = userDoc.data();
-            // Assuming the user document has a `roles` map like: { companyId1: 'admin', companyId2: 'viewer' }
-            // For now, we'll just pick the first company found. A real app would have a company switcher UI.
-            if (userData.roles && Object.keys(userData.roles).length > 0) {
-                return Object.keys(userData.roles)[0];
-            }
-        }
-        // Fallback for demo purposes if the user doc or roles don't exist.
-        // In a production app, you'd likely enforce company creation/selection after sign-up.
-        console.warn("User has no company assigned in Firestore. Using fallback 'demo-company-123'.");
-        return "demo-company-123";
-    } catch (error) {
-        console.error("Error getting user company ID:", error);
-        // Return fallback on error to allow demo to proceed.
-        return "demo-company-123";
-    }
-}
-
 
 export function useProducts() {
-  const { user } = useAuth();
+  const { activeCompany } = useCompany();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [companyId, setCompanyId] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (user?.uid) {
-      getUserCompanyId(user.uid).then(setCompanyId);
-    } else {
-      setCompanyId(null);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (!companyId) {
+    if (!activeCompany) {
         setProducts([]);
         setLoading(false);
         return;
     };
 
     setLoading(true);
-    const productsCollectionRef = collection(db, `companies/${companyId}/products`);
+    const productsCollectionRef = collection(db, `companies/${activeCompany.id}/products`);
     const q = query(productsCollectionRef);
 
     const unsubscribe = onSnapshot(
@@ -111,10 +77,10 @@ export function useProducts() {
     );
 
     return () => unsubscribe();
-  }, [companyId, toast]);
+  }, [activeCompany, toast]);
 
   const getProductsCollection = useCallback(() => {
-      if (!companyId) {
+      if (!activeCompany) {
         toast({
           title: "Error",
           description: "No se ha podido identificar la empresa.",
@@ -122,8 +88,8 @@ export function useProducts() {
         });
         throw new Error("No company ID available");
       }
-      return collection(db, `companies/${companyId}/products`);
-  }, [companyId, toast]);
+      return collection(db, `companies/${activeCompany.id}/products`);
+  }, [activeCompany, toast]);
 
   const addProduct = useCallback(
     async (productData: ProductInput) => {
@@ -200,5 +166,3 @@ export function useProducts() {
 
   return { products, loading, addProduct, updateProduct, deleteProduct };
 }
-
-    
