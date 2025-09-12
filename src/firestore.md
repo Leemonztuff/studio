@@ -1,0 +1,236 @@
+# Modelo de Datos en Firestore para PymeWise
+
+Este documento detalla la estructura de la base de datos NoSQL en Cloud Firestore, diseñada para soportar una arquitectura multi-inquilino (multiempresa) de forma segura y escalable.
+
+## 1. Estructura Global Multi-Inquilino
+
+La base de la arquitectura es la colección `companies`. Cada documento dentro de esta colección representa a una empresa cliente del SaaS. Toda la información específica de una empresa (sus clientes, productos, ventas, etc.) estará anidada dentro de su propio documento, garantizando un aislamiento completo de los datos.
+
+```
+/companies/{companyId}/
+  - info (documento)
+  - clients (colección)
+  - products (colección)
+  - suppliers (colección)
+  - sales (colección)
+  - purchases (colección)
+  - cash_entries (colección)
+  - work_orders (colección)
+  - ...
+```
+
+Además, existirá una colección a nivel raíz para los usuarios de la plataforma:
+
+```
+/users/{userId}
+```
+
+---
+
+## 2. Colecciones y Documentos
+
+### 2.1. `users`
+
+Almacena la información de cada usuario registrado en la plataforma, independientemente de las empresas a las que pertenezca.
+
+- **Colección:** `/users`
+- **Documento:** `{userId}` (UID de Firebase Auth)
+
+#### Esquema JSON (`users/{userId}`)
+
+```json
+{
+  "uid": "string",
+  "email": "string",
+  "displayName": "string",
+  "photoURL": "string",
+  "createdAt": "timestamp",
+  "roles": {
+    "{companyId_1}": "admin",
+    "{companyId_2}": "salesperson"
+  }
+}
+```
+
+- **Campos Clave:**
+  - `uid`: Identificador único del usuario, el mismo que en Firebase Auth.
+  - `roles`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa (`admin`, `accountant`, `salesperson`, `operator`). Esto es fundamental para las reglas de seguridad.
+
+---
+
+### 2.2. `companies`
+
+Colección raíz que contiene todas las empresas registradas.
+
+- **Colección:** `/companies`
+- **Sub-Colección:** `{companyId}`
+
+Dentro de cada `companyId`, tendremos un documento de información y las colecciones de datos.
+
+#### Documento de Información (`companies/{companyId}/info`)
+
+Almacena los metadatos de la empresa.
+
+##### Esquema JSON
+
+```json
+{
+  "name": "string",
+  "taxId": "string", // CUIT, NIF, etc.
+  "address": "string",
+  "phone": "string",
+  "currency": "string", // "USD", "EUR", "ARS"
+  "logoUrl": "string",
+  "createdAt": "timestamp",
+  "ownerUid": "string" // UID del usuario que creó la empresa
+}
+```
+
+---
+
+### 2.3. Productos y Servicios (`products`)
+
+Catálogo de artículos y servicios que ofrece la empresa.
+
+- **Colección:** `companies/{companyId}/products`
+- **Documento:** `{productId}`
+
+#### Esquema JSON (`products/{productId}`)
+
+```json
+{
+  "name": "string",
+  "description": "string",
+  "type": "string", // "product" | "service"
+  "sku": "string", // Código de producto
+  "price": "number", // Precio de venta
+  "cost": "number", // Costo de adquisición
+  "taxRate": "number", // Tasa de impuesto (ej: 0.21 para 21%)
+  "stock": "number", // Solo aplica si type es "product"
+  "stockTracking": "boolean", // Habilita o deshabilita el control de stock
+  "imageUrl": "string",
+  "createdAt": "timestamp",
+  "updatedAt": "timestamp",
+  "status": "string" // "active" | "archived"
+}
+```
+
+- **Optimización:** Campo `type` para filtrar rápidamente entre productos y servicios. `status` para archivado lógico.
+
+---
+
+### 2.4. Clientes (`clients`)
+
+Registros de los clientes de la empresa.
+
+- **Colección:** `companies/{companyId}/clients`
+- **Documento:** `{clientId}`
+
+#### Esquema JSON (`clients/{clientId}`)
+
+```json
+{
+  "name": "string",
+  "taxId": "string", // CUIT, DNI, etc.
+  "taxCondition": "string", // "Consumidor Final", "Monotributista", etc.
+  "email": "string",
+  "phone": "string",
+  "address": "string",
+  "notes": "string",
+  "createdAt": "timestamp",
+  "totalSpent": "number", // Denormalizado para reportes rápidos
+  "lastPurchaseDate": "timestamp" // Denormalizado
+}
+```
+
+- **Optimización:** `totalSpent` y `lastPurchaseDate` son campos denormalizados. Se actualizan mediante Cloud Functions cada vez que se registra una nueva venta para este cliente, evitando cálculos costosos en lecturas.
+
+---
+
+### 2.5. Ventas (`sales`)
+
+Registros de todas las ventas realizadas.
+
+- **Colección:** `companies/{companyId}/sales`
+- **Documento:** `{saleId}`
+
+#### Esquema JSON (`sales/{saleId}`)
+
+```json
+{
+  "saleNumber": "string", // Número de factura/remito
+  "clientId": "string",
+  "clientName": "string", // Denormalizado para visualización rápida
+  "date": "timestamp",
+  "status": "string", // "completed", "pending", "cancelled"
+  "items": [
+    {
+      "productId": "string",
+      "productName": "string",
+      "quantity": "number",
+      "unitPrice": "number",
+      "taxRate": "number"
+    }
+  ],
+  "subtotal": "number",
+  "taxAmount": "number",
+  "total": "number",
+  "paymentMethod": "string", // "cash", "credit_card", "bank_transfer"
+  "sellerId": "string", // UID del vendedor
+  "pdfUrl": "string" // URL al PDF de la venta en Firebase Storage
+}
+```
+
+- **Optimización:** Denormalizar `clientName` evita tener que hacer un `join` (lectura adicional) al listar ventas. Los totales (`subtotal`, `taxAmount`, `total`) se pre-calculan y guardan para no tener que sumarlos en cada lectura.
+
+---
+
+### 2.6. Caja y Bancos (`cash_entries`)
+
+Movimientos de entrada y salida de dinero.
+
+- **Colección:** `companies/{companyId}/cash_entries`
+- **Documento:** `{entryId}`
+
+#### Esquema JSON (`cash_entries/{entryId}`)
+
+```json
+{
+  "date": "timestamp",
+  "description": "string",
+  "type": "string", // "income" | "expense"
+  "amount": "number", // Siempre positivo, el tipo define la operación
+  "category": "string", // "Venta", "Compra", "Sueldo", "Servicios"
+  "paymentMethod": "string", // "cash", "bank_transfer", etc.
+  "relatedDocId": "string", // Opcional, ID de la venta o compra relacionada
+  "balance": "number" // Saldo acumulado *después* de esta transacción
+}
+```
+
+- **Optimización:** El campo `balance` representa el saldo de la caja *en ese momento*. Para obtener el saldo actual, solo necesitamos leer el último documento ordenado por fecha. Esto es mucho más eficiente que sumar todos los movimientos cada vez. Se mantiene con Cloud Functions.
+
+---
+
+## 3. Definición de Índices
+
+Para que las consultas complejas y el ordenamiento sean eficientes, se necesitarán los siguientes índices compuestos en Firestore. Deben crearse desde la consola de Firebase o definirse en `firestore.indexes.json`.
+
+1.  **Ventas por Cliente y Fecha:** Para ver el historial de un cliente.
+    - **Colección:** `sales`
+    - **Campos:** `clientId` (ascendente), `date` (descendente)
+
+2.  **Ventas por Estado y Fecha:** Para filtrar ventas pendientes, canceladas, etc.
+    - **Colección:** `sales`
+    - **Campos:** `status` (ascendente), `date` (descendente)
+
+3.  **Movimientos de Caja por Fecha:** Para obtener el balance mensual/diario.
+    - **Colección:** `cash_entries`
+    - **Campos:** `date` (descendente)
+
+4.  **Productos por Estado y Nombre:** Para listar productos activos y ordenarlos.
+    - **Colección:** `products`
+    -_ **Campos:** `status` (ascendente), `name` (ascendente)
+
+---
+
+Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `suppliers`, `purchases`, `quotes`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?
