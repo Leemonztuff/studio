@@ -22,6 +22,7 @@ export const carrierSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
   email: z.string().email({ message: "Debe ser un email válido." }).optional().or(z.literal('')),
   phone: z.string().optional(),
+  address: z.string().optional(),
   trackingUrl: z.string().url({ message: "Debe ser una URL válida." }).optional().or(z.literal('')),
   notes: z.string().optional(),
 });
@@ -41,6 +42,7 @@ export function CarrierForm({ onSubmit, defaultValues, isSaving }: CarrierFormPr
       name: defaultValues?.name || "",
       email: defaultValues?.email || "",
       phone: defaultValues?.phone || "",
+      address: defaultValues?.address || "",
       trackingUrl: defaultValues?.trackingUrl || "",
       notes: defaultValues?.notes || "",
     },
@@ -91,6 +93,20 @@ export function CarrierForm({ onSubmit, defaultValues, isSaving }: CarrierFormPr
             )}
             />
         </div>
+
+        <FormField
+          control={form.control}
+          name="address"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Dirección (Opcional)</FormLabel>
+              <FormControl>
+                <Input placeholder="Av. del Libertador 1234, CABA" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <FormField
             control={form.control}

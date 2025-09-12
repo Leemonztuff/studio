@@ -293,6 +293,7 @@ Empresas de transporte con las que trabaja la pyme.
   "name": "string",
   "email": "string",
   "phone": "string",
+  "address": "string",
   "trackingUrl": "string", // ej: https://correoargentino.com.ar/seguimiento?id=
   "notes": "string",
   "createdAt": "timestamp"

@@ -22,6 +22,7 @@ export interface Carrier {
   name: string;
   email?: string;
   phone?: string;
+  address?: string;
   trackingUrl?: string;
   notes?: string;
   createdAt: Timestamp;
