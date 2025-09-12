@@ -5,10 +5,10 @@ import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Briefcase } from 'lucide-react';
 
 export interface User extends FirebaseUser {
-  // You can add custom claims here if needed
-  // e.g., role: 'admin' | 'user';
+  // We will add custom claims here later, e.g., roles.
 }
 
 interface AuthContextType {
@@ -52,18 +52,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   if (loading) {
      return (
-        <div className="flex items-center justify-center h-screen">
+        <div className="flex items-center justify-center h-screen bg-background">
             <div className="flex flex-col items-center space-y-4">
-                <Skeleton className="h-12 w-12 rounded-full" />
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-[250px]" />
-                    <Skeleton className="h-4 w-[200px]" />
-                </div>
+                <Briefcase className="h-12 w-12 text-primary animate-pulse" />
+                <p className="text-muted-foreground">Cargando PymeWise...</p>
             </div>
         </div>
      );
   }
 
+  // If not loading, and we are on an auth page without a user, or any page with a user, render children.
+  // The redirection logic in the useEffect handles the routing.
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 };
 

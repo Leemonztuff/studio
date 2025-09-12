@@ -11,16 +11,14 @@ import React from "react";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(true); // Start with loading true
 
   React.useEffect(() => {
     const checkRedirect = async () => {
         try {
-            setIsLoading(true);
             const result = await getRedirectResult(auth);
-            if (result) {
-                // User is signed in. onAuthStateChanged will handle the redirect to dashboard.
-            }
+            // If result is not null, onAuthStateChanged in AuthProvider will handle the redirect.
+            // If result is null, it means the user just landed on the page, so we stop loading.
         } catch (error) {
             console.error("Error during redirect result check: ", error);
         } finally {
@@ -33,9 +31,9 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     setIsLoading(true);
+    // signInWithRedirect will navigate away from the app.
+    // The useEffect hook will handle the result when the user is redirected back.
     await signInWithRedirect(auth, provider);
-    // After this, the user is redirected to Google. They will be redirected back to this page.
-    // The useEffect hook will then handle the result.
   };
 
   return (
@@ -50,7 +48,7 @@ export default function LoginPage() {
           </div>
           <div className="grid gap-4">
             <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
-              {isLoading ? "Iniciando sesión..." : "Iniciar Sesión con Google"}
+              {isLoading ? "Cargando..." : "Iniciar Sesión con Google"}
             </Button>
           </div>
           <div className="mt-4 text-center text-sm">

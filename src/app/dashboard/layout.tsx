@@ -5,25 +5,15 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
 import AppHeader from "@/components/app-header";
 import { useAuth } from "@/hooks/use-auth";
-import { useRouter } from "next/navigation";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  const router = useRouter();
+  // The useAuth hook handles loading and redirection now, so this component is simpler.
+  const { user } = useAuth();
 
-  if (loading) {
-    return (
-        <div className="flex items-center justify-center h-screen">
-            <p>Loading...</p>
-        </div>
-    );
-  }
-
+  // If there's no user, the AuthProvider is already handling redirection.
+  // We can return null or a loading spinner, but the provider handles the main loading state.
   if (!user) {
-    // This redirection is problematic during render. It should be handled in an effect.
-    // Let's move this logic to the AuthProvider.
-    // router.push('/login');
-    return null;
+    return null; 
   }
 
   return (
