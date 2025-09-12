@@ -41,6 +41,7 @@ export function useClients() {
   const { activeCompany } = useCompany();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function useClients() {
     }
 
     setLoading(true);
+    setError(null);
     const clientsCollectionRef = collection(db, `companies/${activeCompany.id}/clients`);
     const q = query(clientsCollectionRef);
 
@@ -64,8 +66,9 @@ export function useClients() {
         setClients(clientsData);
         setLoading(false);
       },
-      (error) => {
-        console.error("Error fetching clients:", error);
+      (err) => {
+        console.error("Error fetching clients:", err);
+        setError(err);
         toast({
           title: "Error al cargar clientes",
           description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
@@ -162,7 +165,5 @@ export function useClients() {
     [getClientsCollection, toast]
   );
 
-  return { clients, loading, addClient, updateClient, deleteClient };
+  return { clients, loading, error, addClient, updateClient, deleteClient };
 }
-
-    

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Box } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Box, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -24,7 +24,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
 export default function ProductsPage() {
-  const { products, loading, addProduct, updateProduct, deleteProduct } = useProducts();
+  const { products, loading, error, addProduct, updateProduct, deleteProduct } = useProducts();
   const [open, setOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
@@ -51,6 +51,105 @@ export default function ProductsPage() {
     // Optional: Add a confirmation dialog before deleting
     await deleteProduct(productId);
   }
+
+  const renderContent = () => {
+    if (loading) {
+      return Array.from({ length: 3 }).map((_, i) => (
+        <TableRow key={i}>
+          <TableCell className="hidden sm:table-cell">
+            <Skeleton className="aspect-square w-[64px] rounded-md" />
+          </TableCell>
+          <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+          <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-12" /></TableCell>
+          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+          <TableCell><Skeleton className="h-5 w-8" /></TableCell>
+        </TableRow>
+      ));
+    }
+
+    if (error) {
+      return (
+        <TableRow>
+          <TableCell colSpan={7} className="h-24 text-center">
+            <Alert variant="destructive" className="max-w-md mx-auto">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error al cargar los datos</AlertTitle>
+              <AlertDescription>
+                No se pudieron cargar los productos. Por favor, intenta de nuevo más tarde.
+              </AlertDescription>
+            </Alert>
+          </TableCell>
+        </TableRow>
+      );
+    }
+
+    if (products.length > 0) {
+      return products.map((product) => (
+          <TableRow key={product.id}>
+              <TableCell className="hidden sm:table-cell">
+              <Image
+                  alt={product.name}
+                  className="aspect-square rounded-md object-cover"
+                  height="64"
+                  src={product.imageUrl || "https://picsum.photos/seed/placeholder/64/64"}
+                  width="64"
+                  data-ai-hint="product image"
+              />
+              </TableCell>
+              <TableCell className="font-medium">{product.name}</TableCell>
+              <TableCell>
+              <Badge variant={product.status === "active" ? "secondary" : "outline"}>
+                  {product.status === "active" ? "Activo" : "Archivado"}
+              </Badge>
+              </TableCell>
+              <TableCell>${product.price.toFixed(2)}</TableCell>
+              <TableCell className="hidden md:table-cell">
+              {product.stockTracking ? product.stock : "N/A"}
+              </TableCell>
+              <TableCell className="hidden md:table-cell capitalize">
+              {product.type === "product" ? "Producto" : "Servicio"}
+              </TableCell>
+              <TableCell>
+                  <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                      <Button aria-haspopup="true" size="icon" variant="ghost">
+                          <MoreHorizontal className="h-4 w-4" />
+                          <span className="sr-only">Toggle menu</span>
+                      </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                      <DropdownMenuItem onClick={() => handleOpenDialog(product)}>
+                          <Pencil className="mr-2 h-4 w-4"/>
+                          Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(product.id)}>
+                          <Trash2 className="mr-2 h-4 w-4"/>
+                          Eliminar
+                      </DropdownMenuItem>
+                      </DropdownMenuContent>
+                  </DropdownMenu>
+              </TableCell>
+          </TableRow>
+      ));
+    }
+
+    return (
+      <TableRow>
+          <TableCell colSpan={7} className="h-24 text-center">
+                <Alert className="max-w-md mx-auto">
+                  <Box className="h-4 w-4" />
+                  <AlertTitle>No hay productos todavía.</AlertTitle>
+                  <AlertDescription>
+                      Comienza a construir tu catálogo haciendo clic en "Añadir Producto".
+                  </AlertDescription>
+              </Alert>
+          </TableCell>
+      </TableRow>
+    );
+  };
 
   return (
     <>
@@ -95,94 +194,7 @@ export default function ProductsPage() {
               </TableRow>
               </TableHeader>
               <TableBody>
-                {loading ? (
-                  Array.from({ length: 3 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell className="hidden sm:table-cell">
-                        <Skeleton className="aspect-square w-[64px] rounded-md" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-32" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-16" />
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <Skeleton className="h-5 w-12" />
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <Skeleton className="h-5 w-24" />
-                      </TableCell>
-                      <TableCell>
-                         <Skeleton className="h-5 w-8" />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : products.length > 0 ? (
-                  products.map((product) => (
-                      <TableRow key={product.id}>
-                          <TableCell className="hidden sm:table-cell">
-                          <Image
-                              alt={product.name}
-                              className="aspect-square rounded-md object-cover"
-                              height="64"
-                              src={product.imageUrl || "https://picsum.photos/seed/placeholder/64/64"}
-                              width="64"
-                              data-ai-hint="product image"
-                          />
-                          </TableCell>
-                          <TableCell className="font-medium">{product.name}</TableCell>
-                          <TableCell>
-                          <Badge variant={product.status === "active" ? "secondary" : "outline"}>
-                              {product.status === "active" ? "Activo" : "Archivado"}
-                          </Badge>
-                          </TableCell>
-                          <TableCell>${product.price.toFixed(2)}</TableCell>
-                          <TableCell className="hidden md:table-cell">
-                          {product.stockTracking ? product.stock : "N/A"}
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell capitalize">
-                          {product.type === "product" ? "Producto" : "Servicio"}
-                          </TableCell>
-                          <TableCell>
-                              <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                  <Button aria-haspopup="true" size="icon" variant="ghost">
-                                      <MoreHorizontal className="h-4 w-4" />
-                                      <span className="sr-only">Toggle menu</span>
-                                  </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                  <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                                  <DropdownMenuItem onClick={() => handleOpenDialog(product)}>
-                                      <Pencil className="mr-2 h-4 w-4"/>
-                                      Editar
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(product.id)}>
-                                      <Trash2 className="mr-2 h-4 w-4"/>
-                                      Eliminar
-                                  </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                              </DropdownMenu>
-                          </TableCell>
-                      </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                      <TableCell colSpan={7} className="h-24 text-center">
-                           <Alert className="max-w-md mx-auto">
-                              <Box className="h-4 w-4" />
-                              <AlertTitle>No hay productos todavía.</AlertTitle>
-                              <AlertDescription>
-                                  Comienza a construir tu catálogo haciendo clic en "Añadir Producto".
-                              </AlertDescription>
-                          </Alert>
-                      </TableCell>
-                  </TableRow>
-                )}
+                {renderContent()}
               </TableBody>
           </Table>
           </CardContent>

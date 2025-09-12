@@ -42,6 +42,7 @@ export function useProducts() {
   const { activeCompany } = useCompany();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export function useProducts() {
     };
 
     setLoading(true);
+    setError(null);
     const productsCollectionRef = collection(db, `companies/${activeCompany.id}/products`);
     const q = query(productsCollectionRef);
 
@@ -65,8 +67,9 @@ export function useProducts() {
         setProducts(productsData);
         setLoading(false);
       },
-      (error) => {
-        console.error("Error fetching products:", error);
+      (err) => {
+        console.error("Error fetching products:", err);
+        setError(err);
         toast({
             title: "Error al cargar productos",
             description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
@@ -164,5 +167,5 @@ export function useProducts() {
   );
 
 
-  return { products, loading, addProduct, updateProduct, deleteProduct };
+  return { products, loading, error, addProduct, updateProduct, deleteProduct };
 }

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Users, AlertCircle } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { ClientForm, ClientFormValues } from "./client-form";
 import { format } from "date-fns";
 
 export default function ClientsPage() {
-  const { clients, loading, addClient, updateClient, deleteClient } = useClients();
+  const { clients, loading, error, addClient, updateClient, deleteClient } = useClients();
   const [open, setOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
@@ -49,6 +49,84 @@ export default function ClientsPage() {
     // Optional: Add a confirmation dialog before deleting
     await deleteClient(clientId);
   }
+  
+  const renderContent = () => {
+    if (loading) {
+      return Array.from({ length: 3 }).map((_, i) => (
+        <TableRow key={i}>
+          <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+          <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
+          <TableCell><Skeleton className="h-5 w-8" /></TableCell>
+        </TableRow>
+      ));
+    }
+
+    if (error) {
+      return (
+        <TableRow>
+          <TableCell colSpan={5} className="h-24 text-center">
+            <Alert variant="destructive" className="max-w-md mx-auto">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error al cargar los datos</AlertTitle>
+              <AlertDescription>
+                No se pudieron cargar los clientes. Por favor, intenta de nuevo más tarde.
+              </AlertDescription>
+            </Alert>
+          </TableCell>
+        </TableRow>
+      );
+    }
+
+    if (clients.length > 0) {
+      return clients.map((client) => (
+        <TableRow key={client.id}>
+          <TableCell className="font-medium">{client.name}</TableCell>
+          <TableCell>{client.email}</TableCell>
+          <TableCell className="hidden md:table-cell">{client.phone || '-'}</TableCell>
+          <TableCell className="hidden md:table-cell">
+            {client.createdAt ? format(client.createdAt.toDate(), 'dd/MM/yyyy') : '-'}
+          </TableCell>
+            <TableCell>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button aria-haspopup="true" size="icon" variant="ghost">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Toggle menu</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => handleOpenDialog(client)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(client.id)}>
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Eliminar
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+          </TableCell>
+        </TableRow>
+      ));
+    }
+
+    return (
+      <TableRow>
+        <TableCell colSpan={5} className="h-24 text-center">
+            <Alert className="max-w-md mx-auto">
+              <Users className="h-4 w-4" />
+              <AlertTitle>No hay clientes todavía.</AlertTitle>
+              <AlertDescription>
+                  Comienza a construir tu base de clientes haciendo clic en "Añadir Cliente".
+              </AlertDescription>
+          </Alert>
+        </TableCell>
+      </TableRow>
+    );
+  };
 
   return (
     <>
@@ -83,67 +161,13 @@ export default function ClientsPage() {
                 <TableHead>Email</TableHead>
                 <TableHead className="hidden md:table-cell">Teléfono</TableHead>
                 <TableHead className="hidden md:table-cell">Registrado el</TableHead>
-                 <TableHead>
+                  <TableHead>
                   <span className="sr-only">Acciones</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading ? (
-                Array.from({ length: 3 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-40" /></TableCell>
-                    <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
-                    <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
-                    <TableCell><Skeleton className="h-5 w-8" /></TableCell>
-                  </TableRow>
-                ))
-              ) : clients.length > 0 ? (
-                clients.map((client) => (
-                  <TableRow key={client.id}>
-                    <TableCell className="font-medium">{client.name}</TableCell>
-                    <TableCell>{client.email}</TableCell>
-                    <TableCell className="hidden md:table-cell">{client.phone || '-'}</TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {client.createdAt ? format(client.createdAt.toDate(), 'dd/MM/yyyy') : '-'}
-                    </TableCell>
-                     <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button aria-haspopup="true" size="icon" variant="ghost">
-                              <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Toggle menu</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => handleOpenDialog(client)}>
-                              <Pencil className="mr-2 h-4 w-4" />
-                              Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(client.id)}>
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Eliminar
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
-                     <Alert className="max-w-md mx-auto">
-                        <Users className="h-4 w-4" />
-                        <AlertTitle>No hay clientes todavía.</AlertTitle>
-                        <AlertDescription>
-                            Comienza a construir tu base de clientes haciendo clic en "Añadir Cliente".
-                        </AlertDescription>
-                    </Alert>
-                  </TableCell>
-                </TableRow>
-              )}
+              {renderContent()}
             </TableBody>
           </Table>
         </CardContent>
