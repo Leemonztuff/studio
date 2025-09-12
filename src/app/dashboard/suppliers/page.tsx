@@ -13,7 +13,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuppliers, Supplier } from "@/hooks/use-suppliers";
@@ -37,15 +37,16 @@ export default function SuppliersPage() {
 
   const handleFormSubmit = async (values: SupplierFormValues) => {
     if (editingSupplier) {
-      // await updateSupplier(editingSupplier.id, values);
+      await updateSupplier(editingSupplier.id, values);
     } else {
-      // await addSupplier(values);
+      await addSupplier(values);
     }
     handleCloseDialog();
   };
 
   const handleDelete = async (supplierId: string) => {
-    // await deleteSupplier(supplierId);
+    // Optional: Add a confirmation dialog before deleting
+    await deleteSupplier(supplierId);
   }
 
   return (
