@@ -2,7 +2,7 @@
 "use client";
 
 import { z } from "zod";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,7 +64,10 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
     },
   });
 
-  const { fields, append, remove } = (form.control as any)._fields.items;
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "items",
+  });
 
   const clientOptions: ComboboxOption[] = clients.map(client => ({ value: client.id, label: client.name }));
   const productOptions: ComboboxOption[] = products.map(product => ({ value: product.id, label: product.name }));
@@ -104,7 +107,7 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
                 control={form.control}
                 name="date"
                 render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="flex flex-col">
                         <FormLabel>Fecha del Pedido</FormLabel>
                         <FormControl>
                             <DatePicker date={field.value} setDate={field.onChange} />
@@ -118,9 +121,9 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
         <div className="space-y-2">
           <FormLabel>Ítems del Pedido</FormLabel>
           <div className="space-y-4">
-            {fields.map((field: any, index: number) => (
+            {fields.map((field, index) => (
               <div key={field.id} className="grid grid-cols-12 gap-2 items-start p-3 border rounded-md bg-muted/50">
-                <Controller
+                <FormField
                     control={form.control}
                     name={`items.${index}.productId`}
                     render={({ field: controllerField }) => (
@@ -139,7 +142,7 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
                                     emptyText={loadingProducts ? "Cargando..." : "No se encontraron productos."}
                                 />
                             </FormControl>
-                            <FormMessage />
+                             <FormMessage />
                         </FormItem>
                     )}
                 />
