@@ -163,6 +163,7 @@ Registros de los proveedores de la empresa.
   "email": "string",
   "phone": "string",
   "address": "string",
+  "category": "string", // ej: "Materia Prima", "Servicios", "Logística"
   "notes": "string",
   "createdAt": "timestamp"
 }

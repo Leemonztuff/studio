@@ -1,7 +1,7 @@
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Truck } from "lucide-react";
-import { useState } from "react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Truck, Search } from "lucide-react";
+import { useState, useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,11 +19,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSuppliers, Supplier } from "@/hooks/use-suppliers";
 import { SupplierForm, SupplierFormValues } from "./supplier-form";
 import { format } from "date-fns";
+import { Input } from "@/components/ui/input";
 
 export default function SuppliersPage() {
   const { suppliers, loading, addSupplier, updateSupplier, deleteSupplier } = useSuppliers();
   const [open, setOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const handleOpenDialog = (supplier?: Supplier) => {
     setEditingSupplier(supplier || null);
@@ -49,9 +51,18 @@ export default function SuppliersPage() {
     await deleteSupplier(supplierId);
   }
 
+  const filteredSuppliers = useMemo(() => {
+    if (!searchTerm) return suppliers;
+    return suppliers.filter(supplier => 
+      supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      supplier.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [suppliers, searchTerm]);
+
   return (
     <>
       <div className="flex items-center">
+        <h1 className="text-lg font-semibold md:text-2xl font-headline">Proveedores</h1>
         <div className="ml-auto flex items-center gap-2">
           <Button size="sm" variant="outline" className="h-8 gap-1">
             <File className="h-3.5 w-3.5" />
@@ -69,10 +80,24 @@ export default function SuppliersPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="font-headline">Proveedores</CardTitle>
-          <CardDescription>
-            Gestiona tus proveedores y su información de contacto.
-          </CardDescription>
+          <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+            <div>
+                <CardTitle className="font-headline">Lista de Proveedores</CardTitle>
+                <CardDescription>
+                    Busca, gestiona y visualiza la información de tus proveedores.
+                </CardDescription>
+            </div>
+            <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                    type="search"
+                    placeholder="Buscar por nombre o email..."
+                    className="w-full md:w-[300px] pl-8"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -89,7 +114,7 @@ export default function SuppliersPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                Array.from({ length: 3 }).map((_, i) => (
+                Array.from({ length: 4 }).map((_, i) => (
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-40" /></TableCell>
@@ -98,11 +123,11 @@ export default function SuppliersPage() {
                     <TableCell><Skeleton className="h-5 w-8" /></TableCell>
                   </TableRow>
                 ))
-              ) : suppliers.length > 0 ? (
-                suppliers.map((supplier) => (
+              ) : filteredSuppliers.length > 0 ? (
+                filteredSuppliers.map((supplier) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium">{supplier.name}</TableCell>
-                    <TableCell>{supplier.email}</TableCell>
+                    <TableCell>{supplier.email || '-'}</TableCell>
                     <TableCell className="hidden md:table-cell">{supplier.phone || '-'}</TableCell>
                     <TableCell className="hidden md:table-cell">
                       {supplier.createdAt ? format(supplier.createdAt.toDate(), 'dd/MM/yyyy') : '-'}
@@ -135,9 +160,9 @@ export default function SuppliersPage() {
                   <TableCell colSpan={5} className="h-24 text-center">
                      <Alert className="max-w-md mx-auto">
                         <Truck className="h-4 w-4" />
-                        <AlertTitle>No hay proveedores todavía.</AlertTitle>
+                        <AlertTitle>No se encontraron proveedores.</AlertTitle>
                         <AlertDescription>
-                            Comienza a construir tu base de proveedores haciendo clic en "Añadir Proveedor".
+                            {searchTerm ? 'Intenta con otro término de búsqueda.' : 'Comienza a construir tu base de proveedores haciendo clic en "Añadir Proveedor".'}
                         </AlertDescription>
                     </Alert>
                   </TableCell>
@@ -148,7 +173,7 @@ export default function SuppliersPage() {
         </CardContent>
         <CardFooter>
           <div className="text-xs text-muted-foreground">
-            Mostrando <strong>{suppliers.length}</strong> de <strong>{suppliers.length}</strong> proveedores
+            Mostrando <strong>{filteredSuppliers.length}</strong> de <strong>{suppliers.length}</strong> proveedores
           </div>
         </CardFooter>
       </Card>
