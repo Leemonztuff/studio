@@ -25,6 +25,7 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Modelo para `suppliers`:** Definido e implementado.
 -   ✅ **Modelo para `shipments`:** Definido e implementado.
 -   ✅ **Modelo para `quotes` (Presupuestos):** Definido e implementado.
+-   ✅ **Modelo para `carriers` (Transportistas):** Definido e implementado.
 -   🔲 **Modelos Pendientes:** Aún falta por detallar y/o implementar los esquemas para el resto de los módulos.
     -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
 -   🔲 **Índices de Firestore:** Se han recomendado en `firestore.md`, pero deben ser creados en la consola de Firebase.
@@ -40,7 +41,8 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Módulo de Ventas (UI):** CRUD completo implementado con formularios modales.
 -   ✅ **Módulo de Proveedores (UI):** CRUD completo implementado con formularios modales y búsqueda.
 -   ✅ **Módulo de Logística (UI):** Implementado con gestión de estado de envíos.
--   ✅ **Módulo de Presupuestos (UI):** CRUD completo implementado con formularios modales.
+-   ✅ **Módulo de Transportistas (UI):** CRUD completo implementado con formularios modales y búsqueda.
+-   ✅ **Módulo de Presupuestos (UI):** CRUD completo implementado con conversión a venta.
 -   🔲 **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
     -   **Acción:** Diseñar y construir las páginas para `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
 -   🔲 **Consistencia en Formularios y Tablas:** Estandarizar la gestión de estados (carga, vacío, error) en todos los módulos.
@@ -62,11 +64,11 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 ## Fase 5: Módulos de Negocio
 
 -   ✅ **Módulo de Productos/Servicios:** CRUD implementado.
--   ✅ **Módulo de Clientes:** CRUD implementado.
+-   ✅ **Módulo de Clientes:** CRUD implementado y enlazado a la creación de ventas.
 -   ✅ **Módulo de Ventas:** CRUD implementado con gestión de stock y actualización de datos de cliente.
 -   ✅ **Módulo de Proveedores:** CRUD implementado con búsqueda.
 -   ✅ **Módulo de Logística:** Implementado y enlazado a la creación de ventas.
--   ✅ **Módulo de Presupuestos:** CRUD implementado.
+-   ✅ **Módulo de Presupuestos:** CRUD implementado y enlazado a la creación de ventas.
 -   🔲 **Módulo de Caja/Bancos:** Pendiente.
     -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se complete una venta o una compra.
 -   🔲 **Módulos Restantes:** Compras, Contabilidad, Órdenes de Trabajo.
@@ -77,7 +79,7 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Estrategias de Escalabilidad Definidas:** El documento `architecture.md` ya contiene una excelente hoja de ruta teórica.
 -   🔲 **Exportación a PDF/Excel:** Pendiente.
     -   **Acción:** Implementar una Cloud Function con `Puppeteer` para generar PDFs de facturas/presupuestos a partir de una plantilla HTML. Para Excel, usar una librería como `xlsx` en el cliente para exportaciones simples.
--   G **Pasarelas de Pago:** Pendiente.
+-   🔲 **Pasarelas de Pago:** Pendiente.
     -   **Acción:** Integrar el SDK de MercadoPago, creando una Cloud Function `crearPreferenciaDePago` y un webhook para confirmar los pagos.
 -   🔲 **Backups y Restauración:** Pendiente.
     -   **Acción:** Habilitar PITR (Point-in-Time Recovery) en la consola de Google Cloud para backups automáticos. Configurar un job programado para exportar la base de datos a Cloud Storage mensualmente.
@@ -88,3 +90,4 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 
 -   **Mejora (Developer Experience):** Crear componentes genéricos para las operaciones CRUD (ej: una `DataTable` reutilizable que gestione paginación, filtros, y acciones) aceleraría enormemente el desarrollo de los módulos restantes.
 -   **Mejora (UX):** El sistema de notificaciones (`Toaster`) está implementado, pero se usa para todo. Sería ideal diferenciar entre notificaciones de éxito (transitorias) y errores críticos (que quizás requieran más atención del usuario).
+
