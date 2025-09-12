@@ -24,26 +24,29 @@ import { Input } from "@/components/ui/input";
 
 export default function CarriersPage() {
   const { carriers, loading, addCarrier, updateCarrier, deleteCarrier } = useCarriers();
-  const [open, setOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingCarrier, setEditingCarrier] = useState<Carrier | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   const handleOpenDialog = (carrier?: Carrier) => {
     setEditingCarrier(carrier || null);
-    setOpen(true);
+    setIsDialogOpen(true);
   };
 
   const handleCloseDialog = () => {
     setEditingCarrier(null);
-    setOpen(false);
+    setIsDialogOpen(false);
   }
 
   const handleFormSubmit = async (values: CarrierFormValues) => {
+    setIsSubmitting(true);
     if (editingCarrier) {
       await updateCarrier(editingCarrier.id, values);
     } else {
       await addCarrier(values);
     }
+    setIsSubmitting(false);
     handleCloseDialog();
   };
 
@@ -178,7 +181,7 @@ export default function CarriersPage() {
         </CardFooter>
       </Card>
 
-      <Dialog open={open} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingCarrier ? "Editar Transportista" : "Crear Nuevo Transportista"}</DialogTitle>
@@ -186,7 +189,7 @@ export default function CarriersPage() {
           <CarrierForm
               onSubmit={handleFormSubmit}
               defaultValues={editingCarrier}
-              isSaving={loading}
+              isSaving={isSubmitting}
           />
         </DialogContent>
       </Dialog>

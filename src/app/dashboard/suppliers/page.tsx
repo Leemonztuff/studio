@@ -24,26 +24,29 @@ import { Input } from "@/components/ui/input";
 
 export default function SuppliersPage() {
   const { suppliers, loading, addSupplier, updateSupplier, deleteSupplier } = useSuppliers();
-  const [open, setOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   const handleOpenDialog = (supplier?: Supplier) => {
     setEditingSupplier(supplier || null);
-    setOpen(true);
+    setIsDialogOpen(true);
   };
 
   const handleCloseDialog = () => {
     setEditingSupplier(null);
-    setOpen(false);
+    setIsDialogOpen(false);
   }
 
   const handleFormSubmit = async (values: SupplierFormValues) => {
+    setIsSubmitting(true);
     if (editingSupplier) {
       await updateSupplier(editingSupplier.id, values);
     } else {
       await addSupplier(values);
     }
+    setIsSubmitting(false);
     handleCloseDialog();
   };
 
@@ -179,7 +182,7 @@ export default function SuppliersPage() {
         </CardFooter>
       </Card>
 
-      <Dialog open={open} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingSupplier ? "Editar Proveedor" : "Crear Nuevo Proveedor"}</DialogTitle>
@@ -187,7 +190,7 @@ export default function SuppliersPage() {
           <SupplierForm
               onSubmit={handleFormSubmit}
               defaultValues={editingSupplier}
-              isSaving={loading}
+              isSaving={isSubmitting}
           />
         </DialogContent>
       </Dialog>

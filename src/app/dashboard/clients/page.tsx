@@ -14,7 +14,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClients, Client } from "@/hooks/use-clients";
@@ -23,25 +23,28 @@ import { format } from "date-fns";
 
 export default function ClientsPage() {
   const { clients, loading, error, addClient, updateClient, deleteClient } = useClients();
-  const [open, setOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
   const handleOpenDialog = (client?: Client) => {
     setEditingClient(client || null);
-    setOpen(true);
+    setIsDialogOpen(true);
   };
 
   const handleCloseDialog = () => {
     setEditingClient(null);
-    setOpen(false);
+    setIsDialogOpen(false);
   }
 
   const handleFormSubmit = async (values: ClientFormValues) => {
+    setIsSubmitting(true);
     if (editingClient) {
       await updateClient(editingClient.id, values);
     } else {
       await addClient(values);
     }
+    setIsSubmitting(false);
     handleCloseDialog();
   };
 
@@ -178,7 +181,7 @@ export default function ClientsPage() {
         </CardFooter>
       </Card>
 
-      <Dialog open={open} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingClient ? "Editar Cliente" : "Crear Nuevo Cliente"}</DialogTitle>
@@ -186,7 +189,7 @@ export default function ClientsPage() {
           <ClientForm
               onSubmit={handleFormSubmit}
               defaultValues={editingClient}
-              isSaving={loading}
+              isSaving={isSubmitting}
           />
         </DialogContent>
       </Dialog>

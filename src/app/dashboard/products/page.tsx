@@ -25,25 +25,28 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function ProductsPage() {
   const { products, loading, error, addProduct, updateProduct, deleteProduct } = useProducts();
-  const [open, setOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   const handleOpenDialog = (product?: Product) => {
     setEditingProduct(product || null);
-    setOpen(true);
+    setIsDialogOpen(true);
   };
 
   const handleCloseDialog = () => {
     setEditingProduct(null);
-    setOpen(false);
+    setIsDialogOpen(false);
   }
 
   const handleFormSubmit = async (values: ProductFormValues) => {
+    setIsSubmitting(true);
     if (editingProduct) {
       await updateProduct(editingProduct.id, values);
     } else {
       await addProduct(values);
     }
+    setIsSubmitting(false);
     handleCloseDialog();
   };
 
@@ -205,7 +208,7 @@ export default function ProductsPage() {
           </CardFooter>
       </Card>
       
-      <Dialog open={open} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col">
             <DialogHeader>
                 <DialogTitle className="font-headline">{editingProduct ? "Editar Producto/Servicio" : "Crear Nuevo Producto/Servicio"}</DialogTitle>
@@ -214,7 +217,7 @@ export default function ProductsPage() {
               <ProductForm
                   onSubmit={handleFormSubmit}
                   defaultValues={editingProduct}
-                  isSaving={loading}
+                  isSaving={isSubmitting}
               />
             </div>
         </DialogContent>

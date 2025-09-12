@@ -34,7 +34,8 @@ const statusTranslations: Record<SaleStatus, string> = {
 
 export default function SalesPage() {
   const { sales, loading, addSale, updateSale, deleteSale } = useSales();
-  const [open, setOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
 
   const getStatusBadge = (status: SaleStatus) => {
@@ -52,20 +53,22 @@ export default function SalesPage() {
 
   const handleOpenDialog = (sale?: Sale) => {
     setEditingSale(sale || null);
-    setOpen(true);
+    setIsDialogOpen(true);
   };
 
   const handleCloseDialog = () => {
     setEditingSale(null);
-    setOpen(false);
+    setIsDialogOpen(false);
   }
 
   const handleFormSubmit = async (values: SaleFormValues) => {
+    setIsSubmitting(true);
     if (editingSale) {
       await updateSale(editingSale.id, values);
     } else {
       await addSale(values);
     }
+    setIsSubmitting(false);
     handleCloseDialog();
   };
 
@@ -218,7 +221,7 @@ export default function SalesPage() {
         </Tabs>
       </div>
 
-      <Dialog open={open} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingSale ? "Editar Venta" : "Crear Nueva Venta"}</DialogTitle>
@@ -227,7 +230,7 @@ export default function SalesPage() {
             <SaleForm
                 onSubmit={handleFormSubmit}
                 defaultValues={editingSale}
-                isSaving={loading}
+                isSaving={isSubmitting}
             />
           </div>
         </DialogContent>

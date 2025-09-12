@@ -45,6 +45,7 @@ const getStatusBadge = (status: ShipmentStatus) => {
 export default function LogisticsPage() {
   const { shipments, loading, updateShipment } = useShipments();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
 
   const handleOpenDialog = (shipment: Shipment) => {
@@ -59,7 +60,9 @@ export default function LogisticsPage() {
 
   const handleFormSubmit = async (values: ShipmentUpdateInput) => {
     if (selectedShipment) {
+      setIsSubmitting(true);
       await updateShipment(selectedShipment.id, values);
+      setIsSubmitting(false);
     }
     handleCloseDialog();
   };
@@ -161,7 +164,7 @@ export default function LogisticsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={isDialogOpen} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
               <DialogTitle className="font-headline">Actualizar Envío</DialogTitle>
@@ -170,7 +173,7 @@ export default function LogisticsPage() {
             <ShipmentStatusForm
                 onSubmit={handleFormSubmit}
                 defaultValues={selectedShipment}
-                isSaving={loading}
+                isSaving={isSubmitting}
             />
           )}
         </DialogContent>

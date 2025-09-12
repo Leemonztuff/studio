@@ -35,7 +35,8 @@ const statusTranslations: Record<QuoteStatus, string> = {
 export default function QuotesPage() {
   const { quotes, loading, addQuote, updateQuote, deleteQuote, getQuote } = useQuotes();
   const { addSaleFromQuote } = useSales();
-  const [open, setOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingQuote, setEditingQuote] = useState<Quote | null>(null);
 
   const getStatusBadge = (status: QuoteStatus) => {
@@ -53,20 +54,22 @@ export default function QuotesPage() {
 
   const handleOpenDialog = (quote?: Quote) => {
     setEditingQuote(quote || null);
-    setOpen(true);
+    setIsDialogOpen(true);
   };
 
   const handleCloseDialog = () => {
     setEditingQuote(null);
-    setOpen(false);
+    setIsDialogOpen(false);
   }
 
   const handleFormSubmit = async (values: QuoteInput) => {
+    setIsSubmitting(true);
     if (editingQuote) {
       await updateQuote(editingQuote.id, values);
     } else {
       await addQuote(values);
     }
+    setIsSubmitting(false);
     handleCloseDialog();
   };
 
@@ -200,7 +203,7 @@ export default function QuotesPage() {
         </Card>
       </div>
 
-      <Dialog open={open} onOpenChange={handleCloseDialog}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingQuote ? "Editar Presupuesto" : "Crear Nuevo Presupuesto"}</DialogTitle>
@@ -209,7 +212,7 @@ export default function QuotesPage() {
             <QuoteForm
                 onSubmit={handleFormSubmit}
                 defaultValues={editingQuote}
-                isSaving={loading}
+                isSaving={isSubmitting}
             />
           </div>
         </DialogContent>
