@@ -5,15 +5,14 @@ import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
-// IMPORTANT: Replace with your actual Firebase config object
+// IMPORTANT: This is now read from environment variables
 const firebaseConfig = {
-  "projectId": "studio-3089601081-efff5",
-  "appId": "1:154644089358:web:e182673ce82520a1e40a5f",
-  "storageBucket": "studio-3089601081-efff5.firebasestorage.app",
-  "apiKey": "AIzaSyDt49GemL5gMB1_JdHlt-iuB0ym64_WSh0",
-  "authDomain": "studio-3089601081-efff5.firebaseapp.com",
-  "measurementId": "",
-  "messagingSenderId": "154644089358"
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
 };
 
 // Initialize Firebase
