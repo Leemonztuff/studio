@@ -21,8 +21,9 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Modelo para `companies`:** Definido.
 -   ✅ **Modelo para `products`:** Definido e implementado.
 -   ✅ **Modelo para `clients`:** Definido e implementado.
+-   ✅ **Modelo para `sales`:** Definido e implementado.
 -   🔲 **Modelos Pendientes:** Aún falta por detallar y/o implementar los esquemas para el resto de los módulos.
-    -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `suppliers`, `quotes`, `purchases`, `sales`, `cash_entries`, `work_orders`, `accounting_entries`.
+    -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `suppliers`, `quotes`, `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
 -   🔲 **Índices de Firestore:** Se han recomendado en `firestore.md`, pero deben ser creados en la consola de Firebase.
     -   **Acción:** Crear los índices compuestos en la consola de Firebase para optimizar las consultas complejas a medida que se implementen los módulos.
 
@@ -33,8 +34,9 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Página de Dashboard (`/dashboard`):** Implementada con KPIs y gráficos de ejemplo.
 -   ✅ **Módulo de Productos (UI):** CRUD completo implementado con formularios modales.
 -   ✅ **Módulo de Clientes (UI):** CRUD completo implementado con formularios modales.
+-   ✅ **Módulo de Ventas (UI):** CRUD completo implementado con formularios modales.
 -   🔲 **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
-    -   **Acción:** Diseñar y construir las páginas para `Proveedores`, `Ventas`, `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
+    -   **Acción:** Diseñar y construir las páginas para `Proveedores`, `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
 -   🔲 **Consistencia en Formularios y Tablas:** Estandarizar la gestión de estados (carga, vacío, error) en todos los módulos.
     -   **Acción:** Crear componentes genéricos reutilizables para tablas (`DataTable`) y formularios para acelerar el desarrollo de nuevos módulos.
 -   ⚠️ **Adaptabilidad de Marca (Theming):** Aunque el diseño es minimalista, no hay un mecanismo para que cada empresa personalice colores o logos.
@@ -54,8 +56,7 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 
 -   ✅ **Módulo de Productos/Servicios:** CRUD implementado.
 -   ✅ **Módulo de Clientes:** CRUD implementado.
--   🔲 **Módulo de Ventas:** Pendiente.
-    -   **Acción:** Crear el formulario de "Nueva Venta", que permita seleccionar un cliente, añadir productos/servicios del catálogo, calcular totales y guardar el registro en la colección `sales`.
+-   ✅ **Módulo de Ventas:** CRUD implementado.
 -   🔲 **Módulo de Caja/Bancos:** Pendiente.
     -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se complete una venta o una compra.
 -   🔲 **Módulos Restantes:** Proveedores, Presupuestos, Compras, Contabilidad, Órdenes de Trabajo.
