@@ -1,7 +1,7 @@
 
 "use client";
 
-import { MoreHorizontal, Rocket, PackageSearch } from "lucide-react";
+import { MoreHorizontal, Rocket, PackageSearch, Pencil } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +15,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useShipments, Shipment, ShipmentStatus } from "@/hooks/use-shipments";
+import { useShipments, Shipment, ShipmentStatus, ShipmentUpdateInput } from "@/hooks/use-shipments";
 import { format } from "date-fns";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { ShipmentStatusForm } from "./shipment-status-form";
 
 const statusTranslations: Record<ShipmentStatus, string> = {
   pending: "Pendiente",
@@ -32,7 +34,7 @@ const getStatusBadge = (status: ShipmentStatus) => {
         case 'delivered':
         return <Badge variant="secondary">{statusTranslations[status]}</Badge>;
         case 'in_transit':
-        return <Badge variant="default">{statusTranslations[status]}</Badge>;
+        return <Badge className="bg-blue-500 hover:bg-blue-600">{statusTranslations[status]}</Badge>;
         case 'pending':
         return <Badge variant="outline">{statusTranslations[status]}</Badge>;
         case 'cancelled':
@@ -41,7 +43,26 @@ const getStatusBadge = (status: ShipmentStatus) => {
 };
 
 export default function LogisticsPage() {
-  const { shipments, loading } = useShipments();
+  const { shipments, loading, updateShipment } = useShipments();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
+
+  const handleOpenDialog = (shipment: Shipment) => {
+    setSelectedShipment(shipment);
+    setIsDialogOpen(true);
+  };
+
+  const handleCloseDialog = () => {
+    setSelectedShipment(null);
+    setIsDialogOpen(false);
+  }
+
+  const handleFormSubmit = async (values: ShipmentUpdateInput) => {
+    if (selectedShipment) {
+      await updateShipment(selectedShipment.id, values);
+    }
+    handleCloseDialog();
+  };
 
   return (
     <>
@@ -104,8 +125,11 @@ export default function LogisticsPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                          <DropdownMenuItem onSelect={() => handleOpenDialog(shipment)}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Actualizar Estado
+                          </DropdownMenuItem>
                           <DropdownMenuItem>Ver Venta</DropdownMenuItem>
-                          <DropdownMenuItem>Actualizar Estado</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -128,6 +152,21 @@ export default function LogisticsPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={isDialogOpen} onOpenChange={handleCloseDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+              <DialogTitle className="font-headline">Actualizar Envío</DialogTitle>
+          </DialogHeader>
+          {selectedShipment && (
+            <ShipmentStatusForm
+                onSubmit={handleFormSubmit}
+                defaultValues={selectedShipment}
+                isSaving={loading}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -1,9 +1,20 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
-import { Timestamp } from "firebase/firestore";
+import { useState, useEffect, useCallback } from "react";
+import {
+  collection,
+  onSnapshot,
+  query,
+  doc,
+  updateDoc,
+  Timestamp,
+  orderBy,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
+import { useToast } from "./use-toast";
+
 
 // Main status types for a shipment
 export type ShipmentStatus = "pending" | "in_transit" | "delivered" | "cancelled";
@@ -25,70 +36,89 @@ export interface Shipment {
   createdAt: Timestamp;
 }
 
-// Dummy data for demonstration purposes
-const demoShipments: Shipment[] = [
-  {
-    id: "ship-001",
-    saleId: "sale-abc",
-    saleNumber: "V-00128",
-    clientId: "client-1",
-    clientName: "Olivia Martin",
-    shippingAddress: "Calle Falsa 123, 28080 Madrid",
-    transportCompany: "Correcaminos Express",
-    trackingNumber: "TRK123456789",
-    status: "in_transit",
-    dispatchDate: Timestamp.fromDate(new Date("2025-09-10")),
-    createdAt: Timestamp.fromDate(new Date("2025-09-10")),
-  },
-  {
-    id: "ship-002",
-    saleId: "sale-def",
-    saleNumber: "V-00127",
-    clientId: "client-2",
-    clientName: "Jackson Lee",
-    shippingAddress: "Av. Corrientes 2037, CABA",
-    transportCompany: "Transportes El Rápido",
-    trackingNumber: "TER987654321",
-    status: "delivered",
-    dispatchDate: Timestamp.fromDate(new Date("2025-09-08")),
-    createdAt: Timestamp.fromDate(new Date("2025-09-08")),
-  },
-  {
-    id: "ship-003",
-    saleId: "sale-ghi",
-    saleNumber: "V-00125",
-    clientId: "client-3",
-    clientName: "Isabella Nguyen",
-    shippingAddress: "Plaza Catalunya 1, 08002 Barcelona",
-    transportCompany: "Logística Veloz",
-    status: "pending",
-    dispatchDate: Timestamp.fromDate(new Date("2025-09-11")),
-    createdAt: Timestamp.fromDate(new Date("2025-09-11")),
-  },
-];
+export type ShipmentUpdateInput = {
+    status: ShipmentStatus;
+    trackingNumber?: string;
+}
 
 
 export function useShipments() {
   const { activeCompany } = useCompany();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // For now, this hook just returns static demo data.
-  // We will connect it to Firestore in the next step.
+  const { toast } = useToast();
+
+   const getShipmentsCollection = useCallback(() => {
+    if (!activeCompany) {
+      toast({
+        title: "Error",
+        description: "No se ha podido identificar la empresa.",
+        variant: "destructive",
+      });
+      throw new Error("No company ID available");
+    }
+    return collection(db, `companies/${activeCompany.id}/shipments`);
+  }, [activeCompany, toast]);
+
   useEffect(() => {
-    setLoading(true);
-    if (activeCompany) {
-      // Simulate a network request
-      setTimeout(() => {
-        setShipments(demoShipments);
-        setLoading(false);
-      }, 500);
-    } else {
+    if (!activeCompany) {
       setShipments([]);
       setLoading(false);
+      return;
     }
-  }, [activeCompany]);
 
-  return { shipments, loading };
+    setLoading(true);
+    const shipmentsCollectionRef = getShipmentsCollection();
+    const q = query(shipmentsCollectionRef, orderBy("dispatchDate", "desc"));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const shipmentsData = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        } as Shipment));
+        setShipments(shipmentsData);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Error fetching shipments:", error);
+        toast({
+          title: "Error al cargar envíos",
+          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [activeCompany, toast, getShipmentsCollection]);
+
+
+  const updateShipment = useCallback(
+    async (shipmentId: string, data: Partial<ShipmentUpdateInput>) => {
+      try {
+        const shipmentsCollectionRef = getShipmentsCollection();
+        const shipmentRef = doc(shipmentsCollectionRef, shipmentId);
+        await updateDoc(shipmentRef, data);
+        toast({
+          title: "¡Éxito!",
+          description: "El estado del envío se ha actualizado.",
+        });
+      } catch (error) {
+        console.error("Error updating shipment: ", error);
+        toast({
+          title: "Error al actualizar",
+          description: "Hubo un problema al modificar el envío.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getShipmentsCollection, toast]
+  );
+
+
+  return { shipments, loading, updateShipment };
 }
 
