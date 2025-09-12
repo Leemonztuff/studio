@@ -100,7 +100,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
             <FormItem>
               <FormLabel>Descripción (Opcional)</FormLabel>
               <FormControl>
-                <Textarea placeholder="Describe brevemente el producto o servicio" {...field} />
+                <Textarea placeholder="Describe brevemente el producto o servicio" {...field} value={field.value ?? ''} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -128,7 +128,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
               <FormItem>
                 <FormLabel>Costo (Opcional)</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" {...field} />
+                  <Input type="number" step="0.01" {...field} value={field.value ?? ''} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -188,7 +188,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                         <FormItem>
                             <FormLabel>Unidades en Stock</FormLabel>
                             <FormControl>
-                            <Input type="number" placeholder="0" {...field} />
+                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -220,5 +220,3 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
     </Form>
   );
 }
-
-    

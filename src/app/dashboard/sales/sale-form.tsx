@@ -297,7 +297,7 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
             render={({ field }) => (
                 <FormItem>
                 <FormLabel>Notas Adicionales</FormLabel>
-                <Textarea placeholder="Información relevante para la venta..." {...field} />
+                <Textarea placeholder="Información relevante para la venta..." {...field} value={field.value ?? ''} />
                 <FormMessage />
                 </FormItem>
             )}
