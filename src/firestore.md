@@ -14,6 +14,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - products (colección)
   - suppliers (colección)
   - sales (colección)
+  - quotes (colección)
   - shipments (colección)
   - purchases (colección)
   - cash_entries (colección)
@@ -214,7 +215,42 @@ Registros de todas las ventas realizadas.
 
 ---
 
-### 2.7. Envíos (`shipments`)
+### 2.7. Presupuestos (`quotes`)
+
+Registros de presupuestos o cotizaciones enviadas a clientes.
+
+- **Colección:** `companies/{companyId}/quotes`
+- **Documento:** `{quoteId}`
+
+#### Esquema JSON (`quotes/{quoteId}`)
+
+```json
+{
+  "quoteNumber": "string",
+  "clientId": "string",
+  "clientName": "string",
+  "date": "timestamp",
+  "validUntil": "timestamp", // Fecha de vencimiento del presupuesto
+  "status": "string", // "draft" | "sent" | "accepted" | "rejected"
+  "items": [
+    {
+      "productId": "string",
+      "productName": "string",
+      "quantity": "number",
+      "unitPrice": "number"
+    }
+  ],
+  "subtotal": "number",
+  "taxAmount": "number",
+  "total": "number",
+  "notes": "string",
+  "relatedSaleId": "string" // ID de la venta si fue aceptado y convertido
+}
+```
+
+---
+
+### 2.8. Envíos (`shipments`)
 
 Registros de los despachos de mercadería asociados a las ventas.
 
@@ -242,7 +278,7 @@ Registros de los despachos de mercadería asociados a las ventas.
 
 ---
 
-### 2.8. Caja y Bancos (`cash_entries`)
+### 2.9. Caja y Bancos (`cash_entries`)
 
 Movimientos de entrada y salida de dinero.
 
@@ -280,18 +316,22 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
     - **Colección:** `sales`
     - **Campos:** `status` (ascendente), `date` (descendente)
 
-3.  **Movimientos de Caja por Fecha:** Para obtener el balance mensual/diario.
+3.  **Presupuestos por Estado y Fecha:**
+    - **Colección:** `quotes`
+    - **Campos:** `status` (ascendente), `date` (descendente)
+
+4.  **Movimientos de Caja por Fecha:** Para obtener el balance mensual/diario.
     - **Colección:** `cash_entries`
     - **Campos:** `date` (descendente)
 
-4.  **Productos por Estado y Nombre:** Para listar productos activos y ordenarlos.
+5.  **Productos por Estado y Nombre:** Para listar productos activos y ordenarlos.
     - **Colección:** `products`
     - **Campos:** `status` (ascendente), `name` (ascendente)
 
-5.  **Envíos por Estado y Fecha:** Para filtrar envíos por su estado.
+6.  **Envíos por Estado y Fecha:** Para filtrar envíos por su estado.
     - **Colección:** `shipments`
     - **Campos:** `status` (ascendente), `dispatchDate` (descendente)
 
 ---
 
-Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `purchases`, `quotes`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?
+Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `purchases`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?

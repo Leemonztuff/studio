@@ -24,8 +24,9 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Modelo para `sales`:** Definido e implementado.
 -   ✅ **Modelo para `suppliers`:** Definido e implementado.
 -   ✅ **Modelo para `shipments`:** Definido e implementado.
+-   🔲 **Modelo para `quotes` (Presupuestos):** Definido. Falta implementar.
 -   🔲 **Modelos Pendientes:** Aún falta por detallar y/o implementar los esquemas para el resto de los módulos.
-    -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `quotes`, `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
+    -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
 -   🔲 **Índices de Firestore:** Se han recomendado en `firestore.md`, pero deben ser creados en la consola de Firebase.
     -   **Acción:** Crear los índices compuestos en la consola de Firebase para optimizar las consultas complejas a medida que se implementen los módulos.
 
@@ -38,8 +39,9 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Módulo de Clientes (UI):** CRUD completo implementado con formularios modales.
 -   ✅ **Módulo de Ventas (UI):** CRUD completo implementado con formularios modales.
 -   ✅ **Módulo de Proveedores (UI):** CRUD completo implementado con formularios modales y búsqueda.
--   🔲 **Módulo de Logística (UI):** En curso.
--   b **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
+-   ✅ **Módulo de Logística (UI):** Implementado con gestión de estado de envíos.
+-   🔲 **Módulo de Presupuestos (UI):** Pendiente.
+-   🔲 **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
     -   **Acción:** Diseñar y construir las páginas para `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
 -   🔲 **Consistencia en Formularios y Tablas:** Estandarizar la gestión de estados (carga, vacío, error) en todos los módulos.
     -   **Acción:** Crear componentes genéricos reutilizables para tablas (`DataTable`) y formularios para acelerar el desarrollo de nuevos módulos.
@@ -51,6 +53,7 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Autenticación con Email/Contraseña:** Implementada.
 -   ✅ **Protección de Rutas Privadas:** Realizada a través del `AuthProvider` y el `useAuth` hook.
 -   ✅ **Reglas de Seguridad de Firestore:** Se han implementado reglas de seguridad robustas que aislan los datos por `companyId`.
+-   ✅ **Carga dinámica de empresas por usuario.**
 -   🔲 **Gestión de Roles (Custom Claims):** La lógica de roles está definida teóricamente, pero no hay un backend (Cloud Function) para asignar los `Custom Claims` a los usuarios.
     -   **Acción:** Crear una Cloud Function (ej: `setUserRole`) que un `admin` pueda invocar para asignar roles a otros usuarios de su empresa.
 -   🔲 **Flujo de Invitación de Usuarios:** No existe un mecanismo para que un admin invite a nuevos miembros a su empresa.
@@ -60,12 +63,13 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 
 -   ✅ **Módulo de Productos/Servicios:** CRUD implementado.
 -   ✅ **Módulo de Clientes:** CRUD implementado.
--   ✅ **Módulo de Ventas:** CRUD implementado.
--   ✅ **Módulo de Proveedores:** CRUD implementado.
--   🔲 **Módulo de Logística:** En curso.
+-   ✅ **Módulo de Ventas:** CRUD implementado con gestión de stock y actualización de datos de cliente.
+-   ✅ **Módulo de Proveedores:** CRUD implementado con búsqueda.
+-   ✅ **Módulo de Logística:** Implementado y enlazado a la creación de ventas.
+-   🔲 **Módulo de Presupuestos:** Pendiente.
 -   🔲 **Módulo de Caja/Bancos:** Pendiente.
     -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se complete una venta o una compra.
--   🔲 **Módulos Restantes:** Presupuestos, Compras, Contabilidad, Órdenes de Trabajo.
+-   🔲 **Módulos Restantes:** Compras, Contabilidad, Órdenes de Trabajo.
     -   **Acción:** Abordar cada módulo progresivamente, siguiendo el patrón: 1. Modelo de datos -> 2. Hook de lógica -> 3. UI del componente.
 
 ## Fase 6: Escalabilidad y Funcionalidades Avanzadas

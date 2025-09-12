@@ -12,6 +12,7 @@ import {
   Settings,
   Truck,
   Rocket,
+  FileText,
 } from 'lucide-react';
 
 import {
@@ -27,6 +28,7 @@ import {
 const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/dashboard/sales', label: 'Ventas', icon: ShoppingCart },
+  { href: '/dashboard/quotes', label: 'Presupuestos', icon: FileText },
   { href: '/dashboard/products', label: 'Productos', icon: Package },
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
