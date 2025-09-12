@@ -9,28 +9,36 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Briefcase } from "lucide-react";
 import { auth } from "@/lib/firebase";
-import { GoogleAuthProvider, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword } from "firebase/auth";
+import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth";
 import React from "react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = React.useState(true);
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { toast } = useToast();
 
   React.useEffect(() => {
     const checkRedirect = async () => {
         try {
             const result = await getRedirectResult(auth);
-        } catch (error) {
+            if (result) {
+              // User signed in.
+              router.push('/dashboard');
+            }
+        } catch (error: any) {
             console.error("Error during redirect result check: ", error);
+            toast({
+                title: "Error de autenticación",
+                description: error.message,
+                variant: "destructive",
+            });
         } finally {
             setIsLoading(false);
         }
     };
     checkRedirect();
-  }, []);
+  }, [router, toast]);
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
@@ -38,39 +46,6 @@ export default function LoginPage() {
     await signInWithRedirect(auth, provider);
   };
   
-  const handleEmailSignIn = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-    const formData = new FormData(event.currentTarget);
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-
-    if (!email || !password) {
-        toast({
-            title: "Campos incompletos",
-            description: "Por favor, introduce tu email y contraseña.",
-            variant: "destructive",
-        });
-        setIsSubmitting(false);
-        return;
-    }
-
-    try {
-        await signInWithEmailAndPassword(auth, email, password);
-        // onAuthStateChanged in AuthProvider will handle the redirect
-    } catch (error: any) {
-        console.error("Error signing in with email: ", error);
-        toast({
-            title: "Error al iniciar sesión",
-            description: "Las credenciales son incorrectas. Por favor, inténtalo de nuevo.",
-            variant: "destructive",
-        });
-    } finally {
-        setIsSubmitting(false);
-    }
-  };
-
-
   if (isLoading) {
     return (
         <div className="flex items-center justify-center h-screen bg-background">
@@ -92,33 +67,13 @@ export default function LoginPage() {
               Accede a tu panel de control
             </p>
           </div>
-          <form onSubmit={handleEmailSignIn} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="m@example.com"
-                required
-                disabled={isSubmitting}
-              />
-            </div>
-            <div className="grid gap-2">
-              <div className="flex items-center">
-                <Label htmlFor="password">Contraseña</Label>
-              </div>
-              <Input id="password" name="password" type="password" required disabled={isSubmitting} />
-            </div>
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Iniciando Sesión..." : "Iniciar Sesión"}
-            </Button>
-            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isSubmitting}>
+          <div className="grid gap-4">
+            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
               Iniciar Sesión con Google
             </Button>
-          </form>
+          </div>
           <div className="mt-4 text-center text-sm">
-            ¿Aún no tienes cuenta?{" "}
+            ¿Necesitas acceso?{" "}
             <Link href="#" className="underline">
               Contacta con ventas
             </Link>
