@@ -36,9 +36,10 @@ import { Combobox } from "@/components/ui/combobox";
 
 const saleItemSchema = z.object({
   productId: z.string().min(1, "Debe seleccionar un producto."),
-  productName: z.string(),
   quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
   unitPrice: z.coerce.number().min(0),
+  productName: z.string(), // No se usa en el form, pero sí en el tipo
+  type: z.enum(['product', 'service']), // No se usa en el form, pero sí en el tipo
 });
 
 export const saleSchema = z.object({
@@ -49,7 +50,13 @@ export const saleSchema = z.object({
     required_error: "Debe seleccionar un estado.",
   }),
   paymentMethod: z.string().optional(),
-  items: z.array(saleItemSchema).min(1, "Debe añadir al menos un producto a la venta."),
+  items: z.array(z.object({
+      productId: z.string().min(1, "Debe seleccionar un producto."),
+      quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
+      // Los siguientes campos son para la UI, no para la validación final
+      unitPrice: z.coerce.number().optional(),
+      productName: z.string().optional(),
+  })).min(1, "Debe añadir al menos un producto a la venta."),
   notes: z.string().optional(),
 });
 
@@ -73,7 +80,7 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
       date: defaultValues?.date ? defaultValues.date.toDate() : new Date(),
       status: defaultValues?.status || "pending",
       paymentMethod: defaultValues?.paymentMethod || "cash",
-      items: defaultValues?.items || [],
+      items: defaultValues?.items.map(item => ({...item, unitPrice: item.unitPrice || 0})) || [],
       notes: defaultValues?.notes || "",
     },
   });
@@ -84,18 +91,15 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
   });
 
   const watchItems = form.watch("items");
-  const subtotal = watchItems.reduce((acc, item) => acc + (item.quantity * item.unitPrice), 0);
+  const subtotal = watchItems.reduce((acc, item) => acc + ((item.quantity || 0) * (item.unitPrice || 0)), 0);
 
   const handleAddProduct = () => {
-    const firstProduct = products.find(p => p.type === 'product' || p.type === 'service');
-    if(firstProduct) {
-        append({ 
-            productId: '', 
-            productName: '',
-            quantity: 1, 
-            unitPrice: 0 
-        });
-    }
+    append({ 
+        productId: '', 
+        quantity: 1, 
+        unitPrice: 0,
+        productName: ''
+    });
   }
 
   const handleProductChange = (index: number, productId: string) => {
@@ -132,7 +136,8 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
 
   const internalOnSubmit = (data: z.infer<typeof saleSchema>) => {
     const { clientName, ...submissionData } = data;
-    onSubmit(submissionData);
+    const finalItems = submissionData.items.map(({ productName, unitPrice, ...rest }) => rest);
+    onSubmit({ ...submissionData, items: finalItems });
   }
   
   const clientOptions = clients.map(client => ({ value: client.id, label: client.name }));
@@ -178,7 +183,7 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
                           !field.value && "text-muted-foreground"
                         )}
                       >
-                        {field.value ? format(field.value, "PPP") : <span>Elige una fecha</span>}
+                        {field.value ? format(field.value, "PPP", { weekStartsOn: 1}) : <span>Elige una fecha</span>}
                         <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                       </Button>
                     </FormControl>
@@ -259,12 +264,12 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
                                     <Input 
                                         type="number"
                                         readOnly 
-                                        value={field.unitPrice.toFixed(2)}
+                                        value={field.unitPrice?.toFixed(2) || '0.00'}
                                         className="w-24 bg-muted/50"
                                     />
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    ${(watchItems[index]?.quantity * watchItems[index]?.unitPrice || 0).toFixed(2)}
+                                    ${((watchItems[index]?.quantity || 0) * (watchItems[index]?.unitPrice || 0)).toFixed(2)}
                                 </TableCell>
                                 <TableCell>
                                     <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
