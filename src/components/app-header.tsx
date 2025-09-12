@@ -1,7 +1,7 @@
 'use client';
 import Link from "next/link";
 import React from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Search,
   Building,
@@ -29,7 +29,6 @@ import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
-import { auth } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { Skeleton } from "./ui/skeleton";
 
@@ -45,15 +44,9 @@ const breadcrumbNameMap: { [key: string]: string } = {
 
 export default function AppHeader() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { activeCompany, companies, setActiveCompany, loading: companyLoading } = useCompany();
   const pathnames = pathname.split('/').filter(x => x);
-
-  const handleSignOut = async () => {
-    await auth.signOut();
-    router.push('/login');
-  };
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -137,7 +130,7 @@ export default function AppHeader() {
             </DropdownMenuItem>
             <DropdownMenuItem>Soporte</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut}>
+            <DropdownMenuItem onClick={signOut}>
                 Cerrar Sesión
             </DropdownMenuItem>
             </DropdownMenuContent>

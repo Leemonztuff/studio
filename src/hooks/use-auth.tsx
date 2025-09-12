@@ -1,10 +1,16 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
+import { 
+    onAuthStateChanged, 
+    User as FirebaseUser,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    updateProfile,
+    signOut
+} from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Briefcase } from 'lucide-react';
 
 export interface User extends FirebaseUser {
@@ -14,12 +20,12 @@ export interface User extends FirebaseUser {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  signInWithEmail: (email: string, pass: string) => Promise<{ error: any }>;
+  signUpWithEmail: (name: string, email: string, pass: string) => Promise<{ error: any }>;
+  signOut: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType>({
-  user: null,
-  loading: true,
-});
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -50,7 +56,37 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user, loading, router, pathname]);
 
-  if (loading) {
+  const signUpWithEmail = useCallback(async (name: string, email: string, pass: string) => {
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+        // Update the user's profile with the name
+        await updateProfile(userCredential.user, { displayName: name });
+        // Manually update the user state so the UI reflects the new name immediately
+        setUser({ ...userCredential.user, displayName: name } as User);
+        return { error: null };
+    } catch (error) {
+        console.error("Error signing up:", error);
+        return { error };
+    }
+  }, []);
+
+  const signInWithEmail = useCallback(async (email: string, pass: string) => {
+    try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        return { error: null };
+    } catch (error) {
+        console.error("Error signing in:", error);
+        return { error };
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    await signOut(auth);
+    router.push('/login');
+  }, [router]);
+
+
+  if (loading && !pathname.startsWith('/dashboard')) {
      return (
         <div className="flex items-center justify-center h-screen bg-background">
             <div className="flex flex-col items-center space-y-4">
@@ -61,9 +97,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
      );
   }
 
-  // If not loading, and we are on an auth page without a user, or any page with a user, render children.
-  // The redirection logic in the useEffect handles the routing.
-  return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, loading, signInWithEmail, signUpWithEmail, signOut: handleSignOut }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {

@@ -3,50 +3,90 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from 'next/navigation';
+import React, { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Briefcase } from "lucide-react";
-import { auth } from "@/lib/firebase";
-import { GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "firebase/auth";
-import React from "react";
+import { Briefcase, Loader2 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 
+
+const loginSchema = z.object({
+  email: z.string().email({ message: "Debe ser un email válido." }),
+  password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
+});
+
+const signUpSchema = z.object({
+  name: z.string().min(2, { message: "El nombre es requerido." }),
+  email: z.string().email({ message: "Debe ser un email válido." }),
+  password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
+});
+
+type LoginValues = z.infer<typeof loginSchema>;
+type SignUpValues = z.infer<typeof signUpSchema>;
+
+
 export default function LoginPage() {
-  const router = useRouter();
-  const [isLoading, setIsLoading] = React.useState(true);
+  const { signInWithEmail, signUpWithEmail, loading: authLoading } = useAuth();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  React.useEffect(() => {
-    const checkRedirect = async () => {
-        try {
-            const result = await getRedirectResult(auth);
-            if (result) {
-              // User signed in.
-              router.push('/dashboard');
-            }
-        } catch (error: any) {
-            console.error("Error during redirect result check: ", error);
-            toast({
-                title: "Error de autenticación",
-                description: error.message,
-                variant: "destructive",
-            });
-        } finally {
-            setIsLoading(false);
-        }
-    };
-    checkRedirect();
-  }, [router, toast]);
+  const loginForm = useForm<LoginValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
 
-  const handleGoogleSignIn = async () => {
-    const provider = new GoogleAuthProvider();
-    setIsLoading(true);
-    await signInWithRedirect(auth, provider);
+  const signUpForm = useForm<SignUpValues>({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: { name: "", email: "", password: "" },
+  });
+
+  const handleLogin = async (values: LoginValues) => {
+    setIsSubmitting(true);
+    const { error } = await signInWithEmail(values.email, values.password);
+    if (error) {
+      toast({
+        title: "Error al iniciar sesión",
+        description: "Las credenciales son incorrectas. Por favor, intenta de nuevo.",
+        variant: "destructive",
+      });
+    }
+    setIsSubmitting(false);
   };
-  
-  if (isLoading) {
+
+  const handleSignUp = async (values: SignUpValues) => {
+    setIsSubmitting(true);
+    const { error } = await signUpWithEmail(values.name, values.email, values.password);
+    if (error) {
+        toast({
+            title: "Error en el registro",
+            description: "Este email ya podría estar en uso o la contraseña es muy débil.",
+            variant: "destructive",
+        });
+    } else {
+        toast({
+            title: "¡Registro Exitoso!",
+            description: "Ahora serás redirigido al dashboard.",
+        });
+    }
+    setIsSubmitting(false);
+  };
+
+  if (authLoading) {
     return (
         <div className="flex items-center justify-center h-screen bg-background">
             <div className="flex flex-col items-center space-y-4">
@@ -60,25 +100,119 @@ export default function LoginPage() {
   return (
     <div className="w-full lg:grid lg:min-h-screen lg:grid-cols-2 xl:min-h-screen">
       <div className="flex items-center justify-center py-12">
-        <div className="mx-auto grid w-[350px] gap-6">
-          <div className="grid gap-2 text-center">
-            <h1 className="text-3xl font-bold font-headline">Iniciar Sesión</h1>
-            <p className="text-balance text-muted-foreground">
-              Accede a tu panel de control
-            </p>
-          </div>
-          <div className="grid gap-4">
-            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={isLoading}>
-              Iniciar Sesión con Google
-            </Button>
-          </div>
-          <div className="mt-4 text-center text-sm">
-            ¿Necesitas acceso?{" "}
-            <Link href="#" className="underline">
-              Contacta con ventas
-            </Link>
-          </div>
-        </div>
+        <Tabs defaultValue="login" className="w-[400px]">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
+            <TabsTrigger value="register">Registrarse</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="login">
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-headline">Bienvenido de Vuelta</CardTitle>
+                <CardDescription>
+                  Ingresa tus credenciales para acceder a tu panel.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Form {...loginForm}>
+                  <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
+                    <FormField
+                      control={loginForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Label>Email</Label>
+                          <FormControl>
+                            <Input placeholder="tu@email.com" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={loginForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Label>Contraseña</Label>
+                          <FormControl>
+                            <Input type="password" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" disabled={isSubmitting} className="w-full">
+                       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {isSubmitting ? 'Ingresando...' : 'Iniciar Sesión'}
+                    </Button>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="register">
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-headline">Crear una Cuenta</CardTitle>
+                <CardDescription>
+                  Completa el formulario para empezar a gestionar tu pyme.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Form {...signUpForm}>
+                  <form onSubmit={signUpForm.handleSubmit(handleSignUp)} className="space-y-4">
+                    <FormField
+                      control={signUpForm.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Label>Nombre Completo</Label>
+                          <FormControl>
+                            <Input placeholder="Juan Pérez" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={signUpForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Label>Email</Label>
+                          <FormControl>
+                            <Input placeholder="tu@email.com" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={signUpForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Label>Contraseña</Label>
+                          <FormControl>
+                            <Input type="password" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" disabled={isSubmitting} className="w-full">
+                      {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {isSubmitting ? 'Creando cuenta...' : 'Registrarse'}
+                    </Button>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
       <div className="hidden bg-muted lg:block">
         <div className="flex flex-col items-center justify-center h-full w-full bg-primary/10 text-primary-foreground" style={{backgroundColor: 'hsl(var(--primary))'}}>
