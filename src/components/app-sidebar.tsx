@@ -1,3 +1,4 @@
+
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -10,6 +11,7 @@ import {
   Briefcase,
   Settings,
   Truck,
+  Rocket,
 } from 'lucide-react';
 
 import {
@@ -28,6 +30,7 @@ const menuItems = [
   { href: '/dashboard/products', label: 'Productos', icon: Package },
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
+  { href: '/dashboard/logistics', label: 'Logística', icon: Rocket },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
 

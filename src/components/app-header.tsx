@@ -1,3 +1,4 @@
+
 'use client';
 import Link from "next/link";
 import React from 'react';
@@ -38,6 +39,7 @@ const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard/products': 'Productos',
   '/dashboard/clients': 'Clientes',
   '/dashboard/suppliers': 'Proveedores',
+  '/dashboard/logistics': 'Logística',
   '/dashboard/reports': 'Reportes',
   '/dashboard/settings': 'Ajustes',
 };

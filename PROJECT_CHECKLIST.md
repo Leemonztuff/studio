@@ -22,8 +22,10 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Modelo para `products`:** Definido e implementado.
 -   ✅ **Modelo para `clients`:** Definido e implementado.
 -   ✅ **Modelo para `sales`:** Definido e implementado.
+-   ✅ **Modelo para `suppliers`:** Definido e implementado.
+-   ✅ **Modelo para `shipments`:** Definido e implementado.
 -   🔲 **Modelos Pendientes:** Aún falta por detallar y/o implementar los esquemas para el resto de los módulos.
-    -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `suppliers`, `quotes`, `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
+    -   **Acción:** Definir en `firestore.md` y luego implementar las interfaces/tipos para: `quotes`, `purchases`, `cash_entries`, `work_orders`, `accounting_entries`.
 -   🔲 **Índices de Firestore:** Se han recomendado en `firestore.md`, pero deben ser creados en la consola de Firebase.
     -   **Acción:** Crear los índices compuestos en la consola de Firebase para optimizar las consultas complejas a medida que se implementen los módulos.
 
@@ -35,8 +37,10 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Módulo de Productos (UI):** CRUD completo implementado con formularios modales.
 -   ✅ **Módulo de Clientes (UI):** CRUD completo implementado con formularios modales.
 -   ✅ **Módulo de Ventas (UI):** CRUD completo implementado con formularios modales.
--   🔲 **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
-    -   **Acción:** Diseñar y construir las páginas para `Proveedores`, `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
+-   ✅ **Módulo de Proveedores (UI):** CRUD completo implementado con formularios modales y búsqueda.
+-   🔲 **Módulo de Logística (UI):** En curso.
+-   b **Diseño de Páginas de Módulos Pendientes:** Falta crear las vistas para los módulos restantes.
+    -   **Acción:** Diseñar y construir las páginas para `Compras`, `Caja/Bancos`, etc., siguiendo el estilo ya establecido.
 -   🔲 **Consistencia en Formularios y Tablas:** Estandarizar la gestión de estados (carga, vacío, error) en todos los módulos.
     -   **Acción:** Crear componentes genéricos reutilizables para tablas (`DataTable`) y formularios para acelerar el desarrollo de nuevos módulos.
 -   ⚠️ **Adaptabilidad de Marca (Theming):** Aunque el diseño es minimalista, no hay un mecanismo para que cada empresa personalice colores o logos.
@@ -57,7 +61,8 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 -   ✅ **Módulo de Productos/Servicios:** CRUD implementado.
 -   ✅ **Módulo de Clientes:** CRUD implementado.
 -   ✅ **Módulo de Ventas:** CRUD implementado.
--   🔲 **Módulo de Proveedores:** En curso.
+-   ✅ **Módulo de Proveedores:** CRUD implementado.
+-   🔲 **Módulo de Logística:** En curso.
 -   🔲 **Módulo de Caja/Bancos:** Pendiente.
     -   **Acción:** Crear la interfaz para registrar ingresos y egresos manuales. Implementar una Cloud Function que genere un `cash_entry` automáticamente cada vez que se complete una venta o una compra.
 -   🔲 **Módulos Restantes:** Presupuestos, Compras, Contabilidad, Órdenes de Trabajo.
@@ -77,8 +82,5 @@ Este documento sirve como una auditoría y hoja de ruta para el desarrollo de la
 
 ## Riesgos Detectados y Mejoras Recomendadas
 
--   **Riesgo Medio (Deuda Técnica):** La lógica para obtener la `companyId` (`"demo-company-123"`) es un hardcodeo temporal. Aunque funciona, lo ideal es obtener las empresas reales del usuario. **Prioridad media.**
 -   **Mejora (Developer Experience):** Crear componentes genéricos para las operaciones CRUD (ej: una `DataTable` reutilizable que gestione paginación, filtros, y acciones) aceleraría enormemente el desarrollo de los módulos restantes.
 -   **Mejora (UX):** El sistema de notificaciones (`Toaster`) está implementado, pero se usa para todo. Sería ideal diferenciar entre notificaciones de éxito (transitorias) y errores críticos (que quizás requieran más atención del usuario).
-
-```

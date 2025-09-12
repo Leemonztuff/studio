@@ -1,3 +1,4 @@
+
 # Modelo de Datos en Firestore para PymeWise
 
 Este documento detalla la estructura de la base de datos NoSQL en Cloud Firestore, diseñada para soportar una arquitectura multi-inquilino (multiempresa) de forma segura y escalable.
@@ -13,6 +14,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - products (colección)
   - suppliers (colección)
   - sales (colección)
+  - shipments (colección) // NUEVO
   - purchases (colección)
   - cash_entries (colección)
   - work_orders (colección)
@@ -209,7 +211,35 @@ Registros de todas las ventas realizadas.
 
 ---
 
-### 2.7. Caja y Bancos (`cash_entries`)
+### 2.7. Envíos (`shipments`) - ¡NUEVO!
+
+Registros de los despachos de mercadería asociados a las ventas.
+
+- **Colección:** `companies/{companyId}/shipments`
+- **Documento:** `{shipmentId}`
+
+#### Esquema JSON (`shipments/{shipmentId}`)
+
+```json
+{
+  "saleId": "string",
+  "saleNumber": "string",
+  "clientId": "string",
+  "clientName": "string",
+  "shippingAddress": "string",
+  "transportCompany": "string",
+  "trackingNumber": "string",
+  "status": "string", // "pending" | "in_transit" | "delivered" | "cancelled"
+  "dispatchDate": "timestamp",
+  "estimatedDeliveryDate": "timestamp",
+  "notes": "string",
+  "createdAt": "timestamp"
+}
+```
+
+---
+
+### 2.8. Caja y Bancos (`cash_entries`)
 
 Movimientos de entrada y salida de dinero.
 
@@ -254,6 +284,10 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
 4.  **Productos por Estado y Nombre:** Para listar productos activos y ordenarlos.
     - **Colección:** `products`
     -_ **Campos:** `status` (ascendente), `name` (ascendente)
+
+5.  **Envíos por Estado y Fecha:** Para filtrar envíos por su estado.
+    - **Colección:** `shipments`
+    - **Campos:** `status` (ascendente), `dispatchDate` (descendente)
 
 ---
 
