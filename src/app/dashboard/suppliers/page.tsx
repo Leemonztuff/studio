@@ -1,3 +1,4 @@
+
 "use client";
 
 import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Truck, Search } from "lucide-react";
@@ -179,7 +180,7 @@ export default function SuppliersPage() {
       </Card>
 
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingSupplier ? "Editar Proveedor" : "Crear Nuevo Proveedor"}</DialogTitle>
           </DialogHeader>

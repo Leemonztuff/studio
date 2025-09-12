@@ -194,7 +194,7 @@ export default function ProductsPage() {
       </Card>
       
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="sm:max-w-xl">
             <DialogHeader>
                 <DialogTitle className="font-headline">{editingProduct ? "Editar Producto/Servicio" : "Crear Nuevo Producto/Servicio"}</DialogTitle>
             </DialogHeader>

@@ -155,7 +155,7 @@ export default function ClientsPage() {
       </Card>
 
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingClient ? "Editar Cliente" : "Crear Nuevo Cliente"}</DialogTitle>
           </DialogHeader>

@@ -219,18 +219,19 @@ export default function SalesPage() {
       </div>
 
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingSale ? "Editar Venta" : "Crear Nueva Venta"}</DialogTitle>
           </DialogHeader>
-          <SaleForm
-              onSubmit={handleFormSubmit}
-              defaultValues={editingSale}
-              isSaving={loading}
-          />
+          <div className="overflow-y-auto px-1">
+            <SaleForm
+                onSubmit={handleFormSubmit}
+                defaultValues={editingSale}
+                isSaving={loading}
+            />
+          </div>
         </DialogContent>
       </Dialog>
     </>
   );
 }
-

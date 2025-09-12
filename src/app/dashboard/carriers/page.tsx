@@ -179,7 +179,7 @@ export default function CarriersPage() {
       </Card>
 
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingCarrier ? "Editar Transportista" : "Crear Nuevo Transportista"}</DialogTitle>
           </DialogHeader>

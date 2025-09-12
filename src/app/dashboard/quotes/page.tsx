@@ -201,15 +201,17 @@ export default function QuotesPage() {
       </div>
 
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="max-w-4xl">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingQuote ? "Editar Presupuesto" : "Crear Nuevo Presupuesto"}</DialogTitle>
           </DialogHeader>
-          <QuoteForm
-              onSubmit={handleFormSubmit}
-              defaultValues={editingQuote}
-              isSaving={loading}
-          />
+          <div className="overflow-y-auto px-1">
+            <QuoteForm
+                onSubmit={handleFormSubmit}
+                defaultValues={editingQuote}
+                isSaving={loading}
+            />
+          </div>
         </DialogContent>
       </Dialog>
     </>
