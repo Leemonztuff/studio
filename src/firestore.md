@@ -45,7 +45,7 @@ Almacena la información de cada usuario registrado en la plataforma, independie
   "displayName": "string",
   "photoURL": "string",
   "createdAt": "timestamp",
-  "roles": {
+  "companies": {
     "{companyId_1}": "admin",
     "{companyId_2}": "salesperson"
   }
@@ -54,7 +54,7 @@ Almacena la información de cada usuario registrado en la plataforma, independie
 
 - **Campos Clave:**
   - `uid`: Identificador único del usuario, el mismo que en Firebase Auth.
-  - `roles`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa (`admin`, `accountant`, `salesperson`, `operator`). Esto es fundamental para las reglas de seguridad.
+  - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa (`admin`, `accountant`, `salesperson`, `operator`). Esto es fundamental para las reglas de seguridad y para saber qué empresas mostrarle a cada usuario.
 
 ---
 
@@ -257,4 +257,3 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
 ---
 
 Este modelo de datos proporciona una base sólida y escalable. Las colecciones para `purchases`, `quotes`, `work_orders` y `accounting` seguirían una lógica similar, anidadas siempre bajo el `companyId` correspondiente. ¿Te parece bien esta estructura para comenzar?
-```
