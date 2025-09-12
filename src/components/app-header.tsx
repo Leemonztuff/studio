@@ -41,6 +41,7 @@ const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard/clients': 'Clientes',
   '/dashboard/suppliers': 'Proveedores',
   '/dashboard/logistics': 'Logística',
+  '/dashboard/carriers': 'Transportistas',
   '/dashboard/reports': 'Reportes',
   '/dashboard/settings': 'Ajustes',
 };

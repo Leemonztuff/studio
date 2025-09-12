@@ -16,6 +16,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - sales (colección)
   - quotes (colección)
   - shipments (colección)
+  - carriers (colección)
   - purchases (colección)
   - cash_entries (colección)
   - work_orders (colección)
@@ -266,7 +267,7 @@ Registros de los despachos de mercadería asociados a las ventas.
   "clientId": "string",
   "clientName": "string",
   "shippingAddress": "string",
-  "transportCompany": "string",
+  "transportCompany": "string", // Se convertirá en transportCompanyId
   "trackingNumber": "string",
   "status": "string", // "pending" | "in_transit" | "delivered" | "cancelled"
   "dispatchDate": "timestamp",
@@ -278,7 +279,30 @@ Registros de los despachos de mercadería asociados a las ventas.
 
 ---
 
-### 2.9. Caja y Bancos (`cash_entries`)
+### 2.9. Transportistas (`carriers`)
+
+Empresas de transporte con las que trabaja la pyme.
+
+- **Colección:** `companies/{companyId}/carriers`
+- **Documento:** `{carrierId}`
+
+#### Esquema JSON (`carriers/{carrierId}`)
+
+```json
+{
+  "name": "string",
+  "email": "string",
+  "phone": "string",
+  "trackingUrl": "string", // ej: https://correoargentino.com.ar/seguimiento?id=
+  "notes": "string",
+  "createdAt": "timestamp"
+}
+```
+
+---
+
+
+### 2.10. Caja y Bancos (`cash_entries`)
 
 Movimientos de entrada y salida de dinero.
 

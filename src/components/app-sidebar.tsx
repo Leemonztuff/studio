@@ -33,6 +33,7 @@ const menuItems = [
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
   { href: '/dashboard/logistics', label: 'Logística', icon: Rocket },
+  { href: '/dashboard/carriers', label: 'Transportistas', icon: Truck },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
 
