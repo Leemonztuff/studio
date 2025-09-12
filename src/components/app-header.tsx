@@ -35,7 +35,6 @@ const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard/products': 'Productos',
   '/dashboard/clients': 'Clientes',
   '/dashboard/reports': 'Reportes',
-  '/dashboard/settings': 'Ajustes',
 };
 
 
@@ -110,9 +109,7 @@ export default function AppHeader() {
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>{user?.displayName || 'Mi Cuenta'}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/dashboard/settings">Ajustes</Link>
-          </DropdownMenuItem>
+          <DropdownMenuItem>Ajustes</DropdownMenuItem>
           <DropdownMenuItem>Soporte</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={handleSignOut}>

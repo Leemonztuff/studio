@@ -1,4 +1,4 @@
-import { PlusCircle, File, ListFilter, MoreHorizontal } from "lucide-react";
+import { PlusCircle, File, ListFilter } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +8,6 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -16,13 +15,8 @@ import {
 
 export default function SalesPage() {
   return (
-    <Tabs defaultValue="week">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center">
-        <TabsList>
-          <TabsTrigger value="week">Semana</TabsTrigger>
-          <TabsTrigger value="month">Mes</TabsTrigger>
-          <TabsTrigger value="year">Año</TabsTrigger>
-        </TabsList>
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -59,69 +53,61 @@ export default function SalesPage() {
           </Button>
         </div>
       </div>
-      <TabsContent value="week">
-        <Card>
-          <CardHeader>
-            <CardTitle className="font-headline">Ventas</CardTitle>
-            <CardDescription>
-              Gestiona tus ventas y visualiza el rendimiento.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead className="hidden sm:table-cell">Tipo</TableHead>
-                  <TableHead className="hidden sm:table-cell">Estado</TableHead>
-                  <TableHead className="hidden md:table-cell">Fecha</TableHead>
-                  <TableHead className="text-right">Monto</TableHead>
-                  <TableHead><span className="sr-only">Acciones</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell>
-                    <div className="font-medium">Liam Johnson</div>
-                    <div className="hidden text-sm text-muted-foreground md:inline">
-                      liam@example.com
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden sm:table-cell">Venta</TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <Badge className="text-xs" variant="secondary">
-                      Realizada
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">2023-06-23</TableCell>
-                  <TableCell className="text-right">$250.00</TableCell>
-                   <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                          <DropdownMenuItem>Ver Venta</DropdownMenuItem>
-                          <DropdownMenuItem>Exportar PDF</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Cancelar</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+      <Tabs defaultValue="week">
+        <div className="flex items-center">
+          <TabsList>
+            <TabsTrigger value="week">Semana</TabsTrigger>
+            <TabsTrigger value="month">Mes</TabsTrigger>
+            <TabsTrigger value="year">Año</TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="week">
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-headline">Ventas</CardTitle>
+              <CardDescription>
+                Gestiona tus ventas y visualiza el rendimiento.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead className="hidden sm:table-cell">Tipo</TableHead>
+                    <TableHead className="hidden sm:table-cell">Estado</TableHead>
+                    <TableHead className="hidden md:table-cell">Fecha</TableHead>
+                    <TableHead className="text-right">Monto</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>
+                      <div className="font-medium">Liam Johnson</div>
+                      <div className="hidden text-sm text-muted-foreground md:inline">
+                        liam@example.com
+                      </div>
                     </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </CardContent>
-          <CardFooter>
-            <div className="text-xs text-muted-foreground">
-              Mostrando <strong>1-10</strong> de <strong>32</strong> ventas
-            </div>
-          </CardFooter>
-        </Card>
-      </TabsContent>
-    </Tabs>
+                    <TableCell className="hidden sm:table-cell">Venta</TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <Badge className="text-xs" variant="secondary">
+                        Realizada
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">2023-06-23</TableCell>
+                    <TableCell className="text-right">$250.00</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </CardContent>
+            <CardFooter>
+              <div className="text-xs text-muted-foreground">
+                Mostrando <strong>1-10</strong> de <strong>32</strong> ventas
+              </div>
+            </CardFooter>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

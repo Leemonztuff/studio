@@ -11,9 +11,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
-  // The redirection logic is handled by the AuthProvider now.
-  // We just need to handle the loading and user states for rendering.
-
   if (loading) {
     return (
         <div className="flex items-center justify-center h-screen">
@@ -23,8 +20,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   if (!user) {
-    // AuthProvider is redirecting, so we can return null or a loading spinner
-    // to avoid rendering the layout while the redirect happens.
+    // This redirection is problematic during render. It should be handled in an effect.
+    // Let's move this logic to the AuthProvider.
+    // router.push('/login');
     return null;
   }
 

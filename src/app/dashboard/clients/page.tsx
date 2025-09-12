@@ -1,28 +1,16 @@
-import { PlusCircle, File, MoreHorizontal } from "lucide-react";
+import { PlusCircle, File } from "lucide-react";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 export default function ClientsPage() {
   return (
-    <Tabs defaultValue="all">
-        <div className="flex items-center">
-          <TabsList>
-            <TabsTrigger value="all">Todos</TabsTrigger>
-            <TabsTrigger value="active">Activos</TabsTrigger>
-            <TabsTrigger value="inactive">Inactivos</TabsTrigger>
-          </TabsList>
-          <div className="ml-auto flex items-center gap-2">
+    <div className="flex flex-col gap-4">
+       <div className="flex items-center">
+        <div className="ml-auto flex items-center gap-2">
             <Button size="sm" variant="outline" className="h-8 gap-1">
               <File className="h-3.5 w-3.5" />
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
@@ -36,6 +24,14 @@ export default function ClientsPage() {
               </span>
             </Button>
           </div>
+      </div>
+      <Tabs defaultValue="all">
+        <div className="flex items-center">
+          <TabsList>
+            <TabsTrigger value="all">Todos</TabsTrigger>
+            <TabsTrigger value="active">Activos</TabsTrigger>
+            <TabsTrigger value="inactive">Inactivos</TabsTrigger>
+          </TabsList>
         </div>
         <TabsContent value="all">
           <Card>
@@ -56,9 +52,6 @@ export default function ClientsPage() {
                     <TableHead>Email</TableHead>
                     <TableHead className="hidden md:table-cell">Última Compra</TableHead>
                     <TableHead className="hidden md:table-cell">Total Gastado</TableHead>
-                    <TableHead>
-                      <span className="sr-only">Acciones</span>
-                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -77,24 +70,8 @@ export default function ClientsPage() {
                     <TableCell>liam@example.com</TableCell>
                     <TableCell className="hidden md:table-cell">2023-07-12</TableCell>
                     <TableCell className="hidden md:table-cell">$250.00</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                          <DropdownMenuItem>Editar</DropdownMenuItem>
-                          <DropdownMenuItem>Ver Historial</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Eliminar</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
                   </TableRow>
-                  <TableRow>
+                   <TableRow>
                     <TableCell className="hidden sm:table-cell">
                       <Image
                         alt="Avatar cliente"
@@ -109,22 +86,6 @@ export default function ClientsPage() {
                     <TableCell>olivia@example.com</TableCell>
                     <TableCell className="hidden md:table-cell">2023-10-04</TableCell>
                      <TableCell className="hidden md:table-cell">$150.00</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                           <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                          <DropdownMenuItem>Editar</DropdownMenuItem>
-                          <DropdownMenuItem>Ver Historial</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Eliminar</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
                   </TableRow>
                 </TableBody>
               </Table>
@@ -137,5 +98,6 @@ export default function ClientsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+    </div>
   );
 }
