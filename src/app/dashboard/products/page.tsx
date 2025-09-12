@@ -194,15 +194,17 @@ export default function ProductsPage() {
       </Card>
       
       <Dialog open={open} onOpenChange={handleCloseDialog}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col">
             <DialogHeader>
                 <DialogTitle className="font-headline">{editingProduct ? "Editar Producto/Servicio" : "Crear Nuevo Producto/Servicio"}</DialogTitle>
             </DialogHeader>
-            <ProductForm
-                onSubmit={handleFormSubmit}
-                defaultValues={editingProduct}
-                isSaving={loading}
-            />
+            <div className="overflow-y-auto px-1">
+              <ProductForm
+                  onSubmit={handleFormSubmit}
+                  defaultValues={editingProduct}
+                  isSaving={loading}
+              />
+            </div>
         </DialogContent>
       </Dialog>
     </>
