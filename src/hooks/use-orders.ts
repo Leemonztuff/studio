@@ -128,9 +128,10 @@ export function useOrders() {
 
       try {
         await runTransaction(db, async (transaction) => {
+          if (!orderData.clientId) throw new Error("Client ID is missing.");
           const clientRef = doc(db, `companies/${activeCompany.id}/clients`, orderData.clientId);
           const clientSnap = await transaction.get(clientRef);
-          if (!clientSnap.exists()) throw new Error("Client not found");
+          if (!clientSnap.exists()) throw new Error("Cliente no encontrado.");
           
           const clientName = clientSnap.data().name;
           const orderNumber = await generateOrderNumber();
@@ -138,8 +139,11 @@ export function useOrders() {
           let subtotal = 0;
           const itemsPromises = orderData.items.map(async (item) => {
             const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            const productSnap = await transaction.get(productRef);
-            if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+            // We can't use transaction.get() inside a map with async operations easily.
+            // It's better to fetch product data outside or accept potential race conditions for this specific case.
+            // For simplicity, we'll use getDoc here, but in a high-concurrency app, this could be a transaction point.
+            const productSnap = await getDoc(productRef);
+            if (!productSnap.exists()) throw new Error(`Producto no encontrado: ${item.productId}`);
             
             subtotal += item.quantity * item.unitPrice;
             return {
@@ -174,11 +178,11 @@ export function useOrders() {
           description: "El pedido se ha creado correctamente.",
         });
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error adding order: ", error);
         toast({
           title: "Error al crear el pedido",
-          description: "Hubo un problema al guardar los datos.",
+          description: error.message || "Hubo un problema al guardar los datos.",
           variant: "destructive",
         });
         throw error;
@@ -194,17 +198,18 @@ export function useOrders() {
 
       try {
         await runTransaction(db, async (transaction) => {
-            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, orderData.clientId!);
+            if (!orderData.clientId) throw new Error("Client ID is missing.");
+            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, orderData.clientId);
             const clientSnap = await transaction.get(clientRef);
-            if (!clientSnap.exists()) throw new Error("Client not found");
+            if (!clientSnap.exists()) throw new Error("Cliente no encontrado.");
 
             const clientName = clientSnap.data().name;
 
             let subtotal = 0;
             const itemsPromises = orderData.items!.map(async (item) => {
                 const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-                const productSnap = await transaction.get(productRef);
-                if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+                const productSnap = await getDoc(productRef);
+                if (!productSnap.exists()) throw new Error(`Producto no encontrado: ${item.productId}`);
                 
                 subtotal += item.quantity * item.unitPrice;
                 return {
@@ -217,7 +222,7 @@ export function useOrders() {
             const taxAmount = subtotal * 0.21;
             const total = subtotal + taxAmount;
 
-            const updatedData = {
+            const updatedData: any = {
                 ...orderData,
                 clientName,
                 items,
@@ -225,9 +230,13 @@ export function useOrders() {
                 taxAmount,
                 total,
                 date: Timestamp.fromDate(orderData.date!),
-                ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
                 updatedAt: serverTimestamp()
             };
+            
+            if (orderData.validUntil) {
+                updatedData.validUntil = Timestamp.fromDate(orderData.validUntil);
+            }
+
              transaction.update(orderRef, updatedData);
         });
         
@@ -236,11 +245,11 @@ export function useOrders() {
             description: "El pedido se ha actualizado correctamente.",
         });
 
-      } catch(error) {
+      } catch(error: any) {
          console.error("Error updating order: ", error);
         toast({
             title: "Error al actualizar",
-            description: "Hubo un problema al modificar el pedido.",
+            description: error.message || "Hubo un problema al modificar el pedido.",
             variant: "destructive",
         });
         throw error;
