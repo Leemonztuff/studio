@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -25,14 +26,13 @@ import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { getDoc, doc } from "firebase/firestore";
-
 import { useClients } from "@/hooks/use-clients";
 import { useProducts } from "@/hooks/use-products";
-import { Sale, SaleItemInput } from "@/hooks/use-sales";
+import { Sale } from "@/hooks/use-sales";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEffect } from "react";
+import { Combobox } from "@/components/ui/combobox";
 
 const saleItemSchema = z.object({
   productId: z.string().min(1, "Debe seleccionar un producto."),
@@ -90,10 +90,10 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
     const firstProduct = products.find(p => p.type === 'product' || p.type === 'service');
     if(firstProduct) {
         append({ 
-            productId: firstProduct.id, 
-            productName: firstProduct.name,
+            productId: '', 
+            productName: '',
             quantity: 1, 
-            unitPrice: firstProduct.price 
+            unitPrice: 0 
         });
     }
   }
@@ -113,12 +113,14 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
   const handleClientChange = (clientId: string) => {
     const client = clients.find(c => c.id === clientId);
     if (client) {
-      form.setValue('clientId', client.id);
+      form.setValue('clientId', client.id, { shouldValidate: true });
       form.setValue('clientName', client.name);
+    } else {
+      form.setValue('clientId', '', { shouldValidate: true });
+      form.setValue('clientName', '');
     }
   }
 
-  // Effect to set clientName when editing
   useEffect(() => {
     if (defaultValues?.clientId && clients.length > 0) {
       const client = clients.find(c => c.id === defaultValues.clientId);
@@ -129,10 +131,12 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
   }, [defaultValues, clients, form]);
 
   const internalOnSubmit = (data: z.infer<typeof saleSchema>) => {
-    // We remove clientName before submitting, as it's denormalized.
     const { clientName, ...submissionData } = data;
     onSubmit(submissionData);
   }
+  
+  const clientOptions = clients.map(client => ({ value: client.id, label: client.name }));
+  const productOptions = products.map(product => ({ value: product.id, label: product.name }));
 
   return (
     <Form {...form}>
@@ -142,20 +146,18 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
             control={form.control}
             name="clientId"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="flex flex-col">
                 <FormLabel>Cliente</FormLabel>
-                <Select onValueChange={handleClientChange} defaultValue={field.value}>
                   <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecciona un cliente" />
-                    </SelectTrigger>
+                    <Combobox
+                      options={clientOptions}
+                      value={field.value}
+                      onChange={handleClientChange}
+                      placeholder="Selecciona un cliente"
+                      searchPlaceholder="Buscar cliente..."
+                      emptyText="No se encontraron clientes."
+                    />
                   </FormControl>
-                  <SelectContent>
-                    {clients.map(client => (
-                      <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -205,7 +207,7 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
                   <FormControl>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecciona un estado" />
-                    </SelectTrigger>
+                    </Trigger>
                   </FormControl>
                   <SelectContent>
                     <SelectItem value="pending">Pendiente</SelectItem>
@@ -236,17 +238,14 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
                         {fields.map((field, index) => (
                             <TableRow key={field.id}>
                                 <TableCell>
-                                    <Select 
-                                        defaultValue={field.productId} 
-                                        onValueChange={(value) => handleProductChange(index, value)}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Selecciona..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {products.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    <Combobox
+                                      options={productOptions}
+                                      value={field.productId}
+                                      onChange={(value) => handleProductChange(index, value)}
+                                      placeholder="Selecciona..."
+                                      searchPlaceholder="Buscar producto..."
+                                      emptyText="No se encontraron productos."
+                                    />
                                 </TableCell>
                                 <TableCell>
                                     <Input 
@@ -265,7 +264,7 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
                                     />
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    ${(watchItems[index].quantity * watchItems[index].unitPrice).toFixed(2)}
+                                    ${(watchItems[index]?.quantity * watchItems[index]?.unitPrice || 0).toFixed(2)}
                                 </TableCell>
                                 <TableCell>
                                     <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
@@ -327,5 +326,3 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
     </Form>
   );
 }
-
-    
