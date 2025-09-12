@@ -1,4 +1,3 @@
-
 "use client";
 
 import { z } from "zod";
@@ -26,6 +25,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Loader2, PlusCircle, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { getDoc, doc } from "firebase/firestore";
 
 import { useClients } from "@/hooks/use-clients";
 import { useProducts } from "@/hooks/use-products";
@@ -327,3 +327,5 @@ export function SaleForm({ onSubmit, defaultValues, isSaving }: SaleFormProps) {
     </Form>
   );
 }
+
+    

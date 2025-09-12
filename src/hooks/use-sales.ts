@@ -13,6 +13,7 @@ import {
   deleteDoc,
   Timestamp,
   orderBy,
+  getDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -258,3 +259,5 @@ export function useSales() {
 
   return { sales, loading, addSale, updateSale, deleteSale };
 }
+
+    

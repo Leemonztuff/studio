@@ -12,6 +12,7 @@ import {
   updateDoc,
   deleteDoc,
   Timestamp,
+  getDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -163,3 +164,5 @@ export function useClients() {
 
   return { clients, loading, addClient, updateClient, deleteClient };
 }
+
+    
