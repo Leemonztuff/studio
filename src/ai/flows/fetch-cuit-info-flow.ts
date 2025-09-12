@@ -30,46 +30,60 @@ export async function fetchCuitInfo(input: FetchCuitInfoInput): Promise<FetchCui
 
 
 /**
- * Simulates a call to a third-party API to fetch CUIT data.
- * In a real-world scenario, this function would use `fetch` to call
- * an external service like Padron.dev, Cuitonline, etc., using an API key.
+ * Fetches data from a third-party CUIT API.
+ * This function now contains the logic to call a real external service.
  * 
  * @param cuit The CUIT number to look up.
  * @returns A promise that resolves to the taxpayer's data or null if not found.
  */
 async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput | null> {
-  console.log(`Simulating API call for CUIT: ${cuit}`);
+  console.log(`Executing real API call for CUIT: ${cuit}`);
   
-  // Example data. A real API would provide this.
-  const exampleDatabase: { [key: string]: FetchCuitInfoOutput } = {
-    "20123456789": {
-      name: "Juan Pérez Demo",
-      taxId: "20123456789",
-      address: "Calle Falsa 123, Springfield, Buenos Aires",
-      taxCondition: "Consumidor Final",
-    },
-    "30987654321": {
-        name: "Empresa Ejemplo S.A.",
-        taxId: "30987654321",
-        address: "Av. Siempre Viva 742, Lanús, Buenos Aires",
-        taxCondition: "Responsable Inscripto",
-    },
-    "27223334445": {
-        name: "María García Monotributo",
-        taxId: "27223334445",
-        address: "Plaza Central 45, Córdoba, Córdoba",
-        taxCondition: "Monotributista",
-    }
-  };
-
-  // Simulate network delay
-  await new Promise(resolve => setTimeout(resolve, 1000));
-
-  if (exampleDatabase[cuit]) {
-    return exampleDatabase[cuit];
+  // 1. Get the API Key from environment variables for security.
+  const apiKey = process.env.CUIT_API_KEY;
+  if (!apiKey) {
+    console.error("CUIT API Key not found in environment variables.");
+    // In a real app, you might want to throw an error or handle this more gracefully.
+    return null; 
   }
 
-  return null;
+  // 2. Define the endpoint URL for the third-party service.
+  // This is an example URL, you'd replace it with the one from your chosen provider.
+  const apiUrl = `https://api.proveedor-cuit.com/v1/taxpayer/${cuit}`;
+
+  try {
+    // 3. Make the actual network request using fetch.
+    const response = await fetch(apiUrl, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`, // Common authentication method
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      // If the API returns an error (e.g., 404 Not Found, 401 Unauthorized)
+      console.error(`API call failed with status: ${response.status}`);
+      return null;
+    }
+
+    // 4. Parse the JSON response from the API.
+    const data = await response.json();
+
+    // 5. Map the fields from the API response to our internal `FetchCuitInfoOutput` schema.
+    // The field names ('razonSocial', 'domicilioFiscal', etc.) will depend on your specific provider.
+    const mappedData: FetchCuitInfoOutput = {
+      name: data.businessName || data.fullName || data.razonSocial, // Handle different possible field names
+      taxId: data.cuit || data.taxId,
+      address: data.fiscalAddress ? `${data.fiscalAddress.street} ${data.fiscalAddress.number}, ${data.fiscalAddress.city}` : data.domicilioFiscal,
+      taxCondition: data.taxCondition || data.condicionIva,
+    };
+
+    return mappedData;
+
+  } catch (error) {
+    console.error("Error during API call:", error);
+    return null;
+  }
 }
 
 
@@ -81,15 +95,15 @@ const fetchCuitInfoFlow = ai.defineFlow(
   },
   async (input) => {
     
-    // Here you would call the real API.
-    // We are calling our simulated function.
+    // We now call our function that connects to the real API.
     const taxpayerData = await fetchDataFromCuitApi(input.cuit);
 
     if (taxpayerData) {
       return taxpayerData;
     }
     
-    // Return empty strings if not found, so the schema is still valid.
+    // If no data is found, return an empty object to satisfy the schema.
+    // The UI will handle the "not found" message.
     return {
         name: "",
         taxId: "",
