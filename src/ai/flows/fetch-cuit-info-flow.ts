@@ -39,17 +39,21 @@ export async function fetchCuitInfo(input: FetchCuitInfoInput): Promise<FetchCui
 async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput | null> {
   console.log(`Executing real API call for CUIT: ${cuit}`);
   
-  const apiKey = process.env.NEXT_PUBLIC_CUIT_API_KEY;
+  let apiKey = process.env.NEXT_PUBLIC_CUIT_API_KEY;
   if (!apiKey) {
-    console.error("CUIT API Key not found in environment variables.");
-    // In a real app, you might want to throw an error or handle this more gracefully.
+    console.error("CUIT API Key not found in environment variables. Make sure NEXT_PUBLIC_CUIT_API_KEY is set.");
     return null; 
   }
+  
+  // Clean the API key from potential quotes
+  apiKey = apiKey.replace(/"/g, '');
 
   const apiUrl = `https://api.afipsdk.com/v1/taxpayer/${cuit}`;
-
+  
+  console.log(`Calling API: ${apiUrl}`);
   try {
     const response = await fetch(apiUrl, {
+      method: 'GET',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
@@ -57,28 +61,35 @@ async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput |
     });
 
     if (!response.ok) {
-      console.error(`API call failed with status: ${response.status}`);
+      const errorBody = await response.text();
+      console.error(`API call failed with status: ${response.status}. Response: ${errorBody}`);
       return null;
     }
 
     const data = await response.json();
+    console.log("API response received:", data);
+
+    if (!data.data) {
+        console.error("API response does not contain 'data' field.");
+        return null;
+    }
+
+    const taxpayerData = data.data;
 
     // Mapping fields from afipsdk.com response to our schema
-    const fiscalAddress = data.address?.find((a: any) => a.type === 'FISCAL');
+    const fiscalAddress = taxpayerData.address?.find((a: any) => a.type === 'FISCAL');
     const fullAddress = fiscalAddress ? `${fiscalAddress.address}, ${fiscalAddress.locality}, ${fiscalAddress.province}` : "";
     
     let taxCondition = "Consumidor Final"; // Default value
-    if (data.taxes) {
-        const hasIVATax = data.taxes.some((tax: any) => tax.taxDesc.toUpperCase().includes('IVA'));
+    if (taxpayerData.taxes) {
+        const hasIVATax = taxpayerData.taxes.some((tax: any) => tax.taxId === 30); // 30 is IVA
         if (hasIVATax) {
             taxCondition = "Responsable Inscripto";
         } else {
-            // This is a simplification. A taxpayer could be 'Exento' or 'Monotributista'.
-            // AFIPSDK might provide a more direct field for this. For now, we'll check for Monotributo.
-            const isMonotributo = data.taxes.some((tax: any) => tax.taxDesc.toUpperCase().includes('MONOTRIBUTO'));
+            const isMonotributo = taxpayerData.taxes.some((tax: any) => tax.taxId === 20); // 20 is Monotributo
             if (isMonotributo) {
                 taxCondition = "Monotributista";
-            } else if (data.taxes.length > 0) {
+            } else if (taxpayerData.taxes.length > 0) {
                  taxCondition = "Exento";
             }
         }
@@ -86,8 +97,8 @@ async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput |
 
 
     const mappedData: FetchCuitInfoOutput = {
-      name: data.name,
-      taxId: data.taxId,
+      name: taxpayerData.name,
+      taxId: taxpayerData.taxId,
       address: fullAddress,
       taxCondition: taxCondition,
     };
