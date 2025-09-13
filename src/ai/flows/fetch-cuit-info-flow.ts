@@ -30,39 +30,41 @@ export async function fetchCuitInfo(input: FetchCuitInfoInput): Promise<FetchCui
 
 
 /**
- * Fetches data from a third-party CUIT API.
- * This function now contains the logic to call a real external service (afipsdk.com).
+ * Fetches data from a third-party CUIT API (afipsdk.com).
  * 
  * @param cuit The CUIT number to look up.
  * @returns A promise that resolves to the taxpayer's data or null if not found.
  */
 async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput | null> {
-  console.log(`Executing real API call for CUIT: ${cuit}`);
-  
-  let apiKey = process.env.NEXT_PUBLIC_CUIT_API_KEY;
+  const apiKey = process.env.CUIT_API_KEY;
+
   if (!apiKey) {
-    console.error("CUIT API Key not found in environment variables. Make sure NEXT_PUBLIC_CUIT_API_KEY is set.");
+    console.error("CUIT_API_KEY not found in environment variables.");
+    // In a real app, you might want to throw an error that the frontend can catch and display
+    // a more user-friendly message, like "Service not configured".
     return null; 
   }
   
-  // Clean the API key from potential quotes
-  apiKey = apiKey.replace(/"/g, '');
+  // Clean the API key from potential quotes or extra spaces.
+  const cleanedApiKey = apiKey.replace(/"/g, '').trim();
 
   const apiUrl = `https://api.afipsdk.com/v1/taxpayer/${cuit}`;
   
-  console.log(`Calling API: ${apiUrl}`);
+  console.log(`Calling AFIP SDK API: ${apiUrl}`);
   try {
     const response = await fetch(apiUrl, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
+        'Authorization': `Bearer ${cleanedApiKey}`,
         'Content-Type': 'application/json'
       }
     });
 
     if (!response.ok) {
+      // If the response is not OK, read the body to get the error message from the API.
       const errorBody = await response.text();
       console.error(`API call failed with status: ${response.status}. Response: ${errorBody}`);
+      // Return null to indicate failure. The frontend will show a generic error.
       return null;
     }
 
@@ -70,28 +72,32 @@ async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput |
     console.log("API response received:", data);
 
     if (!data.data) {
-        console.error("API response does not contain 'data' field.");
+        console.error("API response is OK but does not contain the 'data' field as expected.");
         return null;
     }
 
     const taxpayerData = data.data;
 
-    // Mapping fields from afipsdk.com response to our schema
+    // Map fields from afipsdk.com response to our schema
     const fiscalAddress = taxpayerData.address?.find((a: any) => a.type === 'FISCAL');
-    const fullAddress = fiscalAddress ? `${fiscalAddress.address}, ${fiscalAddress.locality}, ${fiscalAddress.province}` : "";
+    const fullAddress = fiscalAddress 
+      ? `${fiscalAddress.address}, ${fiscalAddress.locality}, ${fiscalAddress.province}` 
+      : (taxpayerData.address && taxpayerData.address[0] ? `${taxpayerData.address[0].address}, ${taxpayerData.address[0].locality}` : "");
     
-    let taxCondition = "Consumidor Final"; // Default value
-    if (taxpayerData.taxes) {
-        const hasIVATax = taxpayerData.taxes.some((tax: any) => tax.taxId === 30); // 30 is IVA
-        if (hasIVATax) {
+    // Determine tax condition
+    let taxCondition = "Consumidor Final"; // Default
+    if (taxpayerData.taxes?.length > 0) {
+        // Tax ID for IVA Responsable Inscripto is 30. For Monotributo it's 20.
+        const isRI = taxpayerData.taxes.some((tax: any) => tax.taxId === 30);
+        const isMonotributo = taxpayerData.taxes.some((tax: any) => tax.taxId === 20);
+
+        if (isRI) {
             taxCondition = "Responsable Inscripto";
+        } else if (isMonotributo) {
+            taxCondition = "Monotributista";
         } else {
-            const isMonotributo = taxpayerData.taxes.some((tax: any) => tax.taxId === 20); // 20 is Monotributo
-            if (isMonotributo) {
-                taxCondition = "Monotributista";
-            } else if (taxpayerData.taxes.length > 0) {
-                 taxCondition = "Exento";
-            }
+            // If neither, but has other taxes, it could be Exento. This is an assumption.
+            taxCondition = "Exento";
         }
     }
 
@@ -106,7 +112,8 @@ async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput |
     return mappedData;
 
   } catch (error) {
-    console.error("Error during API call:", error);
+    console.error("An unexpected error occurred during the API call:", error);
+    // This will catch network errors or other issues with the fetch call itself.
     return null;
   }
 }
@@ -120,15 +127,14 @@ const fetchCuitInfoFlow = ai.defineFlow(
   },
   async (input) => {
     
-    // We now call our function that connects to the real API.
     const taxpayerData = await fetchDataFromCuitApi(input.cuit);
 
     if (taxpayerData) {
       return taxpayerData;
     }
     
-    // If no data is found, return an empty object to satisfy the schema.
-    // The UI will handle the "not found" message.
+    // If the API call fails or returns no data, we return an object with empty strings.
+    // The UI is designed to handle this by showing a "not found" message.
     return {
         name: "",
         taxId: "",
