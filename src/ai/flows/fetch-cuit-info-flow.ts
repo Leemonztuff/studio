@@ -39,7 +39,7 @@ export async function fetchCuitInfo(input: FetchCuitInfoInput): Promise<FetchCui
 async function fetchDataFromCuitApi(cuit: string): Promise<FetchCuitInfoOutput | null> {
   console.log(`Executing real API call for CUIT: ${cuit}`);
   
-  const apiKey = process.env.CUIT_API_KEY;
+  const apiKey = process.env.NEXT_PUBLIC_CUIT_API_KEY;
   if (!apiKey) {
     console.error("CUIT API Key not found in environment variables.");
     // In a real app, you might want to throw an error or handle this more gracefully.
