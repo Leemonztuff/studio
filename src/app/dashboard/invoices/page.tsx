@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Receipt, AlertCircle } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Receipt, AlertCircle, Printer } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
@@ -21,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoices, Invoice } from "@/hooks/use-invoices";
 import { InvoiceForm, InvoiceFormValues } from "./invoice-form";
+import { PrintActionButton } from "../print/print-action-button";
 
 export default function InvoicesPage() {
   const { invoices, loading, error, addInvoice, updateInvoice, deleteInvoice } = useInvoices();
@@ -125,6 +126,7 @@ export default function InvoicesPage() {
                   <Pencil className="mr-2 h-4 w-4" />
                   Editar
                 </DropdownMenuItem>
+                 <PrintActionButton documentType="invoices" documentId={invoice.id} />
                 <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(invoice.id)}>
                   <Trash2 className="mr-2 h-4 w-4" />
                   Eliminar

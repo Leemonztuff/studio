@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { MoreHorizontal, Pencil, Rocket, AlertCircle, Receipt } from "lucide-react";
+import { MoreHorizontal, Pencil, Rocket, AlertCircle, Receipt, Printer } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { useDeliveryNotes, DeliveryNote } from "@/hooks/use-delivery-notes";
 import { useInvoices } from "@/hooks/use-invoices";
 import { DeliveryNoteStatusForm, DeliveryNoteStatusFormValues } from "./delivery-note-status-form";
 import { useToast } from "@/hooks/use-toast";
+import { PrintActionButton } from "../print/print-action-button";
 
 export default function DeliveryNotesPage() {
   const { deliveryNotes, loading, error, updateDeliveryNoteStatus } = useDeliveryNotes();
@@ -129,6 +130,7 @@ export default function DeliveryNotesPage() {
                   <Pencil className="mr-2 h-4 w-4" />
                   Actualizar Estado
                 </DropdownMenuItem>
+                 <PrintActionButton documentType="delivery-notes" documentId={note.id} />
                 <DropdownMenuItem onClick={() => handleCreateInvoice(note)} disabled={!!note.relatedInvoiceId}>
                   <Receipt className="mr-2 h-4 w-4" />
                   Generar Factura

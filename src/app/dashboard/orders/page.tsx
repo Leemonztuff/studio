@@ -1,7 +1,6 @@
-
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket, FileText } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
@@ -35,6 +34,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { PrintActionButton } from "../print/print-action-button";
 
 export default function OrdersPage() {
   const { orders, loading, error, addOrder, updateOrder, deleteOrder } = useOrders();
@@ -148,6 +148,7 @@ export default function OrdersPage() {
                   <Pencil className="mr-2 h-4 w-4" />
                   Editar Nota de Pedido
                 </DropdownMenuItem>
+                <PrintActionButton documentType="orders" documentId={order.id} />
                 {order.status === 'pending' && (
                   <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
                     <Rocket className="mr-2 h-4 w-4" />
