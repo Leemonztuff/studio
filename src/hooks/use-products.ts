@@ -101,8 +101,8 @@ export function useProducts() {
         
         const dataToSave: any = { ...productData };
         // Firestore doesn't accept `undefined`. Convert to `null` or remove the key.
-        if (dataToSave.cost === undefined) delete dataToSave.cost;
-        if (dataToSave.stock === undefined) delete dataToSave.stock;
+        if (dataToSave.cost === undefined || isNaN(dataToSave.cost)) delete dataToSave.cost;
+        if (dataToSave.stock === undefined || isNaN(dataToSave.stock)) delete dataToSave.stock;
         
         await addDoc(productsCollectionRef, {
           ...dataToSave,
@@ -132,8 +132,12 @@ export function useProducts() {
         const productRef = doc(productsCollectionRef, productId);
         
         const dataToUpdate: any = { ...productData };
-        if (dataToUpdate.cost === undefined) delete dataToUpdate.cost;
-        if (dataToUpdate.stock === undefined) delete dataToUpdate.stock;
+        if (dataToUpdate.cost === undefined || isNaN(dataToUpdate.cost)) {
+            dataToUpdate.cost = null; // Use null to remove the field in Firestore
+        }
+        if (dataToUpdate.stock === undefined || isNaN(dataToUpdate.stock)) {
+            dataToUpdate.stock = null;
+        }
         
         await updateDoc(productRef, {
             ...dataToUpdate,

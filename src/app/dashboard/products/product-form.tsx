@@ -65,9 +65,9 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
       description: defaultValues?.description || "",
       type: defaultValues?.type || "product",
       price: defaultValues?.price || 0,
-      cost: defaultValues?.cost || undefined,
+      cost: defaultValues?.cost ?? undefined,
       stockTracking: defaultValues?.stockTracking || false,
-      stock: defaultValues?.stock || undefined,
+      stock: defaultValues?.stock ?? undefined,
       status: defaultValues?.status || "active",
       imageUrl: defaultValues?.imageUrl || "",
     },
@@ -128,7 +128,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
               <FormItem>
                 <FormLabel>Costo (Opcional)</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" {...field} value={field.value ?? ''} />
+                  <Input type="number" step="0.01" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -188,7 +188,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                         <FormItem>
                             <FormLabel>Unidades en Stock</FormLabel>
                             <FormControl>
-                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
