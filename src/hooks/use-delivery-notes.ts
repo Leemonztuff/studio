@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -34,6 +35,12 @@ export interface DeliveryNote {
   shippingAddress: string;
   carrierId?: string;
   carrierName?: string;
+  carrier?: {
+    name: string;
+    taxId: string;
+    address: string;
+    phone: string;
+  };
   trackingNumber?: string;
   status: "pending" | "in_transit" | "delivered" | "cancelled";
   dispatchDate?: Timestamp;
@@ -42,6 +49,12 @@ export interface DeliveryNote {
   createdAt: Timestamp;
   relatedInvoiceId?: string;
   numberOfPackages?: number;
+  items: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+  }[];
 }
 
 export type DeliveryNoteStatusUpdateInput = {
@@ -108,12 +121,21 @@ export function useDeliveryNotes() {
     const q = query(deliveryNotesCollectionRef, orderBy("deliveryNoteNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
-      return "REM-001";
+      return "0011-00000001";
     }
     const lastNumber = querySnapshot.docs[0].data().deliveryNoteNumber;
-    const lastNum = parseInt(lastNumber.split("-")[1]);
-    const newNum = (lastNum + 1).toString().padStart(3, "0");
-    return `REM-${newNum}`;
+    const parts = lastNumber.split('-').map(Number);
+    if (parts.length !== 2) return "0011-00000001";
+    
+    let nextNum = parts[1] + 1;
+    let nextPointOfSale = parts[0];
+
+    if (nextNum > 99999999) {
+      nextNum = 1;
+      nextPointOfSale += 1;
+    }
+    
+    return `${String(nextPointOfSale).padStart(4, '0')}-${String(nextNum).padStart(8, '0')}`;
   };
 
   const createDeliveryNoteFromOrder = useCallback(
@@ -121,7 +143,7 @@ export function useDeliveryNotes() {
       if (!activeCompany) throw new Error("No active company found");
 
       try {
-        const newDeliveryNoteId = doc(collection(db, 'id_generator')).id; // Generate a new ID for the delivery note.
+        const newDeliveryNoteId = doc(collection(db, 'id_generator')).id;
 
         await runTransaction(db, async (transaction) => {
             const orderRef = doc(db, `companies/${activeCompany.id}/orders`, order.id);
@@ -135,6 +157,7 @@ export function useDeliveryNotes() {
             if (!clientSnap.exists()) throw new Error("Client not found");
 
             const deliveryNoteNumber = await generateDeliveryNoteNumber();
+            const orderData = orderSnap.data();
 
             const newDeliveryNoteData: Omit<DeliveryNote, 'id' | 'createdAt'> = {
                 orderId: order.id,
@@ -144,6 +167,7 @@ export function useDeliveryNotes() {
                 shippingAddress: clientSnap.data().address || "Dirección no especificada",
                 status: "pending",
                 notes: order.notes,
+                items: orderData.items,
                 numberOfPackages: 1, // Default to 1 package
             };
 
@@ -179,7 +203,6 @@ const updateDeliveryNoteStatus = useCallback(
         
         try {
             await runTransaction(db, async (transaction) => {
-                // --- Todas las LECTURAS primero ---
                 const deliveryNoteRef = doc(getDeliveryNotesCollection(), deliveryNoteId);
                 const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
                 if (!deliveryNoteSnap.exists()) throw new Error("El remito no existe.");
@@ -187,19 +210,18 @@ const updateDeliveryNoteStatus = useCallback(
                 const oldStatus = deliveryNoteSnap.data().status;
                 const newStatus = data.status;
                 
-                let carrierName;
+                let carrierData: DeliveryNote['carrier'] | undefined;
                 if (data.carrierId) {
                     const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
                     const carrierSnap = await transaction.get(carrierRef);
                     if (carrierSnap.exists()) {
-                        carrierName = carrierSnap.data().name;
+                        const {name, taxId, address, phone} = carrierSnap.data();
+                        carrierData = { name, taxId, address, phone };
                     } else {
-                       // Do not throw error, just proceed without name
                        console.warn("Carrier not found, but proceeding.");
                     }
                 }
                 
-                // --- Lógica de stock: Lecturas ---
                 const productRefsAndQuantities: {productRef: any, quantity: number}[] = [];
                 if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
                     const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNoteSnap.data().orderId);
@@ -217,10 +239,9 @@ const updateDeliveryNoteStatus = useCallback(
                     }
                 }
 
-                // --- Todas las ESCRITURAS al final ---
                 const updateData: any = {
                     ...data,
-                    ...(carrierName && { carrierName }),
+                    ...(carrierData && { carrier: carrierData, carrierName: carrierData.name }),
                     ...(data.dispatchDate && { dispatchDate: Timestamp.fromDate(data.dispatchDate) }),
                     ...(data.estimatedDeliveryDate && { estimatedDeliveryDate: Timestamp.fromDate(data.estimatedDeliveryDate) }),
                     updatedAt: serverTimestamp(),
@@ -228,7 +249,6 @@ const updateDeliveryNoteStatus = useCallback(
                 
                 transaction.update(deliveryNoteRef, updateData);
 
-                // --- Lógica de stock: Escrituras ---
                 for (const { productRef, quantity } of productRefsAndQuantities) {
                     transaction.update(productRef, { stock: increment(-quantity) });
                 }

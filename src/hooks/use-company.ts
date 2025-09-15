@@ -11,10 +11,12 @@ import { useAuth } from './use-auth';
 export interface Company {
     id: string;
     name: string;
-    // Add other company fields as needed from `companies/{companyId}/info`
+    taxId?: string;
     address?: string;
     phone?: string;
     email?: string;
+    iibb?: string; // Ingresos Brutos
+    activityStartDate?: string;
 }
 
 interface CompanyContextType {

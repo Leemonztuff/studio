@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -143,12 +144,21 @@ export function useInvoices() {
       const q = query(invoicesCollectionRef, orderBy("invoiceNumber", "desc"), limit(1));
       const querySnapshot = await getDocs(q);
       if (querySnapshot.empty) {
-          return "FAC-001";
+          return "0011-00000001";
       }
       const lastNumber = querySnapshot.docs[0].data().invoiceNumber;
-      const lastNum = parseInt(lastNumber.split("-")[1]);
-      const newNum = (lastNum + 1).toString().padStart(3, '0');
-      return `FAC-${newNum}`;
+      const parts = lastNumber.split('-').map(Number);
+      if (parts.length !== 2) return "0011-00000001";
+      
+      let nextNum = parts[1] + 1;
+      let nextPointOfSale = parts[0];
+
+      if (nextNum > 99999999) {
+        nextNum = 1;
+        nextPointOfSale += 1;
+      }
+      
+      return `${String(nextPointOfSale).padStart(4, '0')}-${String(nextNum).padStart(8, '0')}`;
   };
 
   const addInvoice = useCallback(

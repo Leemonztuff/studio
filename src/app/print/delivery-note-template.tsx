@@ -1,103 +1,118 @@
-
 import { DeliveryNote } from '@/hooks/use-delivery-notes';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
-import { ShippingLabel } from './shipping-label';
+import { Company } from '@/hooks/use-company';
 
 interface DeliveryNoteTemplateProps {
   deliveryNote: DeliveryNote;
   client: Client | null;
-  company: any; 
+  company: Company;
 }
 
 export function DeliveryNoteTemplate({ deliveryNote, client, company }: DeliveryNoteTemplateProps) {
-  const totalPackages = deliveryNote.numberOfPackages || 1;
-  const labels = Array.from({ length: totalPackages }, (_, i) => i + 1);
-
+  
   return (
-    <div className="p-8 font-sans">
-      <div className="page-content">
-        <header className="flex justify-between items-start mb-8 pb-4 border-b-2 border-gray-200">
-          <div>
-            <h1 className="text-3xl font-bold font-headline text-gray-800">{company.name}</h1>
-            <p className="text-gray-600">{company.address}</p>
-            <p className="text-gray-600">{company.phone}</p>
-            <p className="text-gray-600">{company.email}</p>
-          </div>
-          <div className="text-right">
-            <h2 className="text-2xl font-semibold text-gray-700">REMITO</h2>
-            <p className="text-gray-500 font-mono text-lg">{deliveryNote.deliveryNoteNumber}</p>
-          </div>
-        </header>
+    <div className="bg-white p-8 font-sans text-sm text-gray-800">
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        {/* Company Info */}
+        <div>
+          <h1 className="text-2xl font-bold font-headline uppercase">{company.name}</h1>
+          <p>{company.address}</p>
+          <p>Tel: {company.phone}</p>
+          <p>IVA RESPONSABLE INSCRIPTO</p>
+        </div>
 
-        <section className="grid grid-cols-2 gap-8 mb-8">
-          <div className="bg-gray-50 p-4 rounded-lg border">
-            <h3 className="font-semibold text-gray-800 mb-2 border-b pb-1">Datos del Cliente</h3>
-            <p className="font-bold text-lg">{deliveryNote.clientName}</p>
-            <p>{client?.taxId && `CUIT: ${client.taxId}`}</p>
-            <p>{client?.address}</p>
-            <p>{client?.email}</p>
-          </div>
-          <div className="bg-gray-50 p-4 rounded-lg border text-right">
-              <p><span className="font-semibold">Fecha de Emisión:</span> {format(deliveryNote.createdAt.toDate(), 'dd/MM/yyyy')}</p>
-              {deliveryNote.dispatchDate && <p><span className="font-semibold">Fecha de Despacho:</span> {format(deliveryNote.dispatchDate.toDate(), 'dd/MM/yyyy')}</p>}
-              <p className="mt-2"><span className="font-semibold">Nota de Pedido Ref:</span> {deliveryNote.orderId.substring(0,7).toUpperCase()}</p>
-          </div>
-        </section>
-
-        <section className="mb-8">
-          <h3 className="font-semibold text-lg text-gray-800 mb-2">Detalles del Envío</h3>
-          <div className="border rounded-lg p-4 grid grid-cols-2 gap-4">
+        {/* Document Info */}
+        <div className="border border-gray-800 p-2 text-center">
+          <div className="flex justify-center items-center gap-4">
+              <span className="text-5xl font-bold">R</span>
               <div>
-                  <p><span className="font-semibold text-gray-600">Dirección de Envío: </span>{deliveryNote.shippingAddress}</p>
-              </div>
-              <div>
-                  <p><span className="font-semibold text-gray-600">Transportista: </span>{deliveryNote.carrierName || 'No especificado'}</p>
-                  <p><span className="font-semibold text-gray-600">N° de Seguimiento: </span>{deliveryNote.trackingNumber || 'N/A'}</p>
+                  <h2 className="text-xl font-bold">REMITO</h2>
+                  <p className="font-mono">Nro: {deliveryNote.deliveryNoteNumber}</p>
+                  <p>Fecha: {format(deliveryNote.createdAt.toDate(), 'dd/MM/yyyy')}</p>
               </div>
           </div>
-        </section>
-        
-        <section className="mb-8">
-          <h3 className="font-semibold text-lg text-gray-800 mb-2">Observaciones</h3>
-          <p className="text-gray-700 text-sm p-4 border rounded-lg bg-gray-50 min-h-[60px]">
-              {deliveryNote.notes || 'Sin observaciones.'}
-          </p>
-        </section>
+          <div className="text-xs mt-2">
+            <p>C.U.I.T.: {company.taxId}</p>
+            <p>Ing. Brutos: {company.iibb || company.taxId}</p>
+            <p>Inicio de Activ.: {company.activityStartDate || 'N/A'}</p>
+          </div>
+        </div>
+      </div>
+      
+      <hr className="border-t-2 border-gray-800 mb-4" />
 
-        <footer className="text-center pt-8 mt-12 border-t">
-          <div className="grid grid-cols-2 gap-12">
-              <div className="border-t-2 border-gray-400 pt-2">
-                  <p className="font-semibold">Recibí Conforme</p>
-                  <p className="text-gray-500 text-sm">(Firma, aclaración y fecha)</p>
-              </div>
-              <div className="border-t-2 border-gray-400 pt-2">
-                  <p className="font-semibold">Despachado por</p>
-                  <p className="text-gray-500 text-sm">({company.name})</p>
-              </div>
-          </div>
-          <p className="text-center text-gray-400 text-xs mt-12">Documento no válido como factura.</p>
-        </footer>
+      {/* Client & Shipping Info */}
+      <div className="grid grid-cols-2 gap-4 text-xs mb-4">
+        <div>
+          <p><span className="font-bold">Razón Social:</span> {deliveryNote.clientName}</p>
+          <p><span className="font-bold">CUIT/DNI:</span> {client?.taxId || 'N/A'}</p>
+          <p><span className="font-bold">Lugar de Entrega:</span> {deliveryNote.shippingAddress}</p>
+          <p><span className="font-bold">Vendedor:</span> 1</p>
+          <p><span className="font-bold">C. Reembolso:</span> -</p>
+        </div>
+        <div>
+          <p><span className="font-bold">Cliente:</span> {deliveryNote.clientId.substring(0,10)}</p>
+          <p><span className="font-bold">Teléfono:</span> {client?.phone || 'N/A'}</p>
+          <p><span className="font-bold">Horario de Entrega:</span> L A V DE 12:00 A 18:00HS</p>
+          <p><span className="font-bold">Cant. Bultos:</span> {deliveryNote.numberOfPackages || 1}</p>
+          <p><span className="font-bold">Redespachado por:</span> -</p>
+        </div>
+      </div>
+      <p className="text-xs"><span className="font-bold">Observaciones:</span> {deliveryNote.notes || 'Sin observaciones.'}</p>
+      
+      {/* Items Table */}
+      <div className="my-4">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="bg-gray-200 border-y border-gray-800">
+              <th className="p-1 font-bold text-left">DESCRIPCIÓN</th>
+              <th className="p-1 font-bold text-right w-24">CANTIDAD</th>
+              <th className="p-1 font-bold text-right w-20">UNIDAD</th>
+            </tr>
+          </thead>
+          <tbody>
+            {deliveryNote.items.map((item, index) => (
+              <tr key={index} className="border-b border-gray-300">
+                <td className="p-1">{item.productName}</td>
+                <td className="p-1 text-right">{item.quantity.toFixed(2)}</td>
+                <td className="p-1 text-right">UN</td>
+              </tr>
+            ))}
+            {/* Fill empty rows for consistent height */}
+            {Array.from({ length: 15 - deliveryNote.items.length }).map((_, i) => (
+                <tr key={`empty-${i}`} className="border-b border-gray-300 h-6"><td colSpan={3}></td></tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
-      { totalPackages > 0 && (
-        <div className="mt-12 pt-8 border-t-4 border-dashed border-gray-400">
-           <h2 className="text-xl font-bold text-center mb-4 font-headline">RÓTULOS DE ENVÍO (CORTAR POR LÍNEA DE PUNTOS)</h2>
-           {labels.map(pkgNumber => (
-              <ShippingLabel 
-                key={pkgNumber}
-                companyName={company.name}
-                customerName={deliveryNote.clientName}
-                customerTaxId={client?.taxId}
-                shippingAddress={deliveryNote.shippingAddress}
-                notes={deliveryNote.notes}
-                packageCount={pkgNumber}
-                totalPackages={totalPackages}
-                qrData={`Remito: ${deliveryNote.deliveryNoteNumber}, Cliente: ${deliveryNote.clientName}`}
-              />
-           ))}
+      {/* Footer */}
+      <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-2 gap-8 items-end">
+              <div className="space-y-2">
+                 <div className="border-t border-gray-800 pt-1">Firma</div>
+                 <div className="border-t border-gray-800 pt-1">Aclaración</div>
+                 <div className="grid grid-cols-2 gap-4">
+                    <div className="border-t border-gray-800 pt-1">DNI</div>
+                    <div className="border-t border-gray-800 pt-1">Fecha</div>
+                 </div>
+              </div>
+               <div>
+                  <p className="font-bold">DATOS TRANSPORTISTA</p>
+                  <p>Transporte: {deliveryNote.carrierName || 'N/A'}</p>
+                  <p>CUIT: {deliveryNote.carrier?.taxId || 'N/A'}</p>
+                  <p>Domicilio: {deliveryNote.carrier?.address || 'N/A'}</p>
+                  <p>Teléfono: {deliveryNote.carrier?.phone || 'N/A'}</p>
+              </div>
+          </div>
+          <div className="text-center pt-4">
+              <p className="font-bold text-gray-500">Documento no válido como factura</p>
+          </div>
+      </div>
+       <div className="text-center text-[10px] mt-4 text-gray-500">
+            <p>CAI: 61240213387008 Fecha Vto.: 2028-08-12</p>
         </div>
-      )}
     </div>
   );
 }
