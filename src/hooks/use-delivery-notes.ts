@@ -121,11 +121,14 @@ export function useDeliveryNotes() {
     const q = query(deliveryNotesCollectionRef, orderBy("deliveryNoteNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
-      return "0011-00000001";
+      return "0001-00000001";
     }
     const lastNumber = querySnapshot.docs[0].data().deliveryNoteNumber;
     const parts = lastNumber.split('-').map(Number);
-    if (parts.length !== 2) return "0011-00000001";
+    if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) {
+        console.warn("Formato de número de remito no válido, reiniciando secuencia:", lastNumber);
+        return "0001-00000001";
+    };
     
     let nextNum = parts[1] + 1;
     let nextPointOfSale = parts[0];
@@ -210,7 +213,7 @@ const updateDeliveryNoteStatus = useCallback(
                 const oldStatus = deliveryNoteSnap.data().status;
                 const newStatus = data.status;
                 
-                let carrierData: DeliveryNote['carrier'] | undefined;
+                let carrierData: DeliveryNote['carrier'] & { name: string} | undefined;
                 if (data.carrierId) {
                     const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
                     const carrierSnap = await transaction.get(carrierRef);
