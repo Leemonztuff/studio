@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrders, Order } from "@/hooks/use-orders";
@@ -48,6 +48,11 @@ export default function OrdersPage() {
     setEditingOrder(order || null);
     setIsFormOpen(true);
   };
+  
+  const handleCloseForm = () => {
+    setEditingOrder(null);
+    setIsFormOpen(false);
+  }
 
   const handleFormSubmit = async (values: OrderFormValues) => {
     setIsSubmitting(true);
@@ -57,7 +62,7 @@ export default function OrdersPage() {
       } else {
         await addOrder(values);
       }
-      setIsFormOpen(false);
+      handleCloseForm();
     } catch (error) {
       console.error("Failed to submit order form:", error);
     } finally {
@@ -257,6 +262,9 @@ export default function OrdersPage() {
         <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="font-headline">{editingOrder ? "Editar Nota de Pedido" : "Crear Nueva Nota de Pedido"}</DialogTitle>
+             <DialogDescription>
+              {editingOrder ? "Modifica los detalles de la nota de pedido." : "Completa el formulario para crear una nueva nota de pedido."}
+            </DialogDescription>
           </DialogHeader>
           <div className="overflow-y-auto px-1">
             <OrderForm

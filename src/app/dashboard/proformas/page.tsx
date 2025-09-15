@@ -16,12 +16,10 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProformas, Proforma } from "@/hooks/use-proformas";
-import { useDeliveryNotes } from "@/hooks/use-delivery-notes";
-import { ProformaForm, ProformaFormValues } from "./proforma-form";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -37,71 +35,20 @@ import {
 import { PrintActionButton } from "../print/print-action-button";
 
 export default function ProformasPage() {
-  const { proformas, loading, error, addProforma, updateProforma, deleteProforma } = useProformas();
-  const { createDeliveryNoteFromProforma } = useDeliveryNotes();
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [editingProforma, setEditingProforma] = useState<Proforma | null>(null);
+  const { proformas, loading, error, deleteProforma } = useProformas();
   const { toast } = useToast();
-
-  const handleOpenForm = (proforma?: Proforma) => {
-    setEditingProforma(proforma || null);
-    setIsFormOpen(true);
-  };
-
-  const handleFormSubmit = async (values: ProformaFormValues) => {
-    setIsSubmitting(true);
-    try {
-      if (editingProforma) {
-        await updateProforma(editingProforma.id, values);
-      } else {
-        await addProforma(values);
-      }
-      setIsFormOpen(false);
-    } catch (error) {
-      console.error("Failed to submit proforma form:", error);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleDelete = async (proformaId: string) => {
     await deleteProforma(proformaId);
   };
-
-  const handleCreateDeliveryNote = async (proforma: Proforma) => {
-    if (proforma.status !== "pending") {
-      toast({
-        title: "Acción no permitida",
-        description: "Solo se pueden generar remitos de facturas proforma pendientes.",
-        variant: "destructive"
-      });
-      return;
-    }
-    await createDeliveryNoteFromProforma(proforma);
-  };
-
-  const getStatusBadge = (status: Proforma['status']) => {
-    switch (status) {
-      case "pending":
-        return <Badge variant="secondary">Pendiente</Badge>;
-      case "completed":
-        return <Badge>Completado</Badge>;
-      case "cancelled":
-        return <Badge variant="destructive">Anulado</Badge>;
-      default:
-        return <Badge variant="outline">Desconocido</Badge>;
-    }
-  };
-
+  
   const renderContent = () => {
     if (loading) {
       return Array.from({ length: 4 }).map((_, i) => (
         <TableRow key={i}>
           <TableCell><Skeleton className="h-5 w-24" /></TableCell>
           <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
           <TableCell><Skeleton className="h-5 w-24" /></TableCell>
           <TableCell><Skeleton className="h-5 w-8" /></TableCell>
         </TableRow>
@@ -111,7 +58,7 @@ export default function ProformasPage() {
     if (error) {
       return (
         <TableRow>
-          <TableCell colSpan={6} className="h-24 text-center">
+          <TableCell colSpan={5} className="h-24 text-center">
             <Alert variant="destructive" className="max-w-md mx-auto">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error al cargar los datos</AlertTitle>
@@ -127,9 +74,8 @@ export default function ProformasPage() {
     if (proformas.length > 0) {
       return proformas.map((proforma) => (
         <TableRow key={proforma.id}>
-          <TableCell className="font-medium">{proforma.id.substring(0, 7).toUpperCase()}</TableCell>
+          <TableCell className="font-mono">{proforma.id.substring(0, 7).toUpperCase()}</TableCell>
           <TableCell>{proforma.clientName}</TableCell>
-          <TableCell>{getStatusBadge(proforma.status)}</TableCell>
           <TableCell className="hidden md:table-cell">
             {format(proforma.date.toDate(), 'dd/MM/yyyy')}
           </TableCell>
@@ -144,17 +90,7 @@ export default function ProformasPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleOpenForm(proforma)}>
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Editar Proforma
-                </DropdownMenuItem>
                 <PrintActionButton documentType="proformas" documentId={proforma.id} />
-                {proforma.status === 'pending' && (
-                  <DropdownMenuItem onClick={() => handleCreateDeliveryNote(proforma)}>
-                    <Rocket className="mr-2 h-4 w-4" />
-                    Generar Remito
-                  </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -188,7 +124,7 @@ export default function ProformasPage() {
 
     return (
       <TableRow>
-        <TableCell colSpan={6} className="h-24 text-center">
+        <TableCell colSpan={5} className="h-24 text-center">
           <Alert className="max-w-md mx-auto">
             <FileText className="h-4 w-4" />
             <AlertTitle>No hay facturas proforma todavía.</AlertTitle>
@@ -219,7 +155,6 @@ export default function ProformasPage() {
               <TableRow>
                 <TableHead>Referencia</TableHead>
                 <TableHead>Cliente</TableHead>
-                <TableHead>Estado</TableHead>
                 <TableHead className="hidden md:table-cell">Fecha</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>

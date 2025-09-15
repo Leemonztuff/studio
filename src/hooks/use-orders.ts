@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -166,8 +165,9 @@ export function useOrders() {
             notes: orderData.notes || "",
             ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
           };
-
-          transaction.set(doc(ordersCollectionRef), newOrder);
+          
+          const newOrderRef = doc(ordersCollectionRef);
+          transaction.set(newOrderRef, newOrder);
         });
 
         toast({
@@ -195,6 +195,10 @@ export function useOrders() {
 
       try {
         await runTransaction(db, async (transaction) => {
+            const orderSnap = await transaction.get(orderRef);
+            if (!orderSnap.exists()) {
+                throw new Error("La nota de pedido no existe.");
+            }
             if (!orderData.clientId) throw new Error("Client ID is missing.");
             const clientRef = doc(db, `companies/${activeCompany.id}/clients`, orderData.clientId);
             const clientSnap = await transaction.get(clientRef);
@@ -232,6 +236,8 @@ export function useOrders() {
             
             if (orderData.validUntil) {
                 updatedData.validUntil = Timestamp.fromDate(orderData.validUntil);
+            } else {
+                updatedData.validUntil = null;
             }
 
              transaction.update(orderRef, updatedData);

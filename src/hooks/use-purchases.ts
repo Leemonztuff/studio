@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -18,6 +17,9 @@ import {
   limit,
   getDocs,
   increment,
+  runTransaction,
+  Transaction,
+  WriteBatch
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -68,16 +70,31 @@ export function usePurchases() {
     return collection(db, `companies/${activeCompany.id}/purchases`);
   }, [activeCompany]);
 
-  const updateStock = async (batch: any, items: { productId: string; quantity: number }[], operation: 'add' | 'subtract') => {
-      if (!activeCompany) return;
+  const updateStock = async (
+    transactionOrBatch: Transaction | WriteBatch,
+    items: { productId: string; quantity: number }[],
+    operation: 'add' | 'subtract'
+  ) => {
+    if (!activeCompany) return;
 
-      for (const item of items) {
-        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-        const quantity = operation === 'add' ? item.quantity : -item.quantity;
-        batch.update(productRef, {
-          stock: increment(quantity),
-        });
-      }
+    const productRefs = items.map(item =>
+      doc(db, `companies/${activeCompany.id}/products`, item.productId)
+    );
+    
+    const productSnaps = 'get' in transactionOrBatch 
+        ? await Promise.all(productRefs.map(ref => transactionOrBatch.get(ref)))
+        : await Promise.all(productRefs.map(ref => getDoc(ref)));
+
+
+    productSnaps.forEach((productSnap, index) => {
+        if (productSnap.exists() && productSnap.data().stockTracking) {
+            const item = items[index];
+            const quantity = operation === 'add' ? item.quantity : -item.quantity;
+            transactionOrBatch.update(productSnap.ref, {
+              stock: increment(quantity),
+            });
+        }
+    });
   };
 
   useEffect(() => {
@@ -206,11 +223,59 @@ export function usePurchases() {
 
   const updatePurchase = useCallback(
     async (purchaseId: string, purchaseData: PurchaseUpdateInput) => {
+       if (!activeCompany) throw new Error("No active company found");
+       
        try {
-        // Here you should implement the logic to update a purchase.
-        // It should handle stock updates if the status changes.
-        // For example, if a purchase status changes from 'pending' to 'received', you should add stock.
-        // If it changes from 'received' to 'pending' or 'cancelled', you should subtract stock.
+        await runTransaction(db, async (transaction) => {
+          const purchaseRef = doc(getPurchasesCollection(), purchaseId);
+          const purchaseSnap = await transaction.get(purchaseRef);
+          if (!purchaseSnap.exists()) throw new Error("Purchase not found.");
+
+          const oldData = purchaseSnap.data() as Purchase;
+          const oldStatus = oldData.status;
+          const newStatus = purchaseData.status || oldStatus;
+
+          const supplierId = purchaseData.supplierId || oldData.supplierId;
+          const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, supplierId);
+          const supplierSnap = await transaction.get(supplierRef);
+          if (!supplierSnap.exists()) throw new Error("Supplier not found");
+          const supplierName = supplierSnap.data().name;
+          
+          let total = 0;
+          const items = purchaseData.items ? await Promise.all(purchaseData.items.map(async (item) => {
+            const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+            // No need to fetch product with transaction.get, as it's for read-only inside transaction
+            const productSnap = await getDoc(productRef); 
+            if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+            total += item.quantity * item.unitCost;
+            return { ...item, productName: productSnap.data().name };
+          })) : oldData.items;
+
+          if (!purchaseData.items) {
+            total = oldData.total;
+          }
+
+          const updateData: any = {
+            ...purchaseData,
+            supplierName,
+            items,
+            total,
+            date: purchaseData.date ? Timestamp.fromDate(purchaseData.date) : oldData.date,
+            updatedAt: serverTimestamp(),
+          };
+          if (!updateData.notes) updateData.notes = oldData.notes || null;
+
+
+          // Stock Logic
+          if (oldStatus !== 'received' && newStatus === 'received') {
+            await updateStock(transaction, items, 'add');
+          } else if (oldStatus === 'received' && newStatus !== 'received') {
+            await updateStock(transaction, oldData.items, 'subtract');
+          }
+          
+          transaction.update(purchaseRef, updateData);
+        });
+
         toast({
           title: "¡Éxito!",
           description: "La compra se ha actualizado correctamente.",
@@ -225,16 +290,25 @@ export function usePurchases() {
         throw error;
       }
     },
-    [getPurchasesCollection, toast]
+    [getPurchasesCollection, toast, activeCompany]
   );
 
   const deletePurchase = useCallback(
     async (purchaseId: string) => {
       try {
+        const batch = writeBatch(db);
         const purchaseRef = doc(getPurchasesCollection(), purchaseId);
-        // Note: Deleting a purchase might require stock adjustments if it was 'received'.
-        // This needs careful implementation.
-        await deleteDoc(purchaseRef);
+        const purchaseSnap = await getDoc(purchaseRef);
+        if (!purchaseSnap.exists()) throw new Error("Compra no encontrada.");
+        
+        const purchase = purchaseSnap.data() as Purchase;
+        if(purchase.status === 'received') {
+           await updateStock(batch, purchase.items, 'subtract');
+        }
+
+        batch.delete(purchaseRef);
+        await batch.commit();
+
         toast({
           title: "Compra Eliminada",
           description: "La compra ha sido eliminada correctamente.",
@@ -249,7 +323,7 @@ export function usePurchases() {
         throw error;
       }
     },
-    [getPurchasesCollection, toast]
+    [getPurchasesCollection, toast, activeCompany]
   );
   
 

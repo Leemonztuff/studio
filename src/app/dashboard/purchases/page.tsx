@@ -1,4 +1,3 @@
-
 "use client";
 
 import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCartIcon, AlertCircle } from "lucide-react";
@@ -16,7 +15,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePurchases, Purchase } from "@/hooks/use-purchases";
@@ -207,6 +206,9 @@ export default function PurchasesPage() {
         <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="font-headline">{editingPurchase ? "Editar Compra" : "Crear Nueva Compra"}</DialogTitle>
+             <DialogDescription>
+              {editingPurchase ? "Modifica los detalles de la compra." : "Completa el formulario para registrar una nueva compra."}
+            </DialogDescription>
           </DialogHeader>
           <div className="overflow-y-auto px-1">
             <PurchaseForm

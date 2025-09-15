@@ -1,4 +1,3 @@
-
 import PrintLayout from "../print-layout";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
