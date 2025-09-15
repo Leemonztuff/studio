@@ -13,7 +13,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - clients (colección)
   - products (colección)
   - suppliers (colección)
-  - orders (colección)
+  - proforma_invoices (colección)
   - delivery_notes (colección)
   - invoices (colección)
   - carriers (colección)
@@ -181,22 +181,21 @@ Registros de los proveedores de la empresa.
 
 ---
 
-### 2.6. Pedidos (Notas de Pedido) (`orders`)
+### 2.6. Facturas Proforma (`proforma_invoices`)
 
-Registros de pedidos o notas de pedido de clientes.
+Ofertas comerciales o borradores de facturas. No tienen validez fiscal.
 
-- **Colección:** `companies/{companyId}/orders`
-- **Documento:** `{orderId}`
+- **Colección:** `companies/{companyId}/proforma_invoices`
+- **Documento:** `{proformaId}`
 
-#### Esquema JSON (`orders/{orderId}`)
+#### Esquema JSON (`proforma_invoices/{proformaId}`)
 
 ```json
 {
-  "orderNumber": "string",
   "clientId": "string",
   "clientName": "string",
   "date": "timestamp",
-  "validUntil": "timestamp", // Fecha de vencimiento del pedido/presupuesto
+  "validUntil": "timestamp", // Fecha de vencimiento de la oferta
   "status": "string", // "pending" | "completed" | "cancelled" (pending: esperando remito, completed: remito generado)
   "items": [
     {
@@ -213,12 +212,13 @@ Registros de pedidos o notas de pedido de clientes.
   "relatedDeliveryNoteId": "string" // ID del remito si fue generado
 }
 ```
+- **Nota:** No lleva numeración secuencial oficial. Se puede usar el ID del documento como referencia.
 
 ---
 
 ### 2.7. Remitos (`delivery_notes`)
 
-Registros de los despachos de mercadería asociados a los pedidos.
+Registros de los despachos de mercadería asociados a las proformas.
 
 - **Colección:** `companies/{companyId}/delivery_notes`
 - **Documento:** `{deliveryNoteId}`
@@ -228,8 +228,7 @@ Registros de los despachos de mercadería asociados a los pedidos.
 ```json
 {
   "deliveryNoteNumber": "string", // ej. REM-001
-  "orderId": "string",
-  "orderNumber": "string",
+  "proformaId": "string",
   "clientId": "string",
   "clientName": "string",
   "shippingAddress": "string",
@@ -277,7 +276,7 @@ Registros de todas las facturas emitidas para cobranza.
   "total": "number",
   "paymentMethod": "string", // "cash", "credit_card", "bank_transfer"
   "sellerId": "string", // UID del vendedor
-  "orderId": "string", // Opcional, si viene de un pedido
+  "proformaId": "string", // Opcional, si viene de una proforma
   "deliveryNoteId": "string" // Opcional, si viene de un remito
 }
 ```
@@ -398,8 +397,8 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
     - **Colección:** `invoices`
     - **Campos:** `status` (ascendente), `date` (descendente)
 
-3.  **Pedidos por Estado y Fecha:**
-    - **Colección:** `orders`
+3.  **Proformas por Estado y Fecha:**
+    - **Colección:** `proforma_invoices`
     - **Campos:** `status` (ascendente), `date` (descendente)
 
 4.  **Movimientos de Caja por Fecha:**

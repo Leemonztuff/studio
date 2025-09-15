@@ -149,7 +149,7 @@ export default function DeliveryNotesPage() {
             <Rocket className="h-4 w-4" />
             <AlertTitle>No hay remitos todavía.</AlertTitle>
             <AlertDescription>
-              Crea una nota de pedido y genera un remito para comenzar a gestionar tus envíos.
+              Crea una Factura Proforma y genera un remito para comenzar a gestionar tus envíos.
             </AlertDescription>
           </Alert>
         </TableCell>
@@ -167,7 +167,7 @@ export default function DeliveryNotesPage() {
         <CardHeader>
           <CardTitle className="font-headline">Gestión de Remitos</CardTitle>
           <CardDescription>
-            Supervisa el estado de todos tus envíos y entregas. Los remitos se generan desde las Notas de Pedido.
+            Supervisa el estado de todos tus envíos y entregas. Los remitos se generan desde las Facturas Proforma.
           </CardDescription>
         </CardHeader>
         <CardContent>

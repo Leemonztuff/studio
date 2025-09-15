@@ -46,7 +46,7 @@ export interface Invoice {
   taxAmount: number;
   total: number;
   paymentMethod?: "cash" | "credit_card" | "bank_transfer" | "other";
-  orderId?: string;
+  proformaId?: string;
   deliveryNoteId?: string;
 }
 
@@ -344,25 +344,25 @@ export function useInvoices() {
                 throw new Error("Este remito ya fue facturado o no existe.");
             }
 
-            const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNote.orderId);
-            const orderSnap = await transaction.get(orderRef);
-            if (!orderSnap.exists()) throw new Error("La nota de pedido original no fue encontrada.");
+            const proformaRef = doc(db, `companies/${activeCompany.id}/proforma_invoices`, deliveryNote.proformaId);
+            const proformaSnap = await transaction.get(proformaRef);
+            if (!proformaSnap.exists()) throw new Error("La factura proforma original no fue encontrada.");
             
-            const orderData = orderSnap.data();
+            const proformaData = proformaSnap.data();
             const invoiceNumber = await generateInvoiceNumber();
             const newInvoiceRef = doc(getInvoicesCollection());
 
             const newInvoice: Omit<Invoice, 'id'> = {
                 invoiceNumber,
-                clientId: orderData.clientId,
-                clientName: orderData.clientName,
+                clientId: proformaData.clientId,
+                clientName: proformaData.clientName,
                 date: serverTimestamp() as Timestamp,
                 status: "pending",
-                items: orderData.items,
-                subtotal: orderData.subtotal,
-                taxAmount: orderData.taxAmount,
-                total: orderData.total,
-                orderId: deliveryNote.orderId,
+                items: proformaData.items,
+                subtotal: proformaData.subtotal,
+                taxAmount: proformaData.taxAmount,
+                total: proformaData.total,
+                proformaId: deliveryNote.proformaId,
                 deliveryNoteId: deliveryNote.id,
             };
 

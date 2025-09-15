@@ -22,12 +22,11 @@ import {
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
-import { Order } from "./use-orders";
+import { Proforma } from "./use-proformas";
 
 export interface DeliveryNote {
   id: string;
-  orderId: string;
-  orderNumber: string;
+  proformaId: string;
   deliveryNoteNumber: string;
   clientId: string;
   clientName: string;
@@ -114,35 +113,34 @@ export function useDeliveryNotes() {
     return `REM-${newNum}`;
   };
 
-  const createDeliveryNoteFromOrder = useCallback(
-    async (order: Order) => {
+  const createDeliveryNoteFromProforma = useCallback(
+    async (proforma: Proforma) => {
       if (!activeCompany) throw new Error("No active company found");
 
       try {
         const newDeliveryNoteId = doc(collection(db, 'id_generator')).id; // Generate a new ID for the delivery note.
 
         await runTransaction(db, async (transaction) => {
-            const orderRef = doc(db, `companies/${activeCompany.id}/orders`, order.id);
-            const orderSnap = await transaction.get(orderRef);
-            if (!orderSnap.exists() || orderSnap.data().status !== 'pending') {
-                throw new Error("La nota de pedido ya no está disponible para generar un remito.");
+            const proformaRef = doc(db, `companies/${activeCompany.id}/proforma_invoices`, proforma.id);
+            const proformaSnap = await transaction.get(proformaRef);
+            if (!proformaSnap.exists() || proformaSnap.data().status !== 'pending') {
+                throw new Error("La factura proforma ya no está disponible para generar un remito.");
             }
             
-            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, order.clientId);
+            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, proforma.clientId);
             const clientSnap = await transaction.get(clientRef);
             if (!clientSnap.exists()) throw new Error("Client not found");
 
             const deliveryNoteNumber = await generateDeliveryNoteNumber();
 
             const newDeliveryNoteData: Omit<DeliveryNote, 'id' | 'createdAt'> = {
-                orderId: order.id,
-                orderNumber: order.orderNumber,
+                proformaId: proforma.id,
                 deliveryNoteNumber,
-                clientId: order.clientId,
-                clientName: order.clientName,
+                clientId: proforma.clientId,
+                clientName: proforma.clientName,
                 shippingAddress: clientSnap.data().address || "Dirección no especificada",
                 status: "pending",
-                notes: order.notes,
+                notes: proforma.notes,
             };
 
             const deliveryNoteRef = doc(getDeliveryNotesCollection(), newDeliveryNoteId);
@@ -151,16 +149,16 @@ export function useDeliveryNotes() {
                 createdAt: serverTimestamp(),
             });
             
-            transaction.update(orderRef, { status: 'completed', relatedDeliveryNoteId: newDeliveryNoteId });
+            transaction.update(proformaRef, { status: 'completed', relatedDeliveryNoteId: newDeliveryNoteId });
         });
 
         toast({
             title: "¡Remito Generado!",
-            description: `Se ha creado el remito para la nota de pedido ${order.orderNumber}.`,
+            description: `Se ha creado el remito para la factura proforma.`,
         });
 
       } catch (error: any) {
-        console.error("Error creating delivery note from order: ", error);
+        console.error("Error creating delivery note from proforma: ", error);
         toast({
           title: "Error al generar el remito",
           description: error.message || "Hubo un problema al procesar la solicitud.",
@@ -199,13 +197,13 @@ const updateDeliveryNoteStatus = useCallback(
                 // --- Lógica de stock: Lecturas ---
                 const productRefsAndQuantities: {productRef: any, quantity: number}[] = [];
                 if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
-                    const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNoteSnap.data().orderId);
-                    const orderSnap = await transaction.get(orderRef);
-                    if (!orderSnap.exists()) throw new Error("La nota de pedido asociada no fue encontrada.");
+                    const proformaRef = doc(db, `companies/${activeCompany.id}/proforma_invoices`, deliveryNoteSnap.data().proformaId);
+                    const proformaSnap = await transaction.get(proformaRef);
+                    if (!proformaSnap.exists()) throw new Error("La factura proforma asociada no fue encontrada.");
                     
-                    const orderItems = orderSnap.data().items as { productId: string, quantity: number, type: string }[];
+                    const proformaItems = proformaSnap.data().items as { productId: string, quantity: number, type: string }[];
                     
-                    for (const item of orderItems) {
+                    for (const item of proformaItems) {
                         const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
                         const productSnap = await transaction.get(productRef);
                         if (productSnap.exists() && productSnap.data().stockTracking) {
@@ -226,7 +224,7 @@ const updateDeliveryNoteStatus = useCallback(
                 transaction.update(deliveryNoteRef, updateData);
 
                 // --- Lógica de stock: Escrituras ---
-                for (const { productRef, quantity } of productRefsAnd-Quantities) {
+                for (const { productRef, quantity } of productRefsAndQuantities) {
                     transaction.update(productRef, { stock: increment(-quantity) });
                 }
             });
@@ -248,5 +246,5 @@ const updateDeliveryNoteStatus = useCallback(
     [getDeliveryNotesCollection, toast, activeCompany]
   );
 
-  return { deliveryNotes, loading, error, createDeliveryNoteFromOrder, updateDeliveryNoteStatus };
+  return { deliveryNotes, loading, error, createDeliveryNoteFromProforma, updateDeliveryNoteStatus };
 }

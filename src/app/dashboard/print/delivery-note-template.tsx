@@ -36,7 +36,7 @@ export default function DeliveryNoteTemplate({ deliveryNote, client, company }: 
         <div className="bg-gray-50 p-4 rounded-lg border text-right">
             <p><span className="font-semibold">Fecha de Emisión:</span> {format(deliveryNote.createdAt.toDate(), 'dd/MM/yyyy')}</p>
             {deliveryNote.dispatchDate && <p><span className="font-semibold">Fecha de Despacho:</span> {format(deliveryNote.dispatchDate.toDate(), 'dd/MM/yyyy')}</p>}
-            <p className="mt-2"><span className="font-semibold">Pedido N°:</span> {deliveryNote.orderNumber}</p>
+            <p className="mt-2"><span className="font-semibold">Proforma Ref:</span> {deliveryNote.proformaId.substring(0,7).toUpperCase()}</p>
         </div>
       </section>
 
