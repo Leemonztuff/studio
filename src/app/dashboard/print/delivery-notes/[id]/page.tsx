@@ -16,6 +16,7 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
   const [client, setClient] = useState<Client | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const { id } = params;
 
   useEffect(() => {
     if (!activeCompany) return;
@@ -24,7 +25,7 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
 
     const fetchData = async () => {
       setLoading(true);
-      const noteData = await getDeliveryNote(params.id);
+      const noteData = await getDeliveryNote(id);
       setDeliveryNote(noteData);
       
       if (noteData) {
@@ -35,7 +36,7 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
     };
 
     fetchData();
-  }, [params.id, getDeliveryNote, getClient, activeCompany]);
+  }, [id, getDeliveryNote, getClient, activeCompany]);
 
   if (loading) {
     return (

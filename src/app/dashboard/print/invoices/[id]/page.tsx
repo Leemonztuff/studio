@@ -16,6 +16,7 @@ export default function InvoicePrintPage({ params }: { params: { id: string } })
   const [client, setClient] = useState<Client | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const { id } = params;
 
   useEffect(() => {
     if (!activeCompany) return;
@@ -24,7 +25,7 @@ export default function InvoicePrintPage({ params }: { params: { id: string } })
 
     const fetchData = async () => {
       setLoading(true);
-      const invoiceData = await getInvoice(params.id);
+      const invoiceData = await getInvoice(id);
       setInvoice(invoiceData);
       
       if (invoiceData) {
@@ -35,7 +36,7 @@ export default function InvoicePrintPage({ params }: { params: { id: string } })
     };
 
     fetchData();
-  }, [params.id, getInvoice, getClient, activeCompany]);
+  }, [id, getInvoice, getClient, activeCompany]);
   
   if (loading) {
     return (

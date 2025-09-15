@@ -13,6 +13,7 @@ export default function OrderPrintPage({ params }: { params: { id: string } }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const { id } = params;
   
   useEffect(() => {
     if (!activeCompany) return;
@@ -21,13 +22,13 @@ export default function OrderPrintPage({ params }: { params: { id: string } }) {
 
     const fetchData = async () => {
       setLoading(true);
-      const orderData = await getOrder(params.id);
+      const orderData = await getOrder(id);
       setOrder(orderData);
       setLoading(false);
     };
 
     fetchData();
-  }, [params.id, getOrder, activeCompany]);
+  }, [id, getOrder, activeCompany]);
 
   if (loading) {
     return (
