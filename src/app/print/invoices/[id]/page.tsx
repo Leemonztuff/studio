@@ -20,16 +20,8 @@ function InvoicePrintPageContent({ params }: { params: { id: string } }) {
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [documentId, setDocumentId] = useState<string>('');
-
-  try {
-    const resolvedParams = use(Promise.resolve(params));
-    if (documentId !== resolvedParams.id) {
-      setDocumentId(resolvedParams.id);
-    }
-  } catch (error) {
-     console.error("Error resolving params:", error);
-  }
+  const resolvedParams = use(params);
+  const documentId = resolvedParams.id;
 
   useEffect(() => {
     if (!activeCompany || !documentId) return;
