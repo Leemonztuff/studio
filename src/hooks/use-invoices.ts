@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -20,6 +19,7 @@ import {
   increment,
   writeBatch,
   WriteBatch,
+  Transaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -77,11 +77,17 @@ export function useInvoices() {
     return collection(db, `companies/${activeCompany.id}/invoices`);
   }, [activeCompany]);
 
-  const updateClientTotalSpent = async (batch: WriteBatch, clientId: string, total: number, operation: 'add' | 'subtract') => {
+  const updateClientTotalSpent = (
+    transactionOrBatch: WriteBatch | Transaction, 
+    clientId: string, 
+    total: number, 
+    operation: 'add' | 'subtract'
+  ) => {
       if (!activeCompany) return;
       const clientRef = doc(db, `companies/${activeCompany.id}/clients`, clientId);
       const amount = operation === 'add' ? total : -total;
-      batch.update(clientRef, {
+      
+      transactionOrBatch.update(clientRef, {
         totalSpent: increment(amount),
         lastPurchaseDate: serverTimestamp(),
       });
@@ -188,7 +194,7 @@ export function useInvoices() {
         batch.set(newInvoiceRef, newInvoice);
 
         if (invoiceData.status === 'paid') {
-           await updateClientTotalSpent(batch, invoiceData.clientId, total, 'add');
+           updateClientTotalSpent(batch, invoiceData.clientId, total, 'add');
         }
 
         await batch.commit();
@@ -241,7 +247,7 @@ export function useInvoices() {
             const clientChanged = invoiceData.clientId && invoiceData.clientId !== oldData.clientId;
             const clientName = clientChanged ? (await getDoc(doc(db, `companies/${activeCompany.id}/clients`, invoiceData.clientId!))).data()?.name : oldData.clientName;
 
-            const updatedData = {
+            const updatedData:any = {
                 ...invoiceData,
                 items,
                 subtotal,
@@ -251,6 +257,9 @@ export function useInvoices() {
                 date: invoiceData.date ? Timestamp.fromDate(invoiceData.date) : oldData.date,
                 updatedAt: serverTimestamp(),
             };
+            
+            delete updatedData.id;
+
 
             transaction.update(invoiceRef, updatedData);
             
@@ -259,15 +268,15 @@ export function useInvoices() {
             const oldClient = oldData.clientId;
 
             if (wasPaid && !isNowPaid) {
-                await updateClientTotalSpent(batch, oldClient, oldData.total, 'subtract');
+                updateClientTotalSpent(transaction, oldClient, oldData.total, 'subtract');
             } else if (!wasPaid && isNowPaid) {
-                await updateClientTotalSpent(batch, clientToUpdate, total, 'add');
+                updateClientTotalSpent(transaction, clientToUpdate, total, 'add');
             } else if (wasPaid && isNowPaid && (clientChanged || total !== oldData.total)) {
                 if (clientChanged) {
-                    await updateClientTotalSpent(batch, oldClient, -oldData.total, 'add');
-                    await updateClientTotalSpent(batch, clientToUpdate, total, 'add');
+                    updateClientTotalSpent(transaction, oldClient, -oldData.total, 'add');
+                    updateClientTotalSpent(transaction, clientToUpdate, total, 'add');
                 } else {
-                    await updateClientTotalSpent(batch, clientToUpdate, total - oldData.total, 'add');
+                    updateClientTotalSpent(transaction, clientToUpdate, total - oldData.total, 'add');
                 }
             }
         });
@@ -301,7 +310,7 @@ export function useInvoices() {
         
         const invoice = invoiceSnap.data() as Invoice;
         if(invoice.status === 'paid') {
-            await updateClientTotalSpent(batch, invoice.clientId, invoice.total, 'subtract');
+            updateClientTotalSpent(batch, invoice.clientId, invoice.total, 'subtract');
         }
 
         batch.delete(invoiceRef);
