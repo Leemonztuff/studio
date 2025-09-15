@@ -218,8 +218,13 @@ const updateDeliveryNoteStatus = useCallback(
                     const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
                     const carrierSnap = await transaction.get(carrierRef);
                     if (carrierSnap.exists()) {
-                        const {name, taxId, address, phone} = carrierSnap.data();
-                        carrierData = { name, taxId, address, phone };
+                        const { name, taxId, address, phone } = carrierSnap.data();
+                        carrierData = {
+                          name: name || '',
+                          taxId: taxId || '',
+                          address: address || '',
+                          phone: phone || ''
+                        };
                     } else {
                        console.warn("Carrier not found, but proceeding.");
                     }
