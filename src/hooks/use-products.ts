@@ -98,8 +98,14 @@ export function useProducts() {
     async (productData: ProductInput) => {
       try {
         const productsCollectionRef = getProductsCollection();
+        
+        const dataToSave: any = { ...productData };
+        // Firestore doesn't accept `undefined`. Convert to `null` or remove the key.
+        if (dataToSave.cost === undefined) delete dataToSave.cost;
+        if (dataToSave.stock === undefined) delete dataToSave.stock;
+        
         await addDoc(productsCollectionRef, {
-          ...productData,
+          ...dataToSave,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -124,8 +130,13 @@ export function useProducts() {
        try {
         const productsCollectionRef = getProductsCollection();
         const productRef = doc(productsCollectionRef, productId);
+        
+        const dataToUpdate: any = { ...productData };
+        if (dataToUpdate.cost === undefined) delete dataToUpdate.cost;
+        if (dataToUpdate.stock === undefined) delete dataToUpdate.stock;
+        
         await updateDoc(productRef, {
-            ...productData,
+            ...dataToUpdate,
             updatedAt: serverTimestamp(),
         });
         toast({
