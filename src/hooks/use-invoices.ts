@@ -76,25 +76,13 @@ export function useInvoices() {
     return collection(db, `companies/${activeCompany.id}/invoices`);
   }, [activeCompany]);
 
-  const updateClientAndStock = async (batch: WriteBatch, clientId: string, total: number, items: InvoiceItem[]) => {
+  const updateClientTotalSpent = async (batch: WriteBatch, clientId: string, total: number) => {
       if (!activeCompany) return;
-
-      // Update client's total spent and last purchase date
       const clientRef = doc(db, `companies/${activeCompany.id}/clients`, clientId);
       batch.update(clientRef, {
         totalSpent: increment(total),
         lastPurchaseDate: serverTimestamp(),
       });
-
-      // Update product stock
-      for (const item of items) {
-        if (item.type === 'product') {
-          const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-          batch.update(productRef, {
-            stock: increment(-item.quantity),
-          });
-        }
-      }
   };
 
 
@@ -199,7 +187,7 @@ export function useInvoices() {
         batch.set(newInvoiceRef, newInvoice);
 
         if (invoiceData.status === 'paid') {
-           await updateClientAndStock(batch, invoiceData.clientId, total, items);
+           await updateClientTotalSpent(batch, invoiceData.clientId, total);
         }
 
         await batch.commit();

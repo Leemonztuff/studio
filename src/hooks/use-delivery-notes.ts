@@ -16,7 +16,8 @@ import {
   getDocs,
   limit,
   orderBy,
-  runTransaction
+  runTransaction,
+  increment
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -177,11 +178,17 @@ export function useDeliveryNotes() {
 
         try {
             await runTransaction(db, async (transaction) => {
+                const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
+                if (!deliveryNoteSnap.exists()) throw new Error("El remito no existe.");
+                
+                const oldStatus = deliveryNoteSnap.data().status;
+                const newStatus = data.status;
+
                 let carrierName;
                 if (data.carrierId) {
                     const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
                     const carrierSnap = await transaction.get(carrierRef);
-                    if (!carrierSnap.exists()) throw new Error("Carrier not found");
+                    if (!carrierSnap.exists()) throw new Error("Transportista no encontrado.");
                     carrierName = carrierSnap.data().name;
                 }
 
@@ -194,17 +201,38 @@ export function useDeliveryNotes() {
                 };
                 
                 transaction.update(deliveryNoteRef, updateData);
+                
+                // --- Start of Stock Logic ---
+                if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
+                    const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNoteSnap.data().orderId);
+                    const orderSnap = await transaction.get(orderRef);
+                    if (!orderSnap.exists()) throw new Error("La nota de pedido asociada no fue encontrada.");
+
+                    const orderItems = orderSnap.data().items as { productId: string, quantity: number, type: string }[];
+                    
+                    for (const item of orderItems) {
+                        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+                        const productSnap = await transaction.get(productRef);
+
+                        if(productSnap.exists() && productSnap.data().stockTracking) {
+                            transaction.update(productRef, {
+                                stock: increment(-item.quantity)
+                            });
+                        }
+                    }
+                }
+                // --- End of Stock Logic ---
             });
             
             toast({
                 title: "¡Éxito!",
                 description: "El estado del remito se ha actualizado correctamente.",
             });
-        } catch (error) {
+        } catch (error: any) {
              console.error("Error updating delivery note status: ", error);
             toast({
                 title: "Error al actualizar",
-                description: "Hubo un problema al modificar el estado del remito.",
+                description: error.message || "Hubo un problema al modificar el estado del remito.",
                 variant: "destructive",
             });
             throw error;
