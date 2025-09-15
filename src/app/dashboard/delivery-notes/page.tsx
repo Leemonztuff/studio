@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { MoreHorizontal, Pencil, Trash2, Rocket, AlertCircle, Receipt } from "lucide-react";
+import { MoreHorizontal, Pencil, Rocket, AlertCircle, Receipt } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDeliveryNotes, DeliveryNote } from "@/hooks/use-delivery-notes";
+import { useInvoices } from "@/hooks/use-invoices";
 import { DeliveryNoteStatusForm, DeliveryNoteStatusFormValues } from "./delivery-note-status-form";
+import { useToast } from "@/hooks/use-toast";
 
 export default function DeliveryNotesPage() {
   const { deliveryNotes, loading, error, updateDeliveryNoteStatus } = useDeliveryNotes();
+  const { createInvoiceFromDeliveryNote } = useInvoices();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedDeliveryNote, setSelectedDeliveryNote] = useState<DeliveryNote | null>(null);
+  const { toast } = useToast();
 
   const handleOpenDialog = (note: DeliveryNote) => {
     setSelectedDeliveryNote(note);
@@ -44,6 +48,18 @@ export default function DeliveryNotesPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleCreateInvoice = async (note: DeliveryNote) => {
+    if (note.relatedInvoiceId) {
+      toast({
+        title: "Remito ya facturado",
+        description: "Este remito ya tiene una factura asociada.",
+        variant: "destructive"
+      });
+      return;
+    }
+    await createInvoiceFromDeliveryNote(note);
   };
 
   const getStatusBadge = (status: DeliveryNote['status']) => {
@@ -113,7 +129,7 @@ export default function DeliveryNotesPage() {
                   <Pencil className="mr-2 h-4 w-4" />
                   Actualizar Estado
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled={note.relatedInvoiceId !== undefined}>
+                <DropdownMenuItem onClick={() => handleCreateInvoice(note)} disabled={!!note.relatedInvoiceId}>
                   <Receipt className="mr-2 h-4 w-4" />
                   Generar Factura
                 </DropdownMenuItem>
