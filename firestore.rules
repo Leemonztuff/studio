@@ -4,32 +4,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Reglas para la colección 'users'
+    // Reglas para la colección de usuarios
     match /users/{userId} {
-      // Un usuario puede leer y actualizar su propio documento
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      // La creación se maneja en la transacción de registro
-      allow create: if request.auth != null;
-    }
-
-    // Reglas para la colección 'companies' y todas sus subcolecciones
-    match /companies/{companyId}/{document=**} {
-      // Función para verificar si el usuario es miembro de la empresa
-      function isCompanyMember(companyId) {
-        // El usuario puede acceder si su documento en /users tiene un rol para esta companyId
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
-      }
+      // Un usuario puede crear su propio documento.
+      allow create: if request.auth != null && request.auth.uid == userId;
       
-      // Permitir lectura y escritura a los miembros de la empresa
-      allow read, write: if request.auth != null && isCompanyMember(companyId);
+      // Un usuario solo puede leer o actualizar su propio documento.
+      allow read, update: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Regla específica para la creación de una nueva empresa
-    match /companies/{companyId} {
-        // La creación de una empresa (el documento como tal) está implícita
-        // en la creación de sus subcolecciones/documentos, como 'info/data'.
-        // Se permite si el usuario está autenticado, ya que la transacción lo valida.
-        allow create: if request.auth != null;
+    // Reglas para la colección de empresas y todos sus sub-documentos y colecciones
+    match /companies/{companyId}/{document=**} {
+      // Un usuario puede crear una empresa si está autenticado.
+      // La regla de escritura para los subdocumentos (como /info/data) se basa en esta.
+      allow create: if request.auth != null;
+
+      // Para leer o escribir en cualquier documento dentro de una empresa,
+      // el usuario debe estar autenticado y su ID debe estar presente
+      // en el mapa de 'companies' de su propio documento de usuario.
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
     }
   }
 }
