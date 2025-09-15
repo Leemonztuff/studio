@@ -18,6 +18,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - invoices (colección)
   - carriers (colección)
   - purchases (colección)
+  - expenses (colección)
   - cash_entries (colección)
   - work_orders (colección)
   - ...
@@ -306,7 +307,58 @@ Empresas de transporte con las que trabaja la pyme.
 
 ---
 
-### 2.10. Caja y Bancos (`cash_entries`)
+### 2.10. Compras (`purchases`)
+
+Registros de las compras realizadas a proveedores.
+
+- **Colección:** `companies/{companyId}/purchases`
+- **Documento:** `{purchaseId}`
+
+#### Esquema JSON (`purchases/{purchaseId}`)
+```json
+{
+  "purchaseNumber": "string",
+  "supplierId": "string",
+  "supplierName": "string", // Denormalizado
+  "date": "timestamp",
+  "status": "string", // "pending", "received", "cancelled"
+  "items": [
+    {
+      "productId": "string",
+      "productName": "string",
+      "quantity": "number",
+      "unitCost": "number"
+    }
+  ],
+  "total": "number",
+  "notes": "string"
+}
+```
+
+---
+
+### 2.11. Gastos (`expenses`)
+
+Registros de gastos operativos que no son compras de inventario.
+
+- **Colección:** `companies/{companyId}/expenses`
+- **Documento:** `{expenseId}`
+
+#### Esquema JSON (`expenses/{expenseId}`)
+```json
+{
+  "date": "timestamp",
+  "description": "string",
+  "amount": "number",
+  "category": "string", // Ej: "Alquiler", "Servicios Públicos", "Sueldos", "Marketing"
+  "paymentMethod": "string", // "cash", "bank_transfer", etc.
+  "notes": "string"
+}
+```
+
+---
+
+### 2.12. Caja y Bancos (`cash_entries`)
 
 Movimientos de entrada y salida de dinero.
 
@@ -359,6 +411,15 @@ Para que las consultas complejas y el ordenamiento sean eficientes, se necesitar
 6.  **Remitos por Estado y Fecha:**
     - **Colección:** `delivery_notes`
     - **Campos:** `status` (ascendente), `dispatchDate` (descendente)
+
+7.  **Compras por Proveedor y Fecha:**
+    - **Colección:** `purchases`
+    - **Campos:** `supplierId` (ascendente), `date` (descendente)
+
+8.  **Gastos por Categoría y Fecha:**
+    - **Colección:** `expenses`
+    - **Campos:** `category` (ascendente), `date` (descendente)
+
 
 ---
 

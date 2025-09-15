@@ -14,6 +14,8 @@ import {
   FileText,
   Rocket,
   Receipt,
+  ShoppingCartIcon,
+  CreditCard,
 } from 'lucide-react';
 
 import {
@@ -31,6 +33,8 @@ const menuItems = [
   { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingCart },
   { href: '/dashboard/delivery-notes', label: 'Remitos', icon: Rocket },
   { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
+  { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },
+  { href: '/dashboard/expenses', label: 'Gastos', icon: CreditCard },
   { href: '/dashboard/products', label: 'Productos', icon: Package },
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
