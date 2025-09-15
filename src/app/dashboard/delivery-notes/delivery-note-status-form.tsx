@@ -37,6 +37,7 @@ export const deliveryNoteStatusSchema = z.object({
   carrierId: z.string().optional(),
   trackingNumber: z.string().optional(),
   notes: z.string().optional(),
+  numberOfPackages: z.coerce.number().min(1, "Debe haber al menos 1 bulto.").optional(),
 });
 
 export type DeliveryNoteStatusFormValues = z.infer<typeof deliveryNoteStatusSchema>;
@@ -59,6 +60,7 @@ export function DeliveryNoteStatusForm({ onSubmit, defaultValues, isSaving }: De
       carrierId: defaultValues?.carrierId || "",
       trackingNumber: defaultValues?.trackingNumber || "",
       notes: defaultValues?.notes || "",
+      numberOfPackages: defaultValues?.numberOfPackages || 1,
     },
   });
 
@@ -91,26 +93,41 @@ export function DeliveryNoteStatusForm({ onSubmit, defaultValues, isSaving }: De
           )}
         />
         
-        <FormField
-          control={form.control}
-          name="carrierId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Transportista</FormLabel>
-              <FormControl>
-                <Combobox
-                    options={carrierOptions}
-                    value={field.value}
-                    onChange={field.onChange}
-                    placeholder="Seleccionar transportista..."
-                    searchPlaceholder="Buscar transportista..."
-                    emptyText={loadingCarriers ? "Cargando..." : "No hay transportistas."}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="grid grid-cols-2 gap-4">
+            <FormField
+            control={form.control}
+            name="carrierId"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Transportista</FormLabel>
+                <FormControl>
+                    <Combobox
+                        options={carrierOptions}
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Seleccionar transportista..."
+                        searchPlaceholder="Buscar transportista..."
+                        emptyText={loadingCarriers ? "Cargando..." : "No hay transportistas."}
+                    />
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <FormField
+                control={form.control}
+                name="numberOfPackages"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Nº de Bultos</FormLabel>
+                    <FormControl>
+                        <Input type="number" min="1" placeholder="1" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
         
         <FormField
           control={form.control}

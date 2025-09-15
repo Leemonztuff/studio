@@ -1,33 +1,38 @@
+
 import PrintLayout from "../../print-layout";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Proforma } from "@/hooks/use-proformas";
 import ProformaTemplate from "../../proforma-template";
+import { Client } from "@/hooks/use-clients";
 
-async function getProformaData(companyId: string, proformaId: string): Promise<Proforma | null> {
+async function getData(companyId: string, proformaId: string) {
   const proformaRef = doc(db, `companies/${companyId}/proforma_invoices`, proformaId);
   const proformaSnap = await getDoc(proformaRef);
-  if (proformaSnap.exists()) {
-    return { id: proformaSnap.id, ...proformaSnap.data() } as Proforma;
+  if (!proformaSnap.exists()) {
+    return { proforma: null, client: null, company: null };
   }
-  return null;
+
+  const proforma = { id: proformaSnap.id, ...proformaSnap.data() } as Proforma;
+
+  const clientRef = doc(db, `companies/${companyId}/clients`, proforma.clientId);
+  const clientSnap = await getDoc(clientRef);
+  const client = clientSnap.exists() ? { id: clientSnap.id, ...clientSnap.data() } as Client : null;
+
+  const companyInfoRef = doc(db, `companies/${companyId}/info`, 'data');
+  const companyInfoSnap = await getDoc(companyInfoRef);
+  const company = companyInfoSnap.data();
+
+  return { proforma, client, company };
 }
 
-// This is a simplified way to get company info for printing.
-// In a real app, this might come from a different source or be cached.
-async function getCompanyInfo(companyId: string) {
-    const companyInfoRef = doc(db, `companies/${companyId}/info`, 'data');
-    const companyInfoSnap = await getDoc(companyInfoRef);
-    return companyInfoSnap.data();
-}
 
 export default async function ProformaPrintPage({ params }: { params: { id: string } }) {
   // FIXME: This is hardcoded for now, but should be dynamic based on the user's active company.
   const companyId = 'sYWfktCqySGzr2BMRx0G';
-  const proformaData = await getProformaData(companyId, params.id);
-  const companyInfo = await getCompanyInfo(companyId);
+  const { proforma, client, company } = await getData(companyId, params.id);
 
-  if (!proformaData || !companyInfo) {
+  if (!proforma || !company) {
     return (
       <PrintLayout>
         <div className="p-10 text-center">
@@ -40,7 +45,7 @@ export default async function ProformaPrintPage({ params }: { params: { id: stri
 
   return (
     <PrintLayout>
-      <ProformaTemplate proforma={proformaData} company={companyInfo} />
+      <ProformaTemplate proforma={proforma} client={client} company={company} />
     </PrintLayout>
   );
 }

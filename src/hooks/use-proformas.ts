@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -9,6 +10,7 @@ import {
   deleteDoc,
   Timestamp,
   orderBy,
+  getDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -26,12 +28,13 @@ export interface Proforma {
   clientId: string;
   clientName: string;
   date: Timestamp;
-  status: "pending" | "completed" | "cancelled"; // Kept for consistency, though may not be used
+  status: "pending" | "completed" | "cancelled"; 
   items: ProformaItem[];
   subtotal: number;
   taxAmount: number;
   total: number;
   notes?: string;
+  validUntil?: Timestamp;
 }
 
 export function useProformas() {
@@ -106,6 +109,19 @@ export function useProformas() {
     [getProformasCollection, toast]
   );
   
+  const getProforma = useCallback(async (proformaId: string): Promise<Proforma | null> => {
+    try {
+        const proformaRef = doc(getProformasCollection(), proformaId);
+        const docSnap = await getDoc(proformaRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as Proforma;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting proforma:", error);
+        return null;
+    }
+  }, [getProformasCollection]);
 
-  return { proformas, loading, error, deleteProforma };
+  return { proformas, loading, error, deleteProforma, getProforma };
 }
