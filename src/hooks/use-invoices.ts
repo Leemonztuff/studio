@@ -25,7 +25,7 @@ import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
 import type { DeliveryNote } from "./use-delivery-notes";
-import { Proforma, ProformaFormValues } from "./use-proformas";
+import { Proforma } from "./use-proformas";
 
 interface InvoiceItem {
   productId: string;
@@ -61,10 +61,9 @@ export type InvoiceFormValues = {
   }[];
   status: Invoice['status'];
   paymentMethod?: Invoice['paymentMethod'];
-  isProforma: boolean; // Field for the switch
 };
 
-export type InvoiceUpdateInput = Partial<Omit<InvoiceFormValues, 'isProforma'>>;
+export type InvoiceUpdateInput = Partial<InvoiceFormValues>;
 
 
 export function useInvoices() {
@@ -183,58 +182,39 @@ export function useInvoices() {
         const taxAmount = subtotal * 0.21; // Assuming 21% tax
         const total = subtotal + taxAmount;
 
-        if (invoiceData.isProforma) {
-            const proformasCollectionRef = getProformasCollection();
-            const newProformaRef = doc(proformasCollectionRef);
-            const newProforma: Omit<Proforma, 'id' | 'relatedDeliveryNoteId'> = {
-                clientId: invoiceData.clientId,
-                clientName,
-                date: Timestamp.fromDate(invoiceData.date),
-                status: "completed", // Proformas from here are considered final for internal tracking
-                items,
-                subtotal,
-                taxAmount,
-                total,
-            };
-            batch.set(newProformaRef, newProforma);
-            toast({
-              title: "¡Éxito!",
-              description: "La factura proforma se ha creado correctamente.",
-            });
-        } else {
-            const invoicesCollectionRef = getInvoicesCollection();
-            const newInvoiceRef = doc(invoicesCollectionRef);
-            const invoiceNumber = await generateInvoiceNumber();
-            const newInvoice: Omit<Invoice, 'id'> = {
-                invoiceNumber,
-                clientId: invoiceData.clientId,
-                clientName,
-                date: Timestamp.fromDate(invoiceData.date),
-                status: invoiceData.status,
-                paymentMethod: invoiceData.paymentMethod,
-                items,
-                subtotal,
-                taxAmount,
-                total,
-            };
-            
-            batch.set(newInvoiceRef, newInvoice);
+        const invoicesCollectionRef = getInvoicesCollection();
+        const newInvoiceRef = doc(invoicesCollectionRef);
+        const invoiceNumber = await generateInvoiceNumber();
+        const newInvoice: Omit<Invoice, 'id'> = {
+            invoiceNumber,
+            clientId: invoiceData.clientId,
+            clientName,
+            date: Timestamp.fromDate(invoiceData.date),
+            status: invoiceData.status,
+            paymentMethod: invoiceData.paymentMethod,
+            items,
+            subtotal,
+            taxAmount,
+            total,
+        };
+        
+        batch.set(newInvoiceRef, newInvoice);
 
-            if (invoiceData.status === 'paid') {
-               updateClientTotalSpent(batch, invoiceData.clientId, total, 'add');
-            }
-            toast({
-              title: "¡Éxito!",
-              description: "La factura se ha creado correctamente.",
-            });
+        if (invoiceData.status === 'paid') {
+           updateClientTotalSpent(batch, invoiceData.clientId, total, 'add');
         }
-
+        
         await batch.commit();
+        
+        toast({
+          title: "¡Éxito!",
+          description: "La factura se ha creado correctamente.",
+        });
 
       } catch (error) {
         console.error("Error adding document: ", error);
         toast({
-          title: "Error al crear el documento",
+          title: "Error al crear la factura",
           description: "Hubo un problema al guardar los datos.",
           variant: "destructive",
         });

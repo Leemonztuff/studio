@@ -12,7 +12,6 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Trash2 } from "lucide-react";
@@ -27,7 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Invoice } from "@/hooks/use-invoices";
 
 
@@ -41,7 +39,6 @@ export const invoiceSchema = z.object({
   })).min(1, "La factura debe tener al menos un ítem."),
   status: z.enum(["pending", "paid", "cancelled"]),
   paymentMethod: z.enum(["cash", "credit_card", "bank_transfer", "other"]).optional(),
-  isProforma: z.boolean().default(false),
 });
 
 export type InvoiceFormValues = z.infer<typeof invoiceSchema>;
@@ -64,12 +61,10 @@ export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormPr
         items: defaultValues.items,
         status: defaultValues.status,
         paymentMethod: defaultValues.paymentMethod,
-        isProforma: false, // Can't edit a proforma from here
     } : {
         date: new Date(),
         items: [{ productId: "", quantity: 1, unitPrice: 0 }],
         status: "pending",
-        isProforma: false,
     },
   });
 
@@ -77,8 +72,6 @@ export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormPr
     control: form.control,
     name: "items",
   });
-
-  const isProforma = form.watch("isProforma");
 
   const clientOptions: ComboboxOption[] = clients.map(client => ({ value: client.id, label: client.name }));
   const productOptions: ComboboxOption[] = products.map(product => ({ value: product.id, label: product.name }));
@@ -209,84 +202,57 @@ export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormPr
           </Button>
         </div>
 
-        <FormField
-            control={form.control}
-            name="isProforma"
-            render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                    <FormLabel className="text-base">
-                    Generar como Factura Proforma (no oficial)
-                    </FormLabel>
-                    <FormDescription>
-                    Las proformas no tienen valor fiscal ni numeración. Úsalas para registros internos.
-                    </FormDescription>
-                </div>
-                <FormControl>
-                    <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    />
-                </FormControl>
-                </FormItem>
-            )}
-        />
-
-
-        {!isProforma && (
-            <div className="grid grid-cols-2 gap-4">
-                <FormField
-                    control={form.control}
-                    name="status"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Estado</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Selecciona un estado" />
-                            </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                            <SelectItem value="pending">Pendiente</SelectItem>
-                            <SelectItem value="paid">Pagada</SelectItem>
-                            <SelectItem value="cancelled">Anulada</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="paymentMethod"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Método de Pago</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Selecciona un método" />
-                            </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                            <SelectItem value="cash">Efectivo</SelectItem>
-                            <SelectItem value="bank_transfer">Transferencia</SelectItem>
-                            <SelectItem value="credit_card">Tarjeta de Crédito</SelectItem>
-                            <SelectItem value="other">Otro</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-            </div>
-        )}
-
+        <div className="grid grid-cols-2 gap-4">
+            <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Estado</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Selecciona un estado" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="pending">Pendiente</SelectItem>
+                        <SelectItem value="paid">Pagada</SelectItem>
+                        <SelectItem value="cancelled">Anulada</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Método de Pago</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Selecciona un método" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="cash">Efectivo</SelectItem>
+                        <SelectItem value="bank_transfer">Transferencia</SelectItem>
+                        <SelectItem value="credit_card">Tarjeta de Crédito</SelectItem>
+                        <SelectItem value="other">Otro</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isSaving ? 'Guardando...' : 'Guardar Documento'}
+          {isSaving ? 'Guardando...' : 'Guardar Factura'}
         </Button>
       </form>
     </Form>
