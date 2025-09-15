@@ -172,6 +172,10 @@ export function usePurchases() {
             total,
             notes: purchaseData.notes,
         };
+
+        if (!newPurchase.notes) {
+          delete newPurchase.notes;
+        }
         
         batch.set(newPurchaseRef, newPurchase);
 
