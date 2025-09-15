@@ -17,7 +17,8 @@ import {
   limit,
   orderBy,
   runTransaction,
-  increment
+  increment,
+  getDoc
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -249,6 +250,21 @@ const updateDeliveryNoteStatus = useCallback(
     },
     [getDeliveryNotesCollection, toast, activeCompany]
   );
+  
+  const getDeliveryNote = useCallback(async (deliveryNoteId: string): Promise<DeliveryNote | null> => {
+    if (!activeCompany) return null;
+    try {
+        const deliveryNoteRef = doc(db, `companies/${activeCompany.id}/delivery_notes`, deliveryNoteId);
+        const docSnap = await getDoc(deliveryNoteRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as DeliveryNote;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting delivery note:", error);
+        return null;
+    }
+  }, [activeCompany]);
 
-  return { deliveryNotes, loading, error, createDeliveryNoteFromOrder, updateDeliveryNoteStatus };
+  return { deliveryNotes, loading, error, createDeliveryNoteFromOrder, updateDeliveryNoteStatus, getDeliveryNote };
 }

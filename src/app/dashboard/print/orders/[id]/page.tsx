@@ -1,34 +1,46 @@
 
+"use client";
+
+import { useEffect, useState } from "react";
 import PrintLayout from "../../print-layout";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { Order } from "@/hooks/use-orders";
+import { Order, useOrders } from "@/hooks/use-orders";
+import { Company, useCompany } from "@/hooks/use-company";
 import OrderTemplate from "../../order-template";
 
-async function getOrderData(companyId: string, orderId: string): Promise<Order | null> {
-  const orderRef = doc(db, `companies/${companyId}/orders`, orderId);
-  const orderSnap = await getDoc(orderRef);
-  if (orderSnap.exists()) {
-    return { id: orderSnap.id, ...orderSnap.data() } as Order;
-  }
-  return null;
-}
-
-// This is a simplified way to get company info for printing.
-// In a real app, this might come from a different source or be cached.
-async function getCompanyInfo(companyId: string) {
-    const companyInfoRef = doc(db, `companies/${companyId}/info`, 'data');
-    const companyInfoSnap = await getDoc(companyInfoRef);
-    return companyInfoSnap.data();
-}
-
 export default async function OrderPrintPage({ params }: { params: { id: string } }) {
-  // FIXME: This is hardcoded for now, but should be dynamic based on the user's active company.
-  const companyId = 'sYWfktCqySGzr2BMRx0G';
-  const orderData = await getOrderData(companyId, params.id);
-  const companyInfo = await getCompanyInfo(companyId);
+  const { getOrder } = useOrders();
+  const { activeCompany } = useCompany();
 
-  if (!orderData || !companyInfo) {
+  const [order, setOrder] = useState<Order | null>(null);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [loading, setLoading] = useState(true);
+  
+  useEffect(() => {
+    if (!activeCompany) return;
+
+    setCompany(activeCompany);
+
+    const fetchData = async () => {
+      setLoading(true);
+      const orderData = await getOrder(params.id);
+      setOrder(orderData);
+      setLoading(false);
+    };
+
+    fetchData();
+  }, [params.id, getOrder, activeCompany]);
+
+  if (loading) {
+    return (
+      <PrintLayout>
+        <div className="p-10 text-center">
+          <p>Cargando documento...</p>
+        </div>
+      </PrintLayout>
+    );
+  }
+
+  if (!order || !company) {
     return (
       <PrintLayout>
         <div className="p-10 text-center">
@@ -41,7 +53,8 @@ export default async function OrderPrintPage({ params }: { params: { id: string 
 
   return (
     <PrintLayout>
-      <OrderTemplate order={orderData} company={companyInfo} />
+      <OrderTemplate order={order} company={company} />
     </PrintLayout>
   );
 }
+

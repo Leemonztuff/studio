@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -397,5 +398,20 @@ export function useInvoices() {
     }
   }, [activeCompany, getInvoicesCollection, toast]);
 
-  return { invoices, loading, error, addInvoice, updateInvoice, deleteInvoice, createInvoiceFromDeliveryNote };
+  const getInvoice = useCallback(async (invoiceId: string): Promise<Invoice | null> => {
+    if (!activeCompany) return null;
+    try {
+        const invoiceRef = doc(db, `companies/${activeCompany.id}/invoices`, invoiceId);
+        const docSnap = await getDoc(invoiceRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as Invoice;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting invoice:", error);
+        return null;
+    }
+  }, [activeCompany]);
+
+  return { invoices, loading, error, addInvoice, updateInvoice, deleteInvoice, createInvoiceFromDeliveryNote, getInvoice };
 }

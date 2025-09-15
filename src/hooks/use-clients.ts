@@ -55,6 +55,13 @@ export function useClients() {
   const [error, setError] = useState<Error | null>(null);
   const { toast } = useToast();
 
+  const getClientsCollection = useCallback(() => {
+    if (!activeCompany) {
+      throw new Error("No company ID available");
+    }
+    return collection(db, `companies/${activeCompany.id}/clients`);
+  }, [activeCompany]);
+
   useEffect(() => {
     if (!activeCompany) {
       setClients([]);
@@ -64,7 +71,7 @@ export function useClients() {
 
     setLoading(true);
     setError(null);
-    const clientsCollectionRef = collection(db, `companies/${activeCompany.id}/clients`);
+    const clientsCollectionRef = getClientsCollection();
     const q = query(clientsCollectionRef);
 
     const unsubscribe = onSnapshot(
@@ -90,19 +97,7 @@ export function useClients() {
     );
 
     return () => unsubscribe();
-  }, [activeCompany, toast]);
-
-  const getClientsCollection = useCallback(() => {
-    if (!activeCompany) {
-      toast({
-        title: "Error",
-        description: "No se ha podido identificar la empresa.",
-        variant: "destructive",
-      });
-      throw new Error("No company ID available");
-    }
-    return collection(db, `companies/${activeCompany.id}/clients`);
-  }, [activeCompany, toast]);
+  }, [activeCompany, toast, getClientsCollection]);
 
   const addClient = useCallback(
     async (clientData: ClientInput) => {
@@ -192,6 +187,21 @@ export function useClients() {
     },
     [getClientsCollection, toast]
   );
+  
+  const getClient = useCallback(async (clientId: string): Promise<Client | null> => {
+    if (!activeCompany) return null;
+    try {
+        const clientRef = doc(db, `companies/${activeCompany.id}/clients`, clientId);
+        const docSnap = await getDoc(clientRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as Client;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting client:", error);
+        return null;
+    }
+  }, [activeCompany]);
 
-  return { clients, loading, error, addClient, updateClient, deleteClient };
+  return { clients, loading, error, addClient, updateClient, deleteClient, getClient };
 }
