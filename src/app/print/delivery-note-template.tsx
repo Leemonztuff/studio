@@ -2,7 +2,7 @@
 import { DeliveryNote } from '@/hooks/use-delivery-notes';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
-import ShippingLabel from './shipping-label';
+import { ShippingLabel } from './shipping-label';
 
 interface DeliveryNoteTemplateProps {
   deliveryNote: DeliveryNote;
@@ -10,7 +10,7 @@ interface DeliveryNoteTemplateProps {
   company: any; 
 }
 
-export default function DeliveryNoteTemplate({ deliveryNote, client, company }: DeliveryNoteTemplateProps) {
+export function DeliveryNoteTemplate({ deliveryNote, client, company }: DeliveryNoteTemplateProps) {
   const totalPackages = deliveryNote.numberOfPackages || 1;
   const labels = Array.from({ length: totalPackages }, (_, i) => i + 1);
 

@@ -10,7 +10,7 @@ interface InvoiceTemplateProps {
   company: any; 
 }
 
-export default function InvoiceTemplate({ invoice, client, company }: InvoiceTemplateProps) {
+export function InvoiceTemplate({ invoice, client, company }: InvoiceTemplateProps) {
 
   const getStatusBadge = (status: Invoice['status']) => {
     switch (status) {

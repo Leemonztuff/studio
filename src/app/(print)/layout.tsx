@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import "../globals.css";
 
 export default function PrintLayout({ children }: { children: React.ReactNode }) {
   const [isPrinting, setIsPrinting] = useState(false);
@@ -14,7 +15,15 @@ export default function PrintLayout({ children }: { children: React.ReactNode })
     window.addEventListener('beforeprint', handleBeforePrint);
     window.addEventListener('afterprint', handleAfterPrint);
 
+    // Automatically trigger print when the component mounts
+    // Use a timeout to ensure content is rendered before printing
+    const timer = setTimeout(() => {
+        window.print();
+    }, 500);
+
+
     return () => {
+      clearTimeout(timer);
       window.removeEventListener('beforeprint', handleBeforePrint);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
@@ -32,7 +41,7 @@ export default function PrintLayout({ children }: { children: React.ReactNode })
             <div className="mb-4 flex justify-end gap-2 print:hidden">
               <Button onClick={handlePrint}>
                 <Printer className="mr-2" />
-                Imprimir
+                Imprimir de Nuevo
               </Button>
             </div>
           )}

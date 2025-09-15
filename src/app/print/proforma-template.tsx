@@ -2,7 +2,7 @@
 import { Proforma } from '@/hooks/use-proformas';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
-import ShippingLabel from './shipping-label';
+import { ShippingLabel } from './shipping-label';
 
 interface ProformaTemplateProps {
   proforma: Proforma;
@@ -10,7 +10,7 @@ interface ProformaTemplateProps {
   company: any; 
 }
 
-export default function ProformaTemplate({ proforma, client, company }: ProformaTemplateProps) {
+export function ProformaTemplate({ proforma, client, company }: ProformaTemplateProps) {
   // For proformas, we assume 1 package unless specified otherwise.
   const totalPackages = 1;
   const labels = Array.from({ length: totalPackages }, (_, i) => i + 1);

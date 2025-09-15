@@ -7,7 +7,7 @@ interface OrderTemplateProps {
   company: any; // Simplified company info
 }
 
-export default function OrderTemplate({ order, company }: OrderTemplateProps) {
+export function OrderTemplate({ order, company }: OrderTemplateProps) {
   return (
     <div className="p-8 font-sans">
       <header className="flex justify-between items-start mb-8">

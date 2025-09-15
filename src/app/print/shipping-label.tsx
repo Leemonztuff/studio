@@ -15,7 +15,7 @@ interface ShippingLabelProps {
     qrData: string;
 }
 
-export default function ShippingLabel({
+export function ShippingLabel({
     companyName,
     customerName,
     customerTaxId,

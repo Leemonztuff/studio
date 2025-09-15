@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
@@ -62,8 +61,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (loading) return;
 
     const isAuthPage = pathname === '/login' || pathname === '/';
+    const isPrintPage = pathname.startsWith('/print');
     
-    if (!user && !isAuthPage) {
+    if (!user && !isAuthPage && !isPrintPage) {
       router.push('/login');
     }
     
@@ -134,7 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [router]);
 
 
-  if (loading && !pathname.startsWith('/dashboard')) {
+  if (loading && !pathname.startsWith('/print')) {
      return (
         <div className="flex items-center justify-center h-screen bg-background">
             <div className="flex flex-col items-center space-y-4">
@@ -159,4 +159,3 @@ export const useAuth = () => {
   }
   return context;
 };
-

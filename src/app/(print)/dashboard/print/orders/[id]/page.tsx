@@ -1,34 +1,46 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { Order, useOrders } from "@/hooks/use-orders";
 import { Company, useCompany } from "@/hooks/use-company";
-import OrderTemplate from "../../order-template";
+import OrderTemplate from "../order-template";
+import { AuthProvider } from "@/hooks/use-auth";
+import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 
-export default function OrderPrintPage({ params }: { params: { id: string } }) {
+function OrderPrintPageContent({ params }: { params: { id: string } }) {
   const { getOrder } = useOrders();
   const { activeCompany } = useCompany();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
-  const { id } = params;
+
+  const [documentId, setDocumentId] = useState<string>('');
+
+  try {
+    const resolvedParams = use(Promise.resolve(params));
+    if (documentId !== resolvedParams.id) {
+      setDocumentId(resolvedParams.id);
+    }
+  } catch (error) {
+     console.error("Error resolving params:", error);
+  }
   
   useEffect(() => {
-    if (!activeCompany) return;
+    if (!activeCompany || !documentId) return;
 
     setCompany(activeCompany);
 
     const fetchData = async () => {
       setLoading(true);
-      const orderData = await getOrder(id);
+      const orderData = await getOrder(documentId);
       setOrder(orderData);
       setLoading(false);
     };
 
     fetchData();
-  }, [id, getOrder, activeCompany]);
+  }, [documentId, getOrder, activeCompany]);
 
   if (loading) {
     return (
@@ -50,4 +62,16 @@ export default function OrderPrintPage({ params }: { params: { id: string } }) {
   return (
       <OrderTemplate order={order} company={company} />
   );
+}
+
+
+// This wrapper is needed to provide the Auth and Company context to the page
+export default function OrderPrintPage({ params }: { params: { id: string } }) {
+  return (
+    <AuthProvider>
+      <InnerCompanyProvider>
+        <OrderPrintPageContent params={params} />
+      </InnerCompanyProvider>
+    </AuthProvider>
+  )
 }

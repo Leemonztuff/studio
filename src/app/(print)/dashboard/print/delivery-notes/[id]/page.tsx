@@ -1,13 +1,16 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import { DeliveryNote, useDeliveryNotes } from "@/hooks/use-delivery-notes";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
-import DeliveryNoteTemplate from "../../delivery-note-template";
+import DeliveryNoteTemplate from "../delivery-note-template";
+import { AuthProvider } from "@/hooks/use-auth";
+import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 
-export default function DeliveryNotePrintPage({ params }: { params: { id: string } }) {
+
+function DeliveryNotePrintPageContent({ params }: { params: { id: string } }) {
   const { getDeliveryNote } = useDeliveryNotes();
   const { getClient } = useClients();
   const { activeCompany } = useCompany();
@@ -16,16 +19,26 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
   const [client, setClient] = useState<Client | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
-  const { id } = params;
+  
+  const [documentId, setDocumentId] = useState<string>('');
+
+  try {
+    const resolvedParams = use(Promise.resolve(params));
+    if (documentId !== resolvedParams.id) {
+      setDocumentId(resolvedParams.id);
+    }
+  } catch (error) {
+     console.error("Error resolving params:", error);
+  }
 
   useEffect(() => {
-    if (!activeCompany) return;
+    if (!activeCompany || !documentId) return;
     
     setCompany(activeCompany);
 
     const fetchData = async () => {
       setLoading(true);
-      const noteData = await getDeliveryNote(id);
+      const noteData = await getDeliveryNote(documentId);
       setDeliveryNote(noteData);
       
       if (noteData) {
@@ -36,7 +49,7 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
     };
 
     fetchData();
-  }, [id, getDeliveryNote, getClient, activeCompany]);
+  }, [documentId, getDeliveryNote, getClient, activeCompany]);
 
   if (loading) {
     return (
@@ -58,4 +71,15 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
   return (
       <DeliveryNoteTemplate deliveryNote={deliveryNote} client={client} company={company} />
   );
+}
+
+// This wrapper is needed to provide the Auth and Company context to the page
+export default function DeliveryNotePrintPage({ params }: { params: { id: string } }) {
+  return (
+    <AuthProvider>
+      <InnerCompanyProvider>
+        <DeliveryNotePrintPageContent params={params} />
+      </InnerCompanyProvider>
+    </AuthProvider>
+  )
 }
