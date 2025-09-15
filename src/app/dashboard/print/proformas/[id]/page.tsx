@@ -1,8 +1,8 @@
-import PrintLayout from "../print-layout";
+import PrintLayout from "../../print-layout";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Proforma } from "@/hooks/use-proformas";
-import ProformaTemplate from "../proforma-template";
+import ProformaTemplate from "../../proforma-template";
 
 async function getProformaData(companyId: string, proformaId: string): Promise<Proforma | null> {
   const proformaRef = doc(db, `companies/${companyId}/proforma_invoices`, proformaId);

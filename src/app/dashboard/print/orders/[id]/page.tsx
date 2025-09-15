@@ -1,9 +1,9 @@
 
-import PrintLayout from "../print-layout";
+import PrintLayout from "../../print-layout";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Order } from "@/hooks/use-orders";
-import OrderTemplate from "../order-template";
+import OrderTemplate from "../../order-template";
 
 async function getOrderData(companyId: string, orderId: string): Promise<Order | null> {
   const orderRef = doc(db, `companies/${companyId}/orders`, orderId);
