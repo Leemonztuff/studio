@@ -5,7 +5,7 @@ import { useEffect, useState, use } from "react";
 import { Proforma, useProformas } from "@/hooks/use-proformas";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
-import ProformaTemplate from "../proforma-template";
+import { ProformaTemplate } from "@/app/print/proforma-template";
 import { AuthProvider } from "@/hooks/use-auth";
 import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 

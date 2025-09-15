@@ -4,7 +4,7 @@
 import { useEffect, useState, use } from "react";
 import { Order, useOrders } from "@/hooks/use-orders";
 import { Company, useCompany } from "@/hooks/use-company";
-import OrderTemplate from "../order-template";
+import { OrderTemplate } from "@/app/print/order-template";
 import { AuthProvider } from "@/hooks/use-auth";
 import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 

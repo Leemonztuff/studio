@@ -5,7 +5,7 @@ import { useEffect, useState, use } from "react";
 import { DeliveryNote, useDeliveryNotes } from "@/hooks/use-delivery-notes";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
-import DeliveryNoteTemplate from "../delivery-note-template";
+import { DeliveryNoteTemplate } from "@/app/print/delivery-note-template";
 import { AuthProvider } from "@/hooks/use-auth";
 import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 

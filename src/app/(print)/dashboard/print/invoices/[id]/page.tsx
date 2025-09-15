@@ -5,7 +5,7 @@ import { useEffect, useState, use } from "react";
 import { Invoice, useInvoices } from "@/hooks/use-invoices";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
-import InvoiceTemplate from "../invoice-template";
+import { InvoiceTemplate } from "@/app/print/invoice-template";
 import { AuthProvider } from "@/hooks/use-auth";
 import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 
