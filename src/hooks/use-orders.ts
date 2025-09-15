@@ -172,6 +172,9 @@ export function useOrders() {
                 total,
                 notes: orderData.notes,
             };
+            if (!newProforma.notes) {
+              delete newProforma.notes;
+            }
             batch.set(newProformaRef, newProforma);
             toast({
               title: "¡Éxito!",
