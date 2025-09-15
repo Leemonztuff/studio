@@ -55,7 +55,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 const companyIds = Object.keys(companyRoles);
 
                 const companyPromises = companyIds.map(async (id) => {
-                    const companyInfoDocRef = doc(db, `companies/${id}/info`, 'data'); // Assuming 'info' doc exists
+                    // The document with the company's public info is at `companies/{id}/info`
+                    const companyInfoDocRef = doc(db, `companies/${id}/info`, 'data');
                     const companyInfoSnap = await getDoc(companyInfoDocRef);
                     return companyInfoSnap.exists() 
                         ? { id, ...companyInfoSnap.data() } as Company 
@@ -98,18 +99,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             localStorage.setItem('activeCompanyId', companyId);
         }
     }, [companies]);
-
-    // This is a temporary solution for the demo to ensure there's at least one company
-    // In a real application, you would guide the user to create a company if they don't have one.
-    useEffect(() => {
-      if (!loading && user && companies.length === 0) {
-        console.log("No companies found for user. Using demo company as a fallback.");
-        const demoCompany: Company = {id: "demo-company-123", name: "Empresa de Demostración"};
-        setCompanies([demoCompany]);
-        setActiveCompanyState(demoCompany);
-      }
-    }, [loading, user, companies]);
-
 
     return (
         <CompanyContext.Provider value={{ companies, activeCompany, setActiveCompany, loading }}>

@@ -9,7 +9,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
 
 ```
 /companies/{companyId}/
-  - info (documento)
+  - info (colección, con un único doc 'data')
   - clients (colección)
   - products (colección)
   - suppliers (colección)
@@ -72,9 +72,11 @@ Colección raíz que contiene todas las empresas registradas.
 
 Dentro de cada `companyId`, tendremos un documento de información y las colecciones de datos.
 
-#### Documento de Información (`companies/{companyId}/info`)
+#### Colección de Información (`companies/{companyId}/info`)
 
-Almacena los metadatos de la empresa.
+Almacena los metadatos de la empresa. Para seguir un patrón común, los datos se guardan en un único documento llamado `data` dentro de esta colección.
+
+- **Documento:** `companies/{companyId}/info/data`
 
 ##### Esquema JSON
 

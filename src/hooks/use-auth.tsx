@@ -1,3 +1,4 @@
+
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
@@ -39,13 +40,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     enableIndexedDbPersistence(db)
       .catch((err) => {
         if (err.code == 'failed-precondition') {
-          // Multiple tabs open, persistence can only be enabled
-          // in one tab at a time.
-          console.log('Persistence failed, another tab is open.');
+          // Multiple tabs open, persistence can only be enabled in one tab at a time.
         } else if (err.code == 'unimplemented') {
-          // The current browser does not support all of the
-          // features required to enable persistence
-          console.log('Persistence not available on this browser.');
+          // The current browser does not support all of the features required to enable persistence
         }
       });
   }, []);
