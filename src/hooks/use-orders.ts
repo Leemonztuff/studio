@@ -42,7 +42,7 @@ export interface Order {
   taxAmount: number;
   total: number;
   notes?: string;
-  relatedInvoiceId?: string;
+  relatedDeliveryNoteId?: string;
 }
 
 export type OrderFormValues = {
@@ -97,7 +97,7 @@ export function useOrders() {
         console.error("Error fetching orders:", err);
         setError(err);
         toast({
-          title: "Error al cargar pedidos",
+          title: "Error al cargar notas de pedido",
           description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
           variant: "destructive",
         });
@@ -113,12 +113,12 @@ export function useOrders() {
     const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
-      return "PED-001";
+      return "NP-001";
     }
     const lastNumber = querySnapshot.docs[0].data().orderNumber;
     const lastNum = parseInt(lastNumber.split("-")[1]);
     const newNum = (lastNum + 1).toString().padStart(3, "0");
-    return `PED-${newNum}`;
+    return `NP-${newNum}`;
   };
 
   const addOrder = useCallback(
@@ -139,9 +139,6 @@ export function useOrders() {
           let subtotal = 0;
           const itemsPromises = orderData.items.map(async (item) => {
             const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            // We can't use transaction.get() inside a map with async operations easily.
-            // It's better to fetch product data outside or accept potential race conditions for this specific case.
-            // For simplicity, we'll use getDoc here, but in a high-concurrency app, this could be a transaction point.
             const productSnap = await getDoc(productRef);
             if (!productSnap.exists()) throw new Error(`Producto no encontrado: ${item.productId}`);
             
@@ -175,13 +172,13 @@ export function useOrders() {
 
         toast({
           title: "¡Éxito!",
-          description: "El pedido se ha creado correctamente.",
+          description: "La nota de pedido se ha creado correctamente.",
         });
 
       } catch (error: any) {
         console.error("Error adding order: ", error);
         toast({
-          title: "Error al crear el pedido",
+          title: "Error al crear la nota de pedido",
           description: error.message || "Hubo un problema al guardar los datos.",
           variant: "destructive",
         });
@@ -242,14 +239,14 @@ export function useOrders() {
         
          toast({
             title: "¡Éxito!",
-            description: "El pedido se ha actualizado correctamente.",
+            description: "La nota de pedido se ha actualizado correctamente.",
         });
 
       } catch(error: any) {
          console.error("Error updating order: ", error);
         toast({
             title: "Error al actualizar",
-            description: error.message || "Hubo un problema al modificar el pedido.",
+            description: error.message || "Hubo un problema al modificar la nota de pedido.",
             variant: "destructive",
         });
         throw error;
@@ -265,14 +262,14 @@ export function useOrders() {
         const orderRef = doc(getOrdersCollection(), orderId);
         await deleteDoc(orderRef);
         toast({
-          title: "Pedido Eliminado",
-          description: "El pedido ha sido eliminado correctamente.",
+          title: "Nota de Pedido Eliminada",
+          description: "La nota de pedido ha sido eliminada correctamente.",
         });
       } catch (error) {
         console.error("Error deleting order: ", error);
         toast({
           title: "Error al eliminar",
-          description: "Hubo un problema al eliminar el pedido.",
+          description: "Hubo un problema al eliminar la nota de pedido.",
           variant: "destructive",
         });
         throw error;

@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { MoreHorizontal, Pencil, Trash2, Rocket, AlertCircle } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Rocket, AlertCircle, Receipt } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,8 +56,6 @@ export default function DeliveryNotesPage() {
         return <Badge>Entregado</Badge>;
       case "cancelled":
         return <Badge variant="destructive">Anulado</Badge>;
-      default:
-        return <Badge variant="outline">Desconocido</Badge>;
     }
   };
   
@@ -102,10 +100,25 @@ export default function DeliveryNotesPage() {
             {note.dispatchDate ? format(note.dispatchDate.toDate(), 'dd/MM/yyyy') : "-"}
           </TableCell>
           <TableCell>
-             <Button variant="outline" size="sm" onClick={() => handleOpenDialog(note)}>
-                <Pencil className="h-4 w-4 mr-2"/>
-                Actualizar Estado
-             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button aria-haspopup="true" size="icon" variant="ghost">
+                  <MoreHorizontal className="h-4 w-4" />
+                  <span className="sr-only">Toggle menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleOpenDialog(note)}>
+                  <Pencil className="mr-2 h-4 w-4" />
+                  Actualizar Estado
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={note.relatedInvoiceId !== undefined}>
+                  <Receipt className="mr-2 h-4 w-4" />
+                  Generar Factura
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </TableCell>
         </TableRow>
       ));
@@ -118,7 +131,7 @@ export default function DeliveryNotesPage() {
             <Rocket className="h-4 w-4" />
             <AlertTitle>No hay remitos todavía.</AlertTitle>
             <AlertDescription>
-              Crea un pedido y genera un remito para comenzar a gestionar tus envíos.
+              Crea una nota de pedido y genera un remito para comenzar a gestionar tus envíos.
             </AlertDescription>
           </Alert>
         </TableCell>
@@ -136,7 +149,7 @@ export default function DeliveryNotesPage() {
         <CardHeader>
           <CardTitle className="font-headline">Gestión de Remitos</CardTitle>
           <CardDescription>
-            Supervisa el estado de todos tus envíos y entregas.
+            Supervisa el estado de todos tus envíos y entregas. Los remitos se generan desde las Notas de Pedido.
           </CardDescription>
         </CardHeader>
         <CardContent>

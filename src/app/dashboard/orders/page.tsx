@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket, FileText } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
@@ -73,7 +73,7 @@ export default function OrdersPage() {
     if (order.status !== "pending") {
       toast({
         title: "Acción no permitida",
-        description: "Solo se pueden generar remitos de pedidos pendientes.",
+        description: "Solo se pueden generar remitos de notas de pedido pendientes.",
         variant: "destructive"
       });
       return;
@@ -116,7 +116,7 @@ export default function OrdersPage() {
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error al cargar los datos</AlertTitle>
               <AlertDescription>
-                No se pudieron cargar los pedidos. Por favor, intenta de nuevo más tarde.
+                No se pudieron cargar las notas de pedido. Por favor, intenta de nuevo más tarde.
               </AlertDescription>
             </Alert>
           </TableCell>
@@ -146,7 +146,7 @@ export default function OrdersPage() {
                 <DropdownMenuLabel>Acciones</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => handleOpenForm(order)}>
                   <Pencil className="mr-2 h-4 w-4" />
-                  Editar Pedido
+                  Editar Nota de Pedido
                 </DropdownMenuItem>
                 {order.status === 'pending' && (
                   <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
@@ -166,7 +166,7 @@ export default function OrdersPage() {
                     <AlertDialogHeader>
                       <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Esta acción no se puede deshacer. Esto eliminará permanentemente el pedido.
+                        Esta acción no se puede deshacer. Esto eliminará permanentemente la nota de pedido.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -189,10 +189,10 @@ export default function OrdersPage() {
       <TableRow>
         <TableCell colSpan={6} className="h-24 text-center">
           <Alert className="max-w-md mx-auto">
-            <ShoppingCart className="h-4 w-4" />
-            <AlertTitle>No hay pedidos todavía.</AlertTitle>
+            <FileText className="h-4 w-4" />
+            <AlertTitle>No hay notas de pedido todavía.</AlertTitle>
             <AlertDescription>
-              Crea tu primer pedido para empezar a gestionar tus ventas.
+              Crea tu primera nota de pedido para empezar a gestionar tus ventas.
             </AlertDescription>
           </Alert>
         </TableCell>
@@ -203,7 +203,7 @@ export default function OrdersPage() {
   return (
     <>
       <div className="flex items-center">
-        <h1 className="text-lg font-semibold md:text-2xl font-headline">Pedidos</h1>
+        <h1 className="text-lg font-semibold md:text-2xl font-headline">Notas de Pedido</h1>
         <div className="ml-auto flex items-center gap-2">
           <Button size="sm" variant="outline" className="h-8 gap-1">
             <File className="h-3.5 w-3.5" />
@@ -214,14 +214,14 @@ export default function OrdersPage() {
           <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenForm()}>
             <PlusCircle className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-              Añadir Pedido
+              Añadir Nota de Pedido
             </span>
           </Button>
         </div>
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="font-headline">Tus Pedidos</CardTitle>
+          <CardTitle className="font-headline">Tus Notas de Pedido</CardTitle>
           <CardDescription>
             Visualiza y gestiona todos los pedidos de tus clientes.
           </CardDescription>
@@ -247,7 +247,7 @@ export default function OrdersPage() {
         </CardContent>
         <CardFooter>
           <div className="text-xs text-muted-foreground">
-            Mostrando <strong>{orders.length}</strong> de <strong>{orders.length}</strong> pedidos
+            Mostrando <strong>{orders.length}</strong> de <strong>{orders.length}</strong> notas de pedido
           </div>
         </CardFooter>
       </Card>
@@ -255,7 +255,7 @@ export default function OrdersPage() {
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle className="font-headline">{editingOrder ? "Editar Pedido" : "Crear Nuevo Pedido"}</DialogTitle>
+            <DialogTitle className="font-headline">{editingOrder ? "Editar Nota de Pedido" : "Crear Nueva Nota de Pedido"}</DialogTitle>
           </DialogHeader>
           <div className="overflow-y-auto px-1">
             <OrderForm

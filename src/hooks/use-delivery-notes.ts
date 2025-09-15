@@ -39,6 +39,7 @@ export interface DeliveryNote {
   estimatedDeliveryDate?: Timestamp;
   notes?: string;
   createdAt: Timestamp;
+  relatedInvoiceId?: string;
 }
 
 export type DeliveryNoteStatusUpdateInput = {
@@ -72,7 +73,7 @@ export function useDeliveryNotes() {
     setLoading(true);
     setError(null);
     const deliveryNotesCollectionRef = getDeliveryNotesCollection();
-    const q = query(deliveryNotesCollectionRef);
+    const q = query(deliveryNotesCollectionRef, orderBy("createdAt", "desc"));
 
     const unsubscribe = onSnapshot(
       q,
@@ -117,11 +118,13 @@ export function useDeliveryNotes() {
       if (!activeCompany) throw new Error("No active company found");
 
       try {
+        const newDeliveryNoteId = doc(collection(db, 'id_generator')).id; // Generate a new ID for the delivery note.
+
         await runTransaction(db, async (transaction) => {
             const orderRef = doc(db, `companies/${activeCompany.id}/orders`, order.id);
             const orderSnap = await transaction.get(orderRef);
             if (!orderSnap.exists() || orderSnap.data().status !== 'pending') {
-                throw new Error("El pedido ya no está disponible para generar un remito.");
+                throw new Error("La nota de pedido ya no está disponible para generar un remito.");
             }
             
             const clientRef = doc(db, `companies/${activeCompany.id}/clients`, order.clientId);
@@ -130,7 +133,7 @@ export function useDeliveryNotes() {
 
             const deliveryNoteNumber = await generateDeliveryNoteNumber();
 
-            const newDeliveryNote: Omit<DeliveryNote, 'id'> = {
+            const newDeliveryNoteData: Omit<DeliveryNote, 'id' | 'createdAt'> = {
                 orderId: order.id,
                 orderNumber: order.orderNumber,
                 deliveryNoteNumber,
@@ -138,17 +141,21 @@ export function useDeliveryNotes() {
                 clientName: order.clientName,
                 shippingAddress: clientSnap.data().address || "Dirección no especificada",
                 status: "pending",
-                createdAt: serverTimestamp() as Timestamp,
+                notes: order.notes,
             };
 
-            const deliveryNotesCollectionRef = getDeliveryNotesCollection();
-            transaction.set(doc(deliveryNotesCollectionRef), newDeliveryNote);
-            transaction.update(orderRef, { status: 'completed' });
+            const deliveryNoteRef = doc(getDeliveryNotesCollection(), newDeliveryNoteId);
+            transaction.set(deliveryNoteRef, {
+                ...newDeliveryNoteData,
+                createdAt: serverTimestamp(),
+            });
+            
+            transaction.update(orderRef, { status: 'completed', relatedDeliveryNoteId: newDeliveryNoteId });
         });
 
         toast({
             title: "¡Remito Generado!",
-            description: `Se ha creado el remito para el pedido ${order.orderNumber}.`,
+            description: `Se ha creado el remito para la nota de pedido ${order.orderNumber}.`,
         });
 
       } catch (error: any) {

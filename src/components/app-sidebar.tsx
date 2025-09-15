@@ -1,4 +1,3 @@
-
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -30,7 +29,7 @@ import {
 
 const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/dashboard/orders', label: 'Pedidos', icon: ShoppingCart },
+  { href: '/dashboard/orders', label: 'Notas de Pedido', icon: FileText },
   { href: '/dashboard/delivery-notes', label: 'Remitos', icon: Rocket },
   { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
   { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },

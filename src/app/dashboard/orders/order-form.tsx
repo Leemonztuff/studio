@@ -30,7 +30,7 @@ export const orderSchema = z.object({
     productId: z.string().min(1, "Selecciona un producto."),
     quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
     unitPrice: z.coerce.number().min(0, "El precio no puede ser negativo."),
-  })).min(1, "El pedido debe tener al menos un ítem."),
+  })).min(1, "La nota de pedido debe tener al menos un ítem."),
   notes: z.string().optional(),
 });
 
@@ -228,7 +228,7 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isSaving ? 'Guardando Pedido...' : 'Guardar Pedido'}
+          {isSaving ? 'Guardando Nota de Pedido...' : 'Guardar Nota de Pedido'}
         </Button>
       </form>
     </Form>
