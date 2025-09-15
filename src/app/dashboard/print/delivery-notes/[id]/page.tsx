@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import PrintLayout from "../../print-layout";
 import { DeliveryNote, useDeliveryNotes } from "@/hooks/use-delivery-notes";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
@@ -40,29 +39,22 @@ export default function DeliveryNotePrintPage({ params }: { params: { id: string
 
   if (loading) {
     return (
-      <PrintLayout>
         <div className="p-10 text-center">
           <p>Cargando documento...</p>
         </div>
-      </PrintLayout>
     );
   }
   
   if (!deliveryNote || !company) {
     return (
-      <PrintLayout>
         <div className="p-10 text-center">
           <h1 className="text-xl font-bold text-destructive">Documento no encontrado</h1>
           <p>El remito que buscas no existe o no se pudo cargar.</p>
         </div>
-      </PrintLayout>
     );
   }
 
   return (
-    <PrintLayout>
       <DeliveryNoteTemplate deliveryNote={deliveryNote} client={client} company={company} />
-    </PrintLayout>
   );
 }
-
