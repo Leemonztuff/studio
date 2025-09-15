@@ -171,27 +171,50 @@ export function useDeliveryNotes() {
     [activeCompany, getDeliveryNotesCollection, toast]
   );
   
-  const updateDeliveryNoteStatus = useCallback(
+const updateDeliveryNoteStatus = useCallback(
     async (deliveryNoteId: string, data: DeliveryNoteStatusUpdateInput) => {
         if (!activeCompany) throw new Error("No active company found");
         const deliveryNoteRef = doc(getDeliveryNotesCollection(), deliveryNoteId);
 
         try {
             await runTransaction(db, async (transaction) => {
+                // --- Todas las LECTURAS primero ---
                 const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
                 if (!deliveryNoteSnap.exists()) throw new Error("El remito no existe.");
-                
+
                 const oldStatus = deliveryNoteSnap.data().status;
                 const newStatus = data.status;
-
+                
                 let carrierName;
                 if (data.carrierId) {
                     const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
                     const carrierSnap = await transaction.get(carrierRef);
-                    if (!carrierSnap.exists()) throw new Error("Transportista no encontrado.");
-                    carrierName = carrierSnap.data().name;
+                    if (carrierSnap.exists()) {
+                        carrierName = carrierSnap.data().name;
+                    } else {
+                       throw new Error("Transportista no encontrado.");
+                    }
+                }
+                
+                // --- Lógica de stock: Lecturas ---
+                const productRefsAndQuantities: {productRef: any, quantity: number}[] = [];
+                if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
+                    const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNoteSnap.data().orderId);
+                    const orderSnap = await transaction.get(orderRef);
+                    if (!orderSnap.exists()) throw new Error("La nota de pedido asociada no fue encontrada.");
+                    
+                    const orderItems = orderSnap.data().items as { productId: string, quantity: number, type: string }[];
+                    
+                    for (const item of orderItems) {
+                        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+                        const productSnap = await transaction.get(productRef);
+                        if (productSnap.exists() && productSnap.data().stockTracking) {
+                            productRefsAndQuantities.push({ productRef, quantity: item.quantity });
+                        }
+                    }
                 }
 
+                // --- Todas las ESCRITURAS al final ---
                 const updateData: any = {
                     ...data,
                     ...(carrierName && { carrierName }),
@@ -201,27 +224,11 @@ export function useDeliveryNotes() {
                 };
                 
                 transaction.update(deliveryNoteRef, updateData);
-                
-                // --- Start of Stock Logic ---
-                if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
-                    const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNoteSnap.data().orderId);
-                    const orderSnap = await transaction.get(orderRef);
-                    if (!orderSnap.exists()) throw new Error("La nota de pedido asociada no fue encontrada.");
 
-                    const orderItems = orderSnap.data().items as { productId: string, quantity: number, type: string }[];
-                    
-                    for (const item of orderItems) {
-                        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-                        const productSnap = await transaction.get(productRef);
-
-                        if(productSnap.exists() && productSnap.data().stockTracking) {
-                            transaction.update(productRef, {
-                                stock: increment(-item.quantity)
-                            });
-                        }
-                    }
+                // --- Lógica de stock: Escrituras ---
+                for (const { productRef, quantity } of productRefsAnd-Quantities) {
+                    transaction.update(productRef, { stock: increment(-quantity) });
                 }
-                // --- End of Stock Logic ---
             });
             
             toast({
