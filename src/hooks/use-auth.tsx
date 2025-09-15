@@ -13,7 +13,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
-import { enableIndexedDbPersistence } from 'firebase/firestore';
+import { enableIndexedDbPersistence, runTransaction, doc, serverTimestamp } from 'firebase/firestore';
 
 export interface User extends FirebaseUser {
   // We will add custom claims here later, e.g., roles.
@@ -23,7 +23,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   signInWithEmail: (email: string, pass: string) => Promise<{ error: any }>;
-  signUpWithEmail: (name: string, email: string, pass: string) => Promise<{ error: any }>;
+  signUpWithEmail: (name: string, email: string, pass: string, companyName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
 }
 
@@ -71,19 +71,54 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user, loading, router, pathname]);
 
-  const signUpWithEmail = useCallback(async (name: string, email: string, pass: string) => {
+  const signUpWithEmail = useCallback(async (name: string, email: string, pass: string, companyName: string) => {
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+        const firebaseUser = userCredential.user;
+        
         // Update the user's profile with the name
-        await updateProfile(userCredential.user, { displayName: name });
+        await updateProfile(firebaseUser, { displayName: name });
+
+        // Now create the company and user document in a transaction
+        await runTransaction(db, async (transaction) => {
+            const newCompanyRef = doc(collection(db, 'companies'));
+            const userRef = doc(db, 'users', firebaseUser.uid);
+            const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+
+            // 1. Create company info
+            transaction.set(companyInfoRef, {
+                name: companyName,
+                ownerUid: firebaseUser.uid,
+                createdAt: serverTimestamp(),
+            });
+
+            // 2. Create user document with company role
+            transaction.set(userRef, {
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: name,
+                photoURL: firebaseUser.photoURL,
+                createdAt: serverTimestamp(),
+                companies: {
+                    [newCompanyRef.id]: 'admin'
+                }
+            });
+        });
+
         // Manually update the user state so the UI reflects the new name immediately
-        setUser({ ...userCredential.user, displayName: name } as User);
+        setUser({ ...firebaseUser, displayName: name } as User);
+        
+        // After successful transaction, we might want to force a reload or redirect
+        // to ensure all contexts (like useCompany) are refreshed.
+        // For now, the standard redirect should handle it.
+
         return { error: null };
     } catch (error) {
         console.error("Error signing up:", error);
         return { error };
     }
   }, []);
+
 
   const signInWithEmail = useCallback(async (email: string, pass: string) => {
     try {

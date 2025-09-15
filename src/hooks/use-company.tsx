@@ -2,7 +2,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from './use-auth';
 
@@ -44,10 +44,9 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 const userDocSnap = await getDoc(userDocRef);
 
                 if (!userDocSnap.exists() || !userDocSnap.data()?.companies) {
-                    // This user is not associated with any company yet.
                     setCompanies([]);
-                    // In a real app, you might want to redirect them to a "Create Company" page.
-                    console.log("Usuario no tiene empresas asignadas.");
+                    setActiveCompanyState(null);
+                    setLoading(false);
                     return;
                 }
                 
@@ -55,7 +54,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 const companyIds = Object.keys(companyRoles);
 
                 const companyPromises = companyIds.map(async (id) => {
-                    // The document with the company's public info is at `companies/{id}/info`
                     const companyInfoDocRef = doc(db, `companies/${id}/info`, 'data');
                     const companyInfoSnap = await getDoc(companyInfoDocRef);
                     return companyInfoSnap.exists() 
@@ -68,7 +66,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
             } catch (error) {
                 console.error("Error fetching user companies:", error);
-                // Handle error, maybe show a toast
+                setCompanies([]);
             } finally {
                 setLoading(false);
             }
@@ -86,6 +84,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             const companyToSelect = companies.find(c => c.id === lastActiveCompanyId) || companies[0];
             if(companyToSelect.id !== activeCompany?.id) {
                 setActiveCompanyState(companyToSelect);
+                 localStorage.setItem('activeCompanyId', companyToSelect.id);
             }
         } else {
             setActiveCompanyState(null);

@@ -32,6 +32,7 @@ const loginSchema = z.object({
 
 const signUpSchema = z.object({
   name: z.string().min(2, { message: "El nombre es requerido." }),
+  companyName: z.string().min(3, { message: "El nombre de la empresa es requerido."}),
   email: z.string().email({ message: "Debe ser un email válido." }),
   password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
 });
@@ -52,7 +53,7 @@ export default function LoginPage() {
 
   const signUpForm = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", companyName: "", email: "", password: "" },
   });
 
   const handleLogin = async (values: LoginValues) => {
@@ -70,7 +71,7 @@ export default function LoginPage() {
 
   const handleSignUp = async (values: SignUpValues) => {
     setIsSubmitting(true);
-    const { error } = await signUpWithEmail(values.name, values.email, values.password);
+    const { error } = await signUpWithEmail(values.name, values.email, values.password, values.companyName);
     if (error) {
         toast({
             title: "Error en el registro",
@@ -172,6 +173,19 @@ export default function LoginPage() {
                           <Label>Nombre Completo</Label>
                           <FormControl>
                             <Input placeholder="Juan Pérez" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={signUpForm.control}
+                      name="companyName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Label>Nombre de tu Empresa</Label>
+                          <FormControl>
+                            <Input placeholder="Mi Pyme S.A." {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
