@@ -25,6 +25,7 @@ import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
 import type { DeliveryNote } from "./use-delivery-notes";
+import { Proforma, ProformaFormValues } from "./use-proformas";
 
 interface InvoiceItem {
   productId: string;
@@ -60,9 +61,10 @@ export type InvoiceFormValues = {
   }[];
   status: Invoice['status'];
   paymentMethod?: Invoice['paymentMethod'];
+  isProforma: boolean; // Field for the switch
 };
 
-export type InvoiceUpdateInput = Partial<InvoiceFormValues>;
+export type InvoiceUpdateInput = Partial<Omit<InvoiceFormValues, 'isProforma'>>;
 
 
 export function useInvoices() {
@@ -75,6 +77,11 @@ export function useInvoices() {
   const getInvoicesCollection = useCallback(() => {
     if (!activeCompany) throw new Error("No active company found");
     return collection(db, `companies/${activeCompany.id}/invoices`);
+  }, [activeCompany]);
+
+  const getProformasCollection = useCallback(() => {
+    if (!activeCompany) throw new Error("No active company found");
+    return collection(db, `companies/${activeCompany.id}/proforma_invoices`);
   }, [activeCompany]);
 
   const updateClientTotalSpent = (
@@ -149,15 +156,13 @@ export function useInvoices() {
       if (!activeCompany) throw new Error("No active company found");
       
       const batch = writeBatch(db);
-      const newInvoiceRef = doc(getInvoicesCollection());
-
+      
       try {
         const clientRef = doc(db, `companies/${activeCompany.id}/clients`, invoiceData.clientId);
         const clientSnap = await getDoc(clientRef);
         if (!clientSnap.exists()) throw new Error("Client not found");
         
         const clientName = clientSnap.data().name;
-        const invoiceNumber = await generateInvoiceNumber();
 
         let subtotal = 0;
         const itemsPromises = invoiceData.items.map(async (item) => {
@@ -177,44 +182,66 @@ export function useInvoices() {
         const items = await Promise.all(itemsPromises);
         const taxAmount = subtotal * 0.21; // Assuming 21% tax
         const total = subtotal + taxAmount;
-        
-        const newInvoice: Omit<Invoice, 'id'> = {
-            invoiceNumber,
-            clientId: invoiceData.clientId,
-            clientName,
-            date: Timestamp.fromDate(invoiceData.date),
-            status: invoiceData.status,
-            paymentMethod: invoiceData.paymentMethod,
-            items,
-            subtotal,
-            taxAmount,
-            total,
-        };
-        
-        batch.set(newInvoiceRef, newInvoice);
 
-        if (invoiceData.status === 'paid') {
-           updateClientTotalSpent(batch, invoiceData.clientId, total, 'add');
+        if (invoiceData.isProforma) {
+            const proformasCollectionRef = getProformasCollection();
+            const newProformaRef = doc(proformasCollectionRef);
+            const newProforma: Omit<Proforma, 'id' | 'relatedDeliveryNoteId'> = {
+                clientId: invoiceData.clientId,
+                clientName,
+                date: Timestamp.fromDate(invoiceData.date),
+                status: "completed", // Proformas from here are considered final for internal tracking
+                items,
+                subtotal,
+                taxAmount,
+                total,
+            };
+            batch.set(newProformaRef, newProforma);
+            toast({
+              title: "¡Éxito!",
+              description: "La factura proforma se ha creado correctamente.",
+            });
+        } else {
+            const invoicesCollectionRef = getInvoicesCollection();
+            const newInvoiceRef = doc(invoicesCollectionRef);
+            const invoiceNumber = await generateInvoiceNumber();
+            const newInvoice: Omit<Invoice, 'id'> = {
+                invoiceNumber,
+                clientId: invoiceData.clientId,
+                clientName,
+                date: Timestamp.fromDate(invoiceData.date),
+                status: invoiceData.status,
+                paymentMethod: invoiceData.paymentMethod,
+                items,
+                subtotal,
+                taxAmount,
+                total,
+            };
+            
+            batch.set(newInvoiceRef, newInvoice);
+
+            if (invoiceData.status === 'paid') {
+               updateClientTotalSpent(batch, invoiceData.clientId, total, 'add');
+            }
+            toast({
+              title: "¡Éxito!",
+              description: "La factura se ha creado correctamente.",
+            });
         }
 
         await batch.commit();
 
-        toast({
-          title: "¡Éxito!",
-          description: "La factura se ha creado correctamente.",
-        });
-
       } catch (error) {
-        console.error("Error adding invoice: ", error);
+        console.error("Error adding document: ", error);
         toast({
-          title: "Error al crear la factura",
+          title: "Error al crear el documento",
           description: "Hubo un problema al guardar los datos.",
           variant: "destructive",
         });
         throw error;
       }
     },
-    [getInvoicesCollection, toast, activeCompany]
+    [getInvoicesCollection, getProformasCollection, toast, activeCompany]
   );
   
 
@@ -231,10 +258,9 @@ export function useInvoices() {
             const oldData = invoiceSnap.data() as Invoice;
             const wasPaid = oldData.status === 'paid';
 
-            // Recalculate totals if items changed
             const items = invoiceData.items ? await Promise.all(invoiceData.items.map(async (item) => {
                 const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-                const productSnap = await getDoc(productRef); // Not in transaction, safe read
+                const productSnap = await getDoc(productRef);
                 if (!productSnap.exists()) throw new Error(`Producto ${item.productId} no encontrado`);
                 const productData = productSnap.data();
                 return { ...item, productName: productData.name, type: productData.type as 'product' | 'service' };
@@ -259,7 +285,6 @@ export function useInvoices() {
             };
             
             delete updatedData.id;
-
 
             transaction.update(invoiceRef, updatedData);
             
@@ -352,13 +377,19 @@ export function useInvoices() {
             const invoiceNumber = await generateInvoiceNumber();
             const newInvoiceRef = doc(getInvoicesCollection());
 
+            const itemsWithTypes = await Promise.all(proformaData.items.map(async (item: any) => {
+                const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+                const productSnap = await transaction.get(productRef);
+                return { ...item, type: productSnap.data()?.type || 'product' };
+            }));
+
             const newInvoice: Omit<Invoice, 'id'> = {
                 invoiceNumber,
                 clientId: proformaData.clientId,
                 clientName: proformaData.clientName,
                 date: serverTimestamp() as Timestamp,
                 status: "pending",
-                items: proformaData.items,
+                items: itemsWithTypes,
                 subtotal: proformaData.subtotal,
                 taxAmount: proformaData.taxAmount,
                 total: proformaData.total,

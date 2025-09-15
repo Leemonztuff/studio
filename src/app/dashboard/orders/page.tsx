@@ -224,7 +224,7 @@ export default function OrdersPage() {
         <CardHeader>
           <CardTitle className="font-headline">Tus Notas de Pedido</CardTitle>
           <CardDescription>
-            Visualiza y gestiona todos los pedidos de tus clientes.
+            Crea presupuestos y ofertas para tus clientes antes de facturar.
           </CardDescription>
         </CardHeader>
         <CardContent>

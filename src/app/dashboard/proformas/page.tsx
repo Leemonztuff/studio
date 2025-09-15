@@ -193,7 +193,7 @@ export default function ProformasPage() {
             <FileText className="h-4 w-4" />
             <AlertTitle>No hay facturas proforma todavía.</AlertTitle>
             <AlertDescription>
-              Crea tu primera factura proforma para empezar a gestionar tus ventas.
+              Usa el módulo de Facturación para generar facturas proforma (no oficiales).
             </AlertDescription>
           </Alert>
         </TableCell>
@@ -205,26 +205,12 @@ export default function ProformasPage() {
     <>
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Facturas Proforma</h1>
-        <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" variant="outline" className="h-8 gap-1">
-            <File className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-              Exportar
-            </span>
-          </Button>
-          <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenForm()}>
-            <PlusCircle className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-              Añadir Proforma
-            </span>
-          </Button>
-        </div>
       </div>
       <Card>
         <CardHeader>
           <CardTitle className="font-headline">Tus Facturas Proforma</CardTitle>
           <CardDescription>
-            Visualiza y gestiona todas las ofertas comerciales a tus clientes.
+            Documentos no oficiales para seguimiento interno o comercial. Se generan desde el módulo de Facturación.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -252,21 +238,6 @@ export default function ProformasPage() {
           </div>
         </CardFooter>
       </Card>
-
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="font-headline">{editingProforma ? "Editar Factura Proforma" : "Crear Nueva Factura Proforma"}</DialogTitle>
-          </DialogHeader>
-          <div className="overflow-y-auto px-1">
-            <ProformaForm
-              onSubmit={handleFormSubmit}
-              defaultValues={editingProforma}
-              isSaving={isSubmitting}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
