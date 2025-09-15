@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
@@ -13,7 +14,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
-import { enableIndexedDbPersistence, runTransaction, doc, serverTimestamp } from 'firebase/firestore';
+import { enableIndexedDbPersistence, runTransaction, doc, serverTimestamp, collection } from 'firebase/firestore';
 
 export interface User extends FirebaseUser {
   // We will add custom claims here later, e.g., roles.
@@ -107,10 +108,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         // Manually update the user state so the UI reflects the new name immediately
         setUser({ ...firebaseUser, displayName: name } as User);
-        
-        // After successful transaction, we might want to force a reload or redirect
-        // to ensure all contexts (like useCompany) are refreshed.
-        // For now, the standard redirect should handle it.
 
         return { error: null };
     } catch (error) {
@@ -132,6 +129,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const handleSignOut = useCallback(async () => {
     await signOut(auth);
+    localStorage.removeItem('activeCompanyId');
     router.push('/login');
   }, [router]);
 
@@ -161,3 +159,4 @@ export const useAuth = () => {
   }
   return context;
 };
+

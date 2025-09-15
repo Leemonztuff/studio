@@ -1,26 +1,129 @@
 
+
 'use client';
 import type { ReactNode } from "react";
 import React from 'react';
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
 import AppHeader from "@/components/app-header";
-import { CompanyProvider } from "@/hooks/use-company";
+import { CompanyProvider, useCompany } from "@/hooks/use-company";
+import { Briefcase, Building, Loader2 } from "lucide-react";
+import { z } from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@/components/ui/button";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+
+const companySetupSchema = z.object({
+  companyName: z.string().min(3, { message: "El nombre de la empresa es requerido." }),
+});
+type CompanySetupValues = z.infer<typeof companySetupSchema>;
+
+function CompanySetupForm() {
+    const { createCompanyForUser } = useCompany();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const { toast } = useToast();
+
+    const form = useForm<CompanySetupValues>({
+        resolver: zodResolver(companySetupSchema),
+        defaultValues: { companyName: "" },
+    });
+
+    const onSubmit = async (values: CompanySetupValues) => {
+        setIsSubmitting(true);
+        const { error } = await createCompanyForUser(values.companyName);
+        if (error) {
+            toast({
+                title: "Error al crear la empresa",
+                description: "Hubo un problema al guardar los datos. Intenta de nuevo.",
+                variant: "destructive",
+            });
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <div className="flex min-h-screen w-full items-center justify-center bg-muted/40">
+            <Card className="w-full max-w-md">
+                <CardHeader>
+                    <div className="flex items-center gap-3 mb-2">
+                        <Briefcase className="h-8 w-8 text-primary" />
+                        <CardTitle className="text-2xl font-headline">¡Un último paso!</CardTitle>
+                    </div>
+                    <CardDescription>
+                        Para finalizar la configuración de tu cuenta, necesitamos que crees tu primera empresa.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                     <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                             <FormField
+                                control={form.control}
+                                name="companyName"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Nombre de tu Empresa</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Ej: Mi Pyme S.A." {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <Button type="submit" disabled={isSubmitting} className="w-full">
+                                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isSubmitting ? 'Creando empresa...' : 'Crear y Continuar'}
+                            </Button>
+                        </form>
+                    </Form>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
+
+function DashboardShell({ children }: { children: ReactNode }) {
+  const { needsCompanySetup, loading: companyLoading } = useCompany();
+
+  if (companyLoading) {
+      return (
+          <div className="flex items-center justify-center h-screen bg-background">
+              <div className="flex flex-col items-center space-y-4">
+                  <Building className="h-12 w-12 text-primary animate-pulse" />
+                  <p className="text-muted-foreground">Cargando empresa...</p>
+              </div>
+          </div>
+      );
+  }
+  
+  if (needsCompanySetup) {
+    return <CompanySetupForm />;
+  }
+
+  return (
+    <SidebarProvider>
+      <div className="flex min-h-screen">
+          <AppSidebar />
+          <SidebarInset>
+              <AppHeader />
+              <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+              {children}
+              </main>
+          </SidebarInset>
+      </div>
+    </SidebarProvider>
+  );
+}
+
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <CompanyProvider>
-        <SidebarProvider>
-        <div className="flex min-h-screen">
-            <AppSidebar />
-            <SidebarInset>
-                <AppHeader />
-                <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
-                {children}
-                </main>
-            </SidebarInset>
-        </div>
-        </SidebarProvider>
+      <DashboardShell>{children}</DashboardShell>
     </CompanyProvider>
   );
 }
+
