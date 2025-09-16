@@ -1,3 +1,4 @@
+
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -42,7 +43,6 @@ const menuItems = [
   { href: '/dashboard/products', label: 'Productos', icon: Package },
   { href: '/dashboard/clients', label: 'Clientes', icon: Users },
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
-  { href: '/dashboard/carriers', label: 'Transportistas', icon: Truck },
   { href: '/dashboard/covenants', label: 'Convenios', icon: Handshake },
   { href: '/dashboard/pricelists', label: 'Listas de Precios', icon: ListRestart },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
