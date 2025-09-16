@@ -210,7 +210,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {watchItems.length === 0 ? (
+                {orderSummary.totalItems === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
                     Añade productos desde el catálogo para ver tu resumen aquí.
                   </p>
@@ -225,7 +225,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                     </div>
                 )}
 
-                {(orderSummary.appliedPromotions.length > 0) && (
+                {orderSummary.appliedPromotions.length > 0 && (
                   <>
                     <Separator />
                     <div className="space-y-2">
@@ -234,16 +234,12 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         Promociones Aplicadas
                       </h4>
                       {orderSummary.appliedPromotions.map((promo, index) => (
-                        promo.freeItems ? (
-                           <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
-                                <span>✨ {promo.description}</span>
-                                <span className="font-semibold">{promo.freeItems.quantity} unid. de regalo</span>
-                           </div>
-                        ) : promo.discountAmount ? (
-                             <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
-                                <span>✨ {promo.description}</span>
-                             </div>
-                        ) : null
+                        <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
+                          <span>✨ {promo.description}</span>
+                          {promo.freeItems && (
+                            <span className="font-semibold">¡Recibes {promo.freeItems.quantity} unid. extra!</span>
+                          )}
+                        </div>
                       ))}
                     </div>
                   </>
@@ -258,7 +254,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                     </div>
                      {orderSummary.discountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600 font-medium">
-                        <span >Descuentos</span>
+                        <span >Descuento General</span>
                         <span>-${orderSummary.discountAmount.toFixed(2)}</span>
                       </div>
                     )}
@@ -267,9 +263,15 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         <span>${orderSummary.taxAmount.toFixed(2)}</span>
                     </div>
                      <div className="flex justify-between font-bold text-base">
-                        <span>Total ({orderSummary.totalItemsWithGift} unid.)</span>
+                        <span>Total a Pagar</span>
                         <span>${orderSummary.total.toFixed(2)}</span>
                     </div>
+                     {orderSummary.totalItemsWithGift > orderSummary.totalItems && (
+                        <div className="flex justify-between font-bold text-base text-primary pt-2 mt-2 border-t">
+                            <span>Total de Unidades a Recibir</span>
+                            <span>{orderSummary.totalItemsWithGift}</span>
+                        </div>
+                    )}
                 </div>
               </CardContent>
               <CardFooter className="flex-col gap-4">
@@ -283,7 +285,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         </FormItem>
                     )}
                 />
-                <Button type="submit" disabled={isSubmitting || watchItems.length === 0} className="w-full">
+                <Button type="submit" disabled={isSubmitting || orderSummary.totalItems === 0} className="w-full">
                   {isSubmitting ? <Loader2 className="animate-spin" /> : "Enviar Pedido"}
                 </Button>
               </CardFooter>
