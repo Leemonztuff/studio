@@ -16,6 +16,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LoggedInLayout } from "@/components/logged-in-layout";
 
 const companySetupSchema = z.object({
   companyName: z.string().min(3, { message: "El nombre de la empresa es requerido." }),
@@ -104,17 +106,9 @@ function DashboardShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <SidebarProvider>
-      <div className="flex min-h-screen">
-          <AppSidebar />
-          <SidebarInset>
-              <AppHeader />
-              <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
-              {children}
-              </main>
-          </SidebarInset>
-      </div>
-    </SidebarProvider>
+    <LoggedInLayout>
+      {children}
+    </LoggedInLayout>
   );
 }
 
@@ -126,4 +120,3 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     </CompanyProvider>
   );
 }
-
