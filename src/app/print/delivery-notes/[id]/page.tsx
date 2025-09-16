@@ -43,6 +43,12 @@ function DeliveryNotePrintPageContent({ params }: { params: { id: string } }) {
     fetchData();
   }, [documentId, getDeliveryNote, getClient, activeCompany]);
 
+  useEffect(() => {
+    if(!loading && deliveryNote) {
+      setTimeout(() => window.print(), 500);
+    }
+  }, [loading, deliveryNote]);
+
   if (loading) {
     return (
         <div className="p-10 text-center">

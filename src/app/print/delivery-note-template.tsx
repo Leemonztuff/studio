@@ -1,3 +1,4 @@
+
 import { DeliveryNote } from '@/hooks/use-delivery-notes';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
@@ -29,7 +30,7 @@ export function DeliveryNoteTemplate({ deliveryNote, client, company }: Delivery
               <div>
                   <h2 className="text-xl font-bold">REMITO</h2>
                   <p className="font-mono">Nro: {deliveryNote.deliveryNoteNumber}</p>
-                  <p>Fecha: {format(deliveryNote.createdAt.toDate(), 'dd/MM/yyyy')}</p>
+                  <p>Fecha: {deliveryNote.createdAt ? format(deliveryNote.createdAt.toDate(), 'dd/MM/yyyy') : ''}</p>
               </div>
           </div>
           <div className="text-xs mt-2">
