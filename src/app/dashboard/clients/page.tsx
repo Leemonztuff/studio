@@ -86,6 +86,7 @@ export default function ClientsPage() {
     if (loading) {
       return Array.from({ length: 3 }).map((_, i) => (
         <TableRow key={i}>
+          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
           <TableCell><Skeleton className="h-5 w-32" /></TableCell>
           <TableCell><Skeleton className="h-5 w-40" /></TableCell>
           <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
@@ -98,7 +99,7 @@ export default function ClientsPage() {
     if (error) {
       return (
         <TableRow>
-          <TableCell colSpan={5} className="h-24 text-center">
+          <TableCell colSpan={6} className="h-24 text-center">
             <Alert variant="destructive" className="max-w-md mx-auto">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Error al cargar los datos</AlertTitle>
@@ -114,6 +115,7 @@ export default function ClientsPage() {
     if (clients.length > 0) {
       return clients.map((client) => (
         <TableRow key={client.id}>
+          <TableCell className="font-mono">{client.clientNumber}</TableCell>
           <TableCell className="font-medium">{client.name}</TableCell>
           <TableCell>{client.email}</TableCell>
           <TableCell className="hidden md:table-cell">{client.phone || '-'}</TableCell>
@@ -152,7 +154,7 @@ export default function ClientsPage() {
 
     return (
       <TableRow>
-        <TableCell colSpan={5} className="h-24 text-center">
+        <TableCell colSpan={6} className="h-24 text-center">
             <Alert className="max-w-md mx-auto">
               <Users className="h-4 w-4" />
               <AlertTitle>No hay clientes todavía.</AlertTitle>
@@ -210,6 +212,7 @@ export default function ClientsPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Nº Cliente</TableHead>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead className="hidden md:table-cell">Teléfono</TableHead>

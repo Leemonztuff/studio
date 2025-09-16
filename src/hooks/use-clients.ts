@@ -12,6 +12,7 @@ import {
   limit,
   collection,
   serverTimestamp,
+  orderBy,
 } from "firebase/firestore";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
@@ -21,6 +22,7 @@ import { useCompany } from "./use-company";
 // Interface for Client data coming from Firestore
 export interface Client {
   id: string;
+  clientNumber: string;
   name: string;
   taxId?: string;
   taxCondition?: string;
@@ -66,6 +68,35 @@ export function useClients() {
     return collection(db, `companies/${activeCompany.id}/clients`);
   }, [activeCompany]);
 
+  const generateClientNumber = async (): Promise<string> => {
+    if (!activeCompany) throw new Error("No company ID available for client number generation");
+    const clientsCollectionRef = collection(db, `companies/${activeCompany.id}/clients`);
+    const q = query(clientsCollectionRef, orderBy("clientNumber", "desc"), limit(1));
+    
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+        return "C-00001";
+    }
+    
+    const lastClient = querySnapshot.docs[0].data();
+    const lastNumberStr = lastClient.clientNumber;
+    
+    if (!lastNumberStr || !lastNumberStr.startsWith("C-")) {
+        console.warn("Last client number format is invalid, starting new sequence.");
+        return "C-00001";
+    }
+
+    try {
+        const lastNum = parseInt(lastNumberStr.split("-")[1], 10);
+        const newNum = (lastNum + 1).toString().padStart(5, "0");
+        return `C-${newNum}`;
+    } catch (e) {
+        console.error("Could not parse last client number. Starting new sequence.", e);
+        return "C-00001";
+    }
+};
+
+
   const addClient = useCallback(
     async (clientData: ClientInput) => {
       try {
@@ -88,8 +119,11 @@ export function useClients() {
           }
         }
         
+        const clientNumber = await generateClientNumber();
+
         const dataToSave: any = {
           ...clientData,
+          clientNumber,
           totalSpent: 0,
         };
         if (!dataToSave.covenantId) {

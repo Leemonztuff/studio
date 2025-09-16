@@ -210,6 +210,7 @@ Registros de los clientes de la empresa.
 
 ```json
 {
+  "clientNumber": "string", // ej: "C-00001"
   "name": "string",
   "taxId": "string", // CUIT, DNI, etc.
   "taxCondition": "string", // "Consumidor Final", "Monotributista", etc.
@@ -263,3 +264,8 @@ Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 9.  **Recibos por Fecha:**
     - **Colección:** `receipts`
     - **Campos:** `date` (descendente)
+
+10. **Clientes por Número de Cliente:**
+    - **Colección:** `clients`
+    - **Campos:** `clientNumber` (descendente)
+```
