@@ -16,6 +16,7 @@ import {
   ShoppingCartIcon,
   CreditCard,
   Handshake,
+  ListRestart,
 } from 'lucide-react';
 
 import {
@@ -41,6 +42,7 @@ const menuItems = [
   { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
   { href: '/dashboard/carriers', label: 'Transportistas', icon: Truck },
   { href: '/dashboard/covenants', label: 'Convenios', icon: Handshake },
+  { href: '/dashboard/pricelists', label: 'Listas de Precios', icon: ListRestart },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
 

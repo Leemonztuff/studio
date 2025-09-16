@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
 import { Covenant } from "@/hooks/use-covenants";
+import { usePricelists } from "@/hooks/use-pricelists";
+import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 
 export const covenantSchema = z.object({
   name: z.string().min(3, "El nombre es obligatorio."),
@@ -33,6 +35,8 @@ interface CovenantFormProps {
 }
 
 export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantFormProps) {
+  const { pricelists, loading: loadingPricelists } = usePricelists();
+  
   const form = useForm<CovenantFormValues>({
     resolver: zodResolver(covenantSchema),
     defaultValues: {
@@ -41,6 +45,11 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       pricelistId: defaultValues?.pricelistId || "",
     },
   });
+
+  const pricelistOptions: ComboboxOption[] = pricelists.map(p => ({
+    value: p.id,
+    label: p.name,
+  }));
 
   return (
     <Form {...form}>
@@ -78,9 +87,16 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
           name="pricelistId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>ID de Lista de Precios (Opcional)</FormLabel>
+              <FormLabel>Lista de Precios Asociada (Opcional)</FormLabel>
               <FormControl>
-                <Input placeholder="Ej: 'lista-mayorista-2024'" {...field} />
+                 <Combobox
+                    options={pricelistOptions}
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder="Seleccionar lista de precios..."
+                    searchPlaceholder="Buscar lista..."
+                    emptyText={loadingPricelists ? "Cargando..." : "No se encontraron listas."}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

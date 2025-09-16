@@ -261,5 +261,3 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
     </div>
   );
 }
-
-    

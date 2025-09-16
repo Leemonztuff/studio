@@ -2,22 +2,27 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company } from './use-company';
 import type { Client } from './use-clients';
 import type { Product } from './use-products';
+import { Pricelist } from './use-pricelists';
+import { Covenant } from './use-covenants';
 
-// This function is now self-contained and doesn't rely on useOrders
+
 const generatePublicOrderNumber = async (companyId: string): Promise<string> => {
     const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
-    const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
+    const q = query(ordersCollectionRef, orderBy("createdAt", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
       return "NP-001";
     }
-    const lastNumber = querySnapshot.docs[0].data().orderNumber;
-    const lastNum = parseInt(lastNumber.split("-")[1]);
+    const lastOrder = querySnapshot.docs[0].data();
+    const lastNumberStr = lastOrder.orderNumber;
+    if (!lastNumberStr || !lastNumberStr.includes('-')) return "NP-001";
+    
+    const lastNum = parseInt(lastNumberStr.split("-")[1], 10);
     if (isNaN(lastNum)) {
         return "NP-001";
     }
@@ -25,11 +30,15 @@ const generatePublicOrderNumber = async (companyId: string): Promise<string> => 
     return `NP-${newNum}`;
 };
 
+interface ProductWithPrice extends Product {
+  finalPrice: number;
+}
+
 
 export function usePublicData(companyId: string, clientId: string) {
   const [company, setCompany] = useState<Company | null>(null);
   const [client, setClient] = useState<Client | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<ProductWithPrice[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,29 +49,49 @@ export function usePublicData(companyId: string, clientId: string) {
 
     const fetchData = async () => {
       try {
-        // Fetch company info
+        // 1. Fetch Company, Client, and Covenant
         const companyRef = doc(db, `companies/${companyId}/info`, 'data');
-        const companySnap = await getDoc(companyRef);
-        if (companySnap.exists()) {
-          setCompany({ id: companyId, ...companySnap.data() } as Company);
-        } else {
-          throw new Error("Company not found");
+        const clientRef = doc(db, `companies/${companyId}/clients`, clientId);
+        
+        const [companySnap, clientSnap] = await Promise.all([
+          getDoc(companyRef),
+          getDoc(clientRef),
+        ]);
+
+        if (!companySnap.exists()) throw new Error("Company not found");
+        if (!clientSnap.exists()) throw new Error("Client not found");
+
+        const clientData = { id: clientId, ...clientSnap.data() } as Client;
+        setCompany({ id: companyId, ...companySnap.data() } as Company);
+        setClient(clientData);
+
+        let pricelist: Pricelist | null = null;
+        if (clientData.covenantId) {
+          const covenantRef = doc(db, `companies/${companyId}/covenants`, clientData.covenantId);
+          const covenantSnap = await getDoc(covenantRef);
+          if (covenantSnap.exists()) {
+            const covenantData = covenantSnap.data() as Covenant;
+            if (covenantData.pricelistId) {
+              const pricelistRef = doc(db, `companies/${companyId}/pricelists`, covenantData.pricelistId);
+              const pricelistSnap = await getDoc(pricelistRef);
+              if (pricelistSnap.exists()) {
+                pricelist = pricelistSnap.data() as Pricelist;
+              }
+            }
+          }
         }
         
-        // Fetch client info
-        const clientRef = doc(db, `companies/${companyId}/clients`, clientId);
-        const clientSnap = await getDoc(clientRef);
-        if (clientSnap.exists()) {
-          setClient({ id: clientId, ...clientSnap.data() } as Client);
-        } else {
-            throw new Error("Client not found");
-        }
-
-        // Fetch active products
+        // 2. Fetch Products and apply pricing logic
         const productsRef = collection(db, `companies/${companyId}/products`);
         const q = query(productsRef, where("status", "==", "active"));
         const productsSnap = await getDocs(q);
-        const productsData = productsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Product));
+        
+        const productsData = productsSnap.docs.map(docSnap => {
+          const product = { id: docSnap.id, ...docSnap.data() } as Product;
+          const finalPrice = pricelist?.prices?.[product.id] ?? product.price;
+          return { ...product, finalPrice, price: finalPrice }; // Overwrite price for consistency
+        });
+
         setProducts(productsData);
 
       } catch (error) {
@@ -93,7 +122,7 @@ export function usePublicData(companyId: string, clientId: string) {
         orderNumber,
         clientId,
         clientName: client.name,
-        date: serverTimestamp(),
+        date: serverTimestamp() as Timestamp,
         status: "pending" as const,
         items: orderData.items,
         subtotal,
@@ -101,7 +130,7 @@ export function usePublicData(companyId: string, clientId: string) {
         total,
         notes: orderData.notes || "",
         origin: 'portal' as const,
-        createdAt: serverTimestamp(),
+        createdAt: serverTimestamp() as Timestamp,
     };
 
     const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
