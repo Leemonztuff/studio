@@ -1,3 +1,4 @@
+
 import { Proforma } from '@/hooks/use-proformas';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
@@ -83,7 +84,20 @@ export function ProformaTemplate({ proforma, client, company }: ProformaTemplate
       </div>
 
       {/* Footer */}
-      <div className="flex justify-end mb-4">
+      <div className="flex justify-between items-end mb-4">
+        {/* Payment Terms */}
+        <div className="w-2/3 text-xs">
+          {proforma.paymentTerms && (
+            <div className="border border-gray-400 rounded p-2 bg-gray-50">
+              <p className="font-bold underline">Condiciones de Pago:</p>
+              <p>{proforma.paymentTerms}</p>
+              {proforma.dueDate && (
+                <p className="mt-1"><span className="font-bold">Fecha de Vencimiento:</span> {format(proforma.dueDate.toDate(), 'dd/MM/yyyy')}</p>
+              )}
+            </div>
+          )}
+        </div>
+        {/* Totals */}
         <div className="w-1/3 text-xs">
           <div className="flex justify-between"><span>Subtotal:</span><span>${proforma.subtotal.toFixed(2)}</span></div>
           <div className="flex justify-between"><span>IVA 21%:</span><span>${proforma.taxAmount.toFixed(2)}</span></div>

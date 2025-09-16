@@ -39,6 +39,8 @@ export interface Proforma {
   total: number;
   notes?: string;
   validUntil?: Timestamp;
+  paymentTerms?: string; // e.g. "50% upfront, 50% on delivery", "Net 30"
+  dueDate?: Timestamp;
 }
 
 export type ProformaFormValues = {
@@ -51,6 +53,8 @@ export type ProformaFormValues = {
     unitPrice: number;
   }[];
   notes?: string;
+  paymentTerms?: string;
+  dueDate?: Date;
 };
 
 
@@ -123,6 +127,8 @@ export function useProformas() {
           total,
           notes: proformaData.notes,
           validUntil: proformaData.validUntil ? Timestamp.fromDate(proformaData.validUntil) : undefined,
+          paymentTerms: proformaData.paymentTerms,
+          dueDate: proformaData.dueDate ? Timestamp.fromDate(proformaData.dueDate) : undefined,
         };
         
         await addProformaDoc(newProforma as any);

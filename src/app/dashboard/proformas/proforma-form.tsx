@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -31,6 +32,8 @@ export const proformaSchema = z.object({
     unitPrice: z.coerce.number().min(0, "El precio no puede ser negativo."),
   })).min(1, "La factura proforma debe tener al menos un ítem."),
   notes: z.string().optional(),
+  paymentTerms: z.string().optional(),
+  dueDate: z.date().optional(),
 });
 
 export type ProformaFormValues = z.infer<typeof proformaSchema>;
@@ -57,6 +60,8 @@ export function ProformaForm({ onSubmit, defaultValues, isSaving }: ProformaForm
         unitPrice: item.unitPrice,
       })),
       notes: defaultValues.notes || "",
+      paymentTerms: defaultValues.paymentTerms || "",
+      dueDate: defaultValues.dueDate?.toDate(),
     } : {
       date: new Date(),
       items: [{ productId: "", quantity: 1, unitPrice: 0 }],
@@ -198,6 +203,49 @@ export function ProformaForm({ onSubmit, defaultValues, isSaving }: ProformaForm
         </div>
 
         <FormField
+            control={form.control}
+            name="paymentTerms"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Condiciones de Pago (Opcional)</FormLabel>
+                <FormControl>
+                    <Input placeholder="Ej: 50% anticipo, 50% a 15 días" {...field} />
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+        />
+        
+        <div className="grid grid-cols-2 gap-4">
+            <FormField
+                control={form.control}
+                name="dueDate"
+                render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                        <FormLabel>Fecha de Vencimiento (Opcional)</FormLabel>
+                        <FormControl>
+                            <DatePicker date={field.value} setDate={field.onChange} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="validUntil"
+                render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                        <FormLabel>Válido Hasta (Opcional)</FormLabel>
+                        <FormControl>
+                            <DatePicker date={field.value} setDate={field.onChange} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
+
+        <FormField
           control={form.control}
           name="notes"
           render={({ field }) => (
@@ -209,20 +257,6 @@ export function ProformaForm({ onSubmit, defaultValues, isSaving }: ProformaForm
               <FormMessage />
             </FormItem>
           )}
-        />
-        
-        <FormField
-            control={form.control}
-            name="validUntil"
-            render={({ field }) => (
-                <FormItem className="flex flex-col">
-                    <FormLabel>Válido Hasta (Opcional)</FormLabel>
-                    <FormControl>
-                        <DatePicker date={field.value} setDate={field.onChange} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
         />
 
         <Button type="submit" disabled={isSaving} className="w-full">
