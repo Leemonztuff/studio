@@ -1,232 +1,105 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Box, AlertCircle } from "lucide-react";
+import { Box, Copy, PlusCircle } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
-
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ProductForm, ProductFormValues } from "./product-form";
+import { useProducts, Product } from "@/hooks/use-products";
+import { DashboardPage } from "@/components/dashboard-page";
+import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ProductForm, ProductFormValues } from "./product-form";
-import { useProducts, Product } from "@/hooks/use-products";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-
+import { Button } from "@/components/ui/button";
 
 export default function ProductsPage() {
   const { products, loading, error, addProduct, updateProduct, deleteProduct } = useProducts();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const { toast } = useToast();
 
-  const handleOpenDialog = (product?: Product) => {
-    setEditingProduct(product || null);
-    setIsDialogOpen(true);
-  };
-
-  const handleCloseDialog = () => {
-    setEditingProduct(null);
-    setIsDialogOpen(false);
-  }
-
-  const handleFormSubmit = async (values: ProductFormValues) => {
+  const handleFormSubmit = async (isEditing: boolean, values: ProductFormValues, id?: string) => {
     setIsSubmitting(true);
     try {
-      if (editingProduct) {
-        await updateProduct(editingProduct.id, values);
+      if (isEditing && id) {
+        await updateProduct(id, values);
       } else {
         await addProduct(values);
       }
-      handleCloseDialog();
-    } catch (error) {
-      console.error("Failed to submit product form:", error);
+      return true; // Indicate success
+    } catch (err) {
+      console.error("Failed to submit product form:", err);
+      return false; // Indicate failure
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDelete = async (productId: string) => {
-    // Optional: Add a confirmation dialog before deleting
-    await deleteProduct(productId);
-  }
+  const productColumns = [
+    {
+      header: "Imagen",
+      accessor: (p: Product) => (
+        <Image
+          alt={p.name}
+          className="aspect-square rounded-md object-cover"
+          height="40"
+          src={p.imageUrl || "https://picsum.photos/seed/placeholder/40/40"}
+          width="40"
+          data-ai-hint="product image"
+        />
+      ),
+      hiddenOnMobile: true,
+    },
+    { header: "Nombre", accessor: (p: Product) => p.name },
+    {
+      header: "Estado",
+      accessor: (p: Product) => (
+        <Badge variant={p.status === "active" ? "secondary" : "outline"}>
+          {p.status === "active" ? "Activo" : "Archivado"}
+        </Badge>
+      ),
+      hiddenOnMobile: true,
+    },
+    { header: "Precio", accessor: (p: Product) => `$${p.price.toFixed(2)}`, isNumeric: true },
+    { header: "Stock", accessor: (p: Product) => p.stockTracking ? p.stock : "N/A", isNumeric: true, hiddenOnMobile: true },
+    { header: "Tipo", accessor: (p: Product) => p.type === "product" ? "Producto" : "Servicio", hiddenOnMobile: true },
+  ];
 
-  const renderContent = () => {
-    if (loading) {
-      return Array.from({ length: 3 }).map((_, i) => (
-        <TableRow key={i}>
-          <TableCell className="hidden sm:table-cell">
-            <Skeleton className="aspect-square w-[64px] rounded-md" />
-          </TableCell>
-          <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-16" /></TableCell>
-          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-12" /></TableCell>
-          <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-8" /></TableCell>
-        </TableRow>
-      ));
+  const handleAdd = (values: ProductFormValues) => handleFormSubmit(false, values);
+  const handleUpdate = (values: ProductFormValues) => {
+    if ('id' in values) {
+       return handleFormSubmit(true, values, (values as Product).id);
     }
-
-    if (error) {
-      return (
-        <TableRow>
-          <TableCell colSpan={7} className="h-24 text-center">
-            <Alert variant="destructive" className="max-w-md mx-auto">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Error al cargar los datos</AlertTitle>
-              <AlertDescription>
-                No se pudieron cargar los productos. Por favor, intenta de nuevo más tarde.
-              </AlertDescription>
-            </Alert>
-          </TableCell>
-        </TableRow>
-      );
-    }
-
-    if (products.length > 0) {
-      return products.map((product) => (
-          <TableRow key={product.id}>
-              <TableCell className="hidden sm:table-cell">
-              <Image
-                  alt={product.name}
-                  className="aspect-square rounded-md object-cover"
-                  height="64"
-                  src={product.imageUrl || "https://picsum.photos/seed/placeholder/64/64"}
-                  width="64"
-                  data-ai-hint="product image"
-              />
-              </TableCell>
-              <TableCell className="font-medium">{product.name}</TableCell>
-              <TableCell>
-              <Badge variant={product.status === "active" ? "secondary" : "outline"}>
-                  {product.status === "active" ? "Activo" : "Archivado"}
-              </Badge>
-              </TableCell>
-              <TableCell>${product.price.toFixed(2)}</TableCell>
-              <TableCell className="hidden md:table-cell">
-              {product.stockTracking ? product.stock : "N/A"}
-              </TableCell>
-              <TableCell className="hidden md:table-cell capitalize">
-              {product.type === "product" ? "Producto" : "Servicio"}
-              </TableCell>
-              <TableCell>
-                  <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                      <Button aria-haspopup="true" size="icon" variant="ghost">
-                          <MoreHorizontal className="h-4 w-4" />
-                          <span className="sr-only">Toggle menu</span>
-                      </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                      <DropdownMenuItem onClick={() => handleOpenDialog(product)}>
-                          <Pencil className="mr-2 h-4 w-4"/>
-                          Editar
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(product.id)}>
-                          <Trash2 className="mr-2 h-4 w-4"/>
-                          Eliminar
-                      </DropdownMenuItem>
-                      </DropdownMenuContent>
-                  </DropdownMenu>
-              </TableCell>
-          </TableRow>
-      ));
-    }
-
-    return (
-      <TableRow>
-          <TableCell colSpan={7} className="h-24 text-center">
-                <Alert className="max-w-md mx-auto">
-                  <Box className="h-4 w-4" />
-                  <AlertTitle>No hay productos todavía.</AlertTitle>
-                  <AlertDescription>
-                      Comienza a construir tu catálogo haciendo clic en "Añadir Producto".
-                  </AlertDescription>
-              </Alert>
-          </TableCell>
-      </TableRow>
-    );
+    return Promise.resolve(false);
   };
-
+  
   return (
-    <>
-      <div className="flex items-center">
-          <div className="ml-auto flex items-center gap-2">
-              <Button size="sm" variant="outline" className="h-8 gap-1">
-                  <File className="h-3.5 w-3.5" />
-                  <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                  Exportar
-                  </span>
-              </Button>
-              <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()}>
-                  <PlusCircle className="h-3.5 w-3.5" />
-                  <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                  Añadir Producto
-                  </span>
-              </Button>
-          </div>
-      </div>
-      <Card>
-          <CardHeader>
-          <CardTitle className="font-headline">Productos y Servicios</CardTitle>
-          <CardDescription>
-              Gestiona tus productos y servicios, incluyendo precios y stock.
-          </CardDescription>
-          </CardHeader>
-          <CardContent>
-          <Table>
-              <TableHeader>
-              <TableRow>
-                  <TableHead className="hidden w-[100px] sm:table-cell">
-                  <span className="sr-only">Imagen</span>
-                  </TableHead>
-                  <TableHead>Nombre</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Precio</TableHead>
-                  <TableHead className="hidden md:table-cell">Stock</TableHead>
-                  <TableHead className="hidden md:table-cell">Tipo</TableHead>
-                  <TableHead>
-                      <span className="sr-only">Acciones</span>
-                  </TableHead>
-              </TableRow>
-              </TableHeader>
-              <TableBody>
-                {renderContent()}
-              </TableBody>
-          </Table>
-          </CardContent>
-           <CardFooter>
-            <div className="text-xs text-muted-foreground">
-              Mostrando <strong>{products.length}</strong> de <strong>{products.length}</strong> productos
-            </div>
-          </CardFooter>
-      </Card>
-      
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col">
-            <DialogHeader>
-                <DialogTitle className="font-headline">{editingProduct ? "Editar Producto/Servicio" : "Crear Nuevo Producto/Servicio"}</DialogTitle>
-            </DialogHeader>
-            <div className="overflow-y-auto px-1">
-              <ProductForm
-                  onSubmit={handleFormSubmit}
-                  defaultValues={editingProduct}
-                  isSaving={isSubmitting}
-              />
-            </div>
-        </DialogContent>
-      </Dialog>
-    </>
+    <DashboardPage<Product>
+      pageTitle="Productos"
+      data={products}
+      columns={productColumns}
+      loading={loading}
+      error={error}
+      onAdd={handleAdd}
+      onUpdate={handleUpdate}
+      onDelete={(product) => deleteProduct(product.id)}
+      FormComponent={ProductForm}
+      formDialogProps={{
+        title: { add: "Añadir Producto", edit: "Editar Producto" },
+        description: { add: "Completa los datos para crear un nuevo producto o servicio.", edit: "Modifica los datos del producto o servicio." },
+        className: "sm:max-w-xl max-h-[90vh] flex flex-col"
+      }}
+      searchPlaceholder="Buscar por nombre..."
+      searchKey="name"
+      emptyState={{
+        Icon: Box,
+        title: "No hay productos todavía.",
+        description: "Comienza a construir tu catálogo haciendo clic en 'Añadir Producto'.",
+      }}
+    />
   );
 }

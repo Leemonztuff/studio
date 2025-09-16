@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo, ReactNode } from "react";
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Search } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Search, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -29,26 +29,23 @@ interface DashboardPageProps<T> {
   }[];
   loading: boolean;
   error?: Error | null;
-  onAdd: () => void;
+  onAdd: (item?: any) => void;
   onUpdate: (item: T) => void;
   onDelete: (item: T) => void;
-  FormComponent: React.FC<{
-    onSubmit: (values: any) => void;
-    defaultValues: T | null;
-    isSaving: boolean;
-  }>;
+  FormComponent: React.FC<any>;
   formDialogProps: {
     title: { add: string; edit: string };
     description: { add: string; edit: string };
     className?: string;
   };
   searchPlaceholder: string;
+  searchKey?: keyof T;
   emptyState: {
     Icon: React.ElementType;
     title: string;
     description: string;
   };
-  searchKey?: keyof T;
+  children?: ReactNode; // To allow custom actions or components
 }
 
 export function DashboardPage<T extends { id: string; name?: string }>({
@@ -63,8 +60,9 @@ export function DashboardPage<T extends { id: string; name?: string }>({
   FormComponent,
   formDialogProps,
   searchPlaceholder,
-  emptyState,
   searchKey = "name",
+  emptyState,
+  children
 }: DashboardPageProps<T>) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -101,18 +99,26 @@ export function DashboardPage<T extends { id: string; name?: string }>({
     if (!searchTerm) return data;
     return data.filter((item) => {
       const value = item[searchKey as keyof T];
-      return typeof value === 'string' && value.toLowerCase().includes(searchTerm.toLowerCase());
+      if (typeof value === 'string') {
+        return value.toLowerCase().includes(searchTerm.toLowerCase());
+      }
+      // Fallback for non-string or complex values
+      const accessorValue = columns.find(c => c.header.toLowerCase() === (searchKey as string).toLowerCase())?.accessor(item);
+      if (typeof accessorValue === 'string') {
+         return accessorValue.toLowerCase().includes(searchTerm.toLowerCase());
+      }
+      return false;
     });
-  }, [data, searchTerm, searchKey]);
+  }, [data, searchTerm, searchKey, columns]);
 
   const MobileCard = ({ item }: { item: T }) => (
     <Card>
       <CardContent className="p-4">
         <div className="flex justify-between items-start">
-          <div className="font-semibold">{columns[0].accessor(item)}</div>
+          <div className="font-semibold">{columns.find(c => c.header === 'Nombre')?.accessor(item) || columns[0].accessor(item)}</div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-8 w-8">
+              <Button size="icon" variant="ghost" className="h-8 w-8 -mt-1 -mr-2">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -123,13 +129,16 @@ export function DashboardPage<T extends { id: string; name?: string }>({
               <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive">
                 <Trash2 className="mr-2 h-4 w-4" /> Eliminar
               </DropdownMenuItem>
+              {children && React.Children.map(children, (child: any) => 
+                child.type === DropdownMenu && React.cloneElement(child, { item })
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="text-sm text-muted-foreground mt-2">
+        <div className="text-sm text-muted-foreground mt-2 space-y-1">
             {columns.slice(1).map((col, idx) => !col.hiddenOnMobile && (
                 <div key={idx} className="flex justify-between">
-                    <span>{col.header}:</span>
+                    <span className="font-medium text-foreground">{col.header}:</span>
                     <span className={col.isNumeric ? 'text-right' : ''}>{col.accessor(item)}</span>
                 </div>
             ))}
@@ -143,14 +152,25 @@ export function DashboardPage<T extends { id: string; name?: string }>({
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">{pageTitle}</h1>
         <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" variant="outline" className="h-8 gap-1">
-            <File className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Exportar</span>
-          </Button>
-          <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()}>
-            <PlusCircle className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Añadir</span>
-          </Button>
+           <div className="hidden sm:flex items-center gap-2">
+             <Button size="sm" variant="outline" className="h-8 gap-1">
+                <File className="h-3.5 w-3.5" />
+                <span>Exportar</span>
+              </Button>
+              <Button size="sm" className="h-8 gap-1" onClick={() => onAdd()}>
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span>Añadir</span>
+              </Button>
+            </div>
+             <div className="sm:hidden">
+                 <Button size="sm" className="h-8 gap-1" onClick={() => onAdd()}>
+                    <PlusCircle className="h-3.5 w-3.5" />
+                    <span className="sr-only">Añadir</span>
+                </Button>
+            </div>
+             {children && React.Children.map(children, (child: any) => 
+                child.type !== DropdownMenu && child
+             )}
         </div>
       </div>
       
@@ -161,7 +181,7 @@ export function DashboardPage<T extends { id: string; name?: string }>({
               <CardTitle className="font-headline">Lista de {pageTitle.toLowerCase()}</CardTitle>
               <CardDescription>Gestiona, busca y visualiza los {pageTitle.toLowerCase()} de tu empresa.</CardDescription>
             </div>
-            <div className="relative">
+            <div className="relative w-full md:w-auto">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
@@ -184,7 +204,7 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                       {col.header}
                     </TableHead>
                   ))}
-                  <TableHead><span className="sr-only">Acciones</span></TableHead>
+                  <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -192,9 +212,19 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                   Array.from({ length: 4 }).map((_, i) => (
                     <TableRow key={i}>
                       {columns.map((_, j) => <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>)}
-                      <TableCell><Skeleton className="h-8 w-8" /></TableCell>
+                      <TableCell><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                     </TableRow>
                   ))
+                ) : error ? (
+                   <TableRow>
+                      <TableCell colSpan={columns.length + 1} className="h-24 text-center">
+                        <Alert variant="destructive" className="max-w-md mx-auto">
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertTitle>Error al cargar los datos</AlertTitle>
+                          <AlertDescription>{error.message}</AlertDescription>
+                        </Alert>
+                      </TableCell>
+                    </TableRow>
                 ) : filteredData.length > 0 ? (
                   filteredData.map((item) => (
                     <TableRow key={item.id}>
@@ -212,6 +242,9 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
                             <DropdownMenuItem onClick={() => handleOpenDialog(item)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar</DropdownMenuItem>
+                             {children && React.Children.map(children, (child: any) => 
+                                child.type === DropdownMenu && React.cloneElement(child.props.children, { item })
+                              )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
