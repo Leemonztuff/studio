@@ -4,6 +4,12 @@
 import { Timestamp } from "firebase/firestore";
 import { useCollection } from "./use-collection";
 
+export interface Promotion {
+  type: 'buy_x_get_y';
+  buyQuantity: number;
+  getQuantity: number;
+}
+
 export interface Covenant {
   id: string;
   name: string;
@@ -17,8 +23,7 @@ export interface Covenant {
 
   // Promotions
   discountPercentage?: number;
-  promoBuyQuantity?: number;
-  promoGetQuantity?: number;
+  promotions?: Promotion[]; // Array for multiple promotions like N+M
   hasFreeShipping: boolean;
   freeShippingThreshold?: number;
 }

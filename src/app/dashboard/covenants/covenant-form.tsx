@@ -2,7 +2,7 @@
 "use client";
 
 import { z } from "zod";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,37 +16,38 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { Covenant } from "@/hooks/use-covenants";
 import { usePricelists } from "@/hooks/use-pricelists";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { Switch } from "@/components/ui/switch";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+
+const promotionSchema = z.object({
+  type: z.literal('buy_x_get_y'),
+  buyQuantity: z.coerce.number().min(1, "La cantidad de compra debe ser al menos 1."),
+  getQuantity: z.coerce.number().min(1, "La cantidad de regalo debe ser al menos 1."),
+});
+
 
 export const covenantSchema = z.object({
   name: z.string().min(3, "El nombre es obligatorio."),
   description: z.string().optional(),
   pricelistId: z.string().optional(),
   
-  // Billing
   applyTax: z.boolean().default(true),
   taxRate: z.coerce.number().min(0).max(1).default(0.21),
 
-  // Promotions
   discountPercentage: z.coerce.number().min(0).max(100).optional(),
   
-  promoBuyQuantity: z.coerce.number().min(1).optional(),
-  promoGetQuantity: z.coerce.number().min(1).optional(),
+  promotions: z.array(promotionSchema).optional(),
 
   hasFreeShipping: z.boolean().default(false),
   freeShippingThreshold: z.coerce.number().min(1).optional(),
 }).refine(data => !data.hasFreeShipping || (data.hasFreeShipping && data.freeShippingThreshold), {
     message: "Debe especificar un umbral si el envío gratis está activado.",
     path: ["freeShippingThreshold"],
-}).refine(data => (!data.promoBuyQuantity && !data.promoGetQuantity) || (data.promoBuyQuantity && data.promoGetQuantity), {
-    message: "Debe completar la cantidad de compra y de regalo para la promoción.",
-    path: ["promoGetQuantity"],
 });
 
 export type CovenantFormValues = z.infer<typeof covenantSchema>;
@@ -68,8 +69,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       applyTax: defaultValues.applyTax ?? true,
       hasFreeShipping: defaultValues.hasFreeShipping ?? false,
       discountPercentage: defaultValues.discountPercentage ?? undefined,
-      promoBuyQuantity: defaultValues.promoBuyQuantity ?? undefined,
-      promoGetQuantity: defaultValues.promoGetQuantity ?? undefined,
+      promotions: defaultValues.promotions ?? [],
       freeShippingThreshold: defaultValues.freeShippingThreshold ?? undefined,
     } : {
       name: "",
@@ -78,11 +78,15 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       applyTax: true,
       taxRate: 0.21,
       discountPercentage: undefined,
-      promoBuyQuantity: undefined,
-      promoGetQuantity: undefined,
+      promotions: [],
       hasFreeShipping: false,
       freeShippingThreshold: undefined,
     },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "promotions",
   });
 
   const pricelistOptions: ComboboxOption[] = pricelists.map(p => ({
@@ -221,35 +225,52 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
                  </div>
                 <Separator />
                 <div>
-                    <h4 className="font-medium mb-2">Promoción "N+M" (Lleva-Paga)</h4>
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="promoBuyQuantity"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Comprando (N)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" min="1" placeholder="Ej: 6" {...field} value={field.value ?? ''} />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="promoGetQuantity"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Lleva Gratis (M)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" min="1" placeholder="Ej: 1" {...field} value={field.value ?? ''} />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                    <h4 className="font-medium mb-2">Promociones "N+M" (Lleva-Paga)</h4>
+                    <div className="space-y-4">
+                        {fields.map((field, index) => (
+                          <div key={field.id} className="flex items-end gap-4 p-4 border rounded-md">
+                            <FormField
+                                control={form.control}
+                                name={`promotions.${index}.buyQuantity`}
+                                render={({ field }) => (
+                                    <FormItem className="flex-1">
+                                    <FormLabel>Comprando (N)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" min="1" placeholder="Ej: 6" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name={`promotions.${index}.getQuantity`}
+                                render={({ field }) => (
+                                    <FormItem className="flex-1">
+                                    <FormLabel>Lleva Gratis (M)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" min="1" placeholder="Ej: 1" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)}>
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
                     </div>
+                     <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-4"
+                        onClick={() => append({ type: 'buy_x_get_y', buyQuantity: 0, getQuantity: 0 })}
+                    >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Añadir Promoción N+M
+                    </Button>
                 </div>
                  <Separator />
                  <div>

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Covenant } from "./use-covenants";
+import { Covenant, Promotion } from "./use-covenants";
 
 interface OrderItem {
   quantity: number;
@@ -19,30 +19,34 @@ export function useOrderCalculator() {
       totalItems += item.quantity;
     });
 
+    // 1. General Discount
     let discountAmount = 0;
     if (covenant?.discountPercentage) {
         discountAmount = subtotal * (covenant.discountPercentage / 100);
     }
     
-    // N+M promotion logic (simplified: applies to cheapest items)
-    if (covenant?.promoBuyQuantity && covenant.promoGetQuantity && totalItems >= covenant.promoBuyQuantity) {
-        const sortedItems = [...items].sort((a, b) => a.unitPrice - b.unitPrice);
-        let freeItemsCount = 0;
-        let itemsConsidered = 0;
+    // 2. N+M Promotions Logic
+    if (covenant?.promotions && covenant.promotions.length > 0) {
+        // Create a flat array of all item prices, repeated by their quantity
+        const allItemPrices = items.flatMap(item => Array(item.quantity).fill(item.unitPrice));
+        allItemPrices.sort((a, b) => a - b); // Sort prices from cheapest to most expensive
+
+        // Sort promotions from best to worst (more items required is better)
+        const sortedPromotions = [...covenant.promotions].sort((a, b) => b.buyQuantity - a.buyQuantity);
         
-        while (itemsConsidered + covenant.promoBuyQuantity <= totalItems && freeItemsCount < covenant.promoGetQuantity) {
-            let freebieValue = 0;
-            // Find value of cheapest item to make free
-            for (let i = 0; i < sortedItems.length; i++) {
-                if (sortedItems[i].quantity > 0) {
-                    freebieValue = sortedItems[i].unitPrice;
-                    sortedItems[i].quantity -= 1; // Mark as "used" for this promo cycle
-                    break;
-                }
+        let remainingItemsCount = totalItems;
+        let freeItemsCount = 0;
+
+        for (const promo of sortedPromotions) {
+            while (remainingItemsCount >= promo.buyQuantity) {
+                remainingItemsCount -= promo.buyQuantity;
+                freeItemsCount += promo.getQuantity;
             }
-            discountAmount += freebieValue;
-            itemsConsidered += covenant.promoBuyQuantity;
-            freeItemsCount++;
+        }
+        
+        // The discount is the sum of the prices of the cheapest items
+        for(let i = 0; i < freeItemsCount && i < allItemPrices.length; i++) {
+            discountAmount += allItemPrices[i];
         }
     }
 
