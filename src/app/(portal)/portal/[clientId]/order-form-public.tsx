@@ -98,7 +98,8 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
   };
 
   const orderSummary = useMemo(() => {
-    return calculateOrderCalculator(watchItems, covenant);
+    const validItems = watchItems.filter(item => item.quantity > 0);
+    return calculateOrderCalculator(validItems, covenant);
   }, [watchItems, covenant, calculateOrderCalculator]);
 
 
@@ -215,7 +216,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                   </p>
                 ) : (
                     <div className="space-y-2">
-                        {watchItems.map(item => (
+                        {watchItems.filter(item => item.quantity > 0).map(item => (
                              <div key={item.productId} className="flex justify-between items-center text-sm">
                                 <span>{item.quantity} x {item.productName}</span>
                                 <span className="font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</span>
@@ -224,7 +225,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                     </div>
                 )}
 
-                {(orderSummary.appliedPromotions.length > 0 || orderSummary.discountAmount > 0) && (
+                {(orderSummary.appliedPromotions.length > 0) && (
                   <>
                     <Separator />
                     <div className="space-y-2">
@@ -233,10 +234,16 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         Promociones Aplicadas
                       </h4>
                       {orderSummary.appliedPromotions.map((promo, index) => (
-                        <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
-                          <span>✨ {promo.description}</span>
-                          {promo.freeItems && <span>{promo.freeItems} unid. de regalo</span>}
-                        </div>
+                        promo.freeItems ? (
+                           <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
+                                <span>✨ {promo.description}</span>
+                                <span className="font-semibold">{promo.freeItems.quantity} unid. de regalo</span>
+                           </div>
+                        ) : promo.discountAmount ? (
+                             <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
+                                <span>✨ {promo.description}</span>
+                             </div>
+                        ) : null
                       ))}
                     </div>
                   </>
@@ -246,12 +253,12 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                 <Separator />
                  <div className="space-y-1 text-sm">
                     <div className="flex justify-between">
-                        <span className="text-muted-foreground">Subtotal</span>
+                        <span className="text-muted-foreground">Subtotal ({orderSummary.totalItems} unid.)</span>
                         <span>${orderSummary.subtotal.toFixed(2)}</span>
                     </div>
                      {orderSummary.discountAmount > 0 && (
-                      <div className="flex justify-between text-emerald-600">
-                        <span className="text-muted-foreground">Descuentos</span>
+                      <div className="flex justify-between text-emerald-600 font-medium">
+                        <span >Descuentos</span>
                         <span>-${orderSummary.discountAmount.toFixed(2)}</span>
                       </div>
                     )}
@@ -260,7 +267,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         <span>${orderSummary.taxAmount.toFixed(2)}</span>
                     </div>
                      <div className="flex justify-between font-bold text-base">
-                        <span>Total</span>
+                        <span>Total ({orderSummary.totalItemsWithGift} unid.)</span>
                         <span>${orderSummary.total.toFixed(2)}</span>
                     </div>
                 </div>

@@ -4,15 +4,20 @@
 import { Covenant, Promotion } from "./use-covenants";
 
 interface OrderItem {
+  productId: string;
+  productName: string;
   quantity: number;
   unitPrice: number;
 }
 
-interface AppliedPromotion {
+export interface AppliedPromotion {
     type: 'buy_x_get_y' | 'discount' | 'free_shipping';
     description: string;
     discountAmount?: number;
-    freeItems?: number;
+    freeItems?: {
+        quantity: number;
+        description: string;
+    };
 }
 
 export function useOrderCalculator() {
@@ -28,23 +33,14 @@ export function useOrderCalculator() {
     });
 
     let finalDiscountAmount = 0;
-
-    // 1. General Discount
-    if (covenant?.discountPercentage && covenant.discountPercentage > 0) {
-        const discountValue = subtotal * (covenant.discountPercentage / 100);
-        finalDiscountAmount += discountValue;
-        appliedPromotions.push({
-            type: 'discount',
-            description: `Descuento general del ${covenant.discountPercentage}%`,
-            discountAmount: discountValue
-        });
-    }
-    
-    // 2. N+M Promotions Logic
     let freeItemsCount = 0;
+    let freeItemsDescription = "";
+
+
+    // 1. N+M Promotions Logic
     if (covenant?.promotions && covenant.promotions.length > 0) {
         const allItemPrices = items.flatMap(item => Array(item.quantity).fill(item.unitPrice));
-        allItemPrices.sort((a, b) => a - b); 
+        allItemPrices.sort((a, b) => a - b); // Sort from cheapest to most expensive
 
         const sortedPromotions = [...covenant.promotions].sort((a, b) => b.buyQuantity - a.buyQuantity);
         
@@ -60,7 +56,10 @@ export function useOrderCalculator() {
                 appliedPromotions.push({
                     type: 'buy_x_get_y',
                     description: `¡Promo ${promo.buyQuantity}+${promo.getQuantity} aplicada!`,
-                    freeItems: itemsGivenFree
+                    freeItems: {
+                        quantity: itemsGivenFree,
+                        description: `¡Llevas ${itemsGivenFree} de regalo!`
+                    }
                 });
             }
         }
@@ -71,6 +70,16 @@ export function useOrderCalculator() {
         }
     }
 
+    // 2. General Discount
+    if (covenant?.discountPercentage && covenant.discountPercentage > 0) {
+        const discountValue = (subtotal - finalDiscountAmount) * (covenant.discountPercentage / 100);
+        finalDiscountAmount += discountValue;
+        appliedPromotions.push({
+            type: 'discount',
+            description: `Descuento general del ${covenant.discountPercentage}%`,
+            discountAmount: discountValue
+        });
+    }
 
     const taxableAmount = subtotal - finalDiscountAmount;
     
@@ -79,7 +88,7 @@ export function useOrderCalculator() {
     
     const total = taxableAmount + taxAmount;
     
-    const freeShipping = covenant?.hasFreeShipping && covenant.freeShippingThreshold ? totalItems >= covenant.freeShippingThreshold : false;
+    const freeShipping = covenant?.hasFreeShipping && covenant.freeShippingThreshold ? (totalItems + freeItemsCount) >= covenant.freeShippingThreshold : false;
     if (freeShipping) {
         appliedPromotions.push({
             type: 'free_shipping',
@@ -95,6 +104,7 @@ export function useOrderCalculator() {
       taxRate,
       total,
       totalItems,
+      totalItemsWithGift: totalItems + freeItemsCount,
       appliedPromotions,
       freeShipping,
     };
