@@ -21,7 +21,6 @@ import { useProducts } from "@/hooks/use-products";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Order } from "@/hooks/use-orders";
-import { Switch } from "@/components/ui/switch";
 
 export const orderSchema = z.object({
   clientId: z.string().min(1, "Debes seleccionar un cliente."),
@@ -33,7 +32,6 @@ export const orderSchema = z.object({
     unitPrice: z.coerce.number().min(0, "El precio no puede ser negativo."),
   })).min(1, "El documento debe tener al menos un ítem."),
   notes: z.string().optional(),
-  isProforma: z.boolean().default(false),
 });
 
 export type OrderFormValues = z.infer<typeof orderSchema>;
@@ -60,11 +58,9 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
         unitPrice: item.unitPrice,
       })),
       notes: defaultValues.notes || "",
-      isProforma: false, // Default to false when editing
     } : {
       date: new Date(),
       items: [{ productId: "", quantity: 1, unitPrice: 0 }],
-      isProforma: false,
     },
   });
 
@@ -83,37 +79,9 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
     }
   }
 
-  const isProforma = form.watch("isProforma");
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <FormField
-            control={form.control}
-            name="isProforma"
-            render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                <div className="space-y-0.5">
-                    <FormLabel className="text-base">
-                    Generar como Proforma (no oficial)
-                    </FormLabel>
-                    <FormDescription>
-                    {defaultValues 
-                      ? "Al activar, esta nota de pedido se convertirá en una factura proforma y se eliminará de la lista de pedidos."
-                      : "Marca esta opción para crear un registro no fiscal (proforma) en lugar de una nota de pedido oficial."
-                    }
-                    </FormDescription>
-                </div>
-                <FormControl>
-                    <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    />
-                </FormControl>
-                </FormItem>
-            )}
-        />
-        
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <FormField
                 control={form.control}
@@ -244,25 +212,23 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
           )}
         />
         
-        {!isProforma && (
-            <FormField
-                control={form.control}
-                name="validUntil"
-                render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                        <FormLabel>Válido Hasta (Opcional)</FormLabel>
-                        <FormControl>
-                            <DatePicker date={field.value} setDate={field.onChange} />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}
-            />
-        )}
+        <FormField
+            control={form.control}
+            name="validUntil"
+            render={({ field }) => (
+                <FormItem className="flex flex-col">
+                    <FormLabel>Válido Hasta (Opcional)</FormLabel>
+                    <FormControl>
+                        <DatePicker date={field.value} setDate={field.onChange} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isSaving ? 'Guardando...' : (isProforma ? 'Convertir a Factura Proforma' : 'Guardar Nota de Pedido')}
+          {isSaving ? 'Guardando...' : 'Guardar Nota de Pedido'}
         </Button>
       </form>
     </Form>

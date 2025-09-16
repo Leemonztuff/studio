@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback } from "react";
@@ -13,11 +14,11 @@ import {
   getDocs,
   writeBatch,
   addDoc,
+  query,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
-import { Proforma } from "./use-proformas";
 import { useCollection } from "./use-collection";
 
 interface OrderItem {
@@ -54,10 +55,24 @@ export type OrderFormValues = {
     unitPrice: number;
   }[];
   notes?: string;
-  isProforma: boolean;
 };
 
-export type OrderUpdateInput = Partial<Omit<OrderFormValues, 'isProforma'>>;
+export type OrderUpdateInput = Partial<OrderFormValues>;
+
+
+export const generateOrderNumber = async (companyId: string): Promise<string> => {
+    const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
+    const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "NP-001";
+    }
+    const lastNumber = querySnapshot.docs[0].data().orderNumber;
+    const lastNum = parseInt(lastNumber.split("-")[1]);
+    const newNum = (lastNum + 1).toString().padStart(3, "0");
+    return `NP-${newNum}`;
+};
+
 
 export function useOrders() {
   const { activeCompany } = useCompany();
@@ -74,24 +89,6 @@ export function useOrders() {
     if (!activeCompany) throw new Error("No active company found");
     return collection(db, `companies/${activeCompany.id}/orders`);
   }, [activeCompany]);
-
-  const getProformasCollection = useCallback(() => {
-    if (!activeCompany) throw new Error("No active company found");
-    return collection(db, `companies/${activeCompany.id}/proforma_invoices`);
-  }, [activeCompany]);
-
-  const generateOrderNumber = async (companyId: string): Promise<string> => {
-    const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
-    const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return "NP-001";
-    }
-    const lastNumber = querySnapshot.docs[0].data().orderNumber;
-    const lastNum = parseInt(lastNumber.split("-")[1]);
-    const newNum = (lastNum + 1).toString().padStart(3, "0");
-    return `NP-${newNum}`;
-  };
 
   const addOrder = useCallback(
     async (orderData: OrderFormValues) => {
@@ -123,53 +120,29 @@ export function useOrders() {
         const taxAmount = subtotal * 0.21; // Assuming 21% tax
         const total = subtotal + taxAmount;
 
-        if (orderData.isProforma) {
-          const proformasCollectionRef = getProformasCollection();
-          const newProformaRef = doc(proformasCollectionRef);
-          const newProforma: Omit<Proforma, 'id' | 'createdAt'> = {
-            clientId: orderData.clientId,
-            clientName,
-            date: Timestamp.fromDate(orderData.date),
-            status: "pending",
-            items,
-            subtotal,
-            taxAmount,
-            total,
-            notes: orderData.notes,
-          };
-          if (!newProforma.notes) {
-            delete newProforma.notes;
-          }
-          batch.set(newProformaRef, newProforma);
-          toast({
-            title: "¡Éxito!",
-            description: "La factura proforma se ha creado correctamente.",
+        const orderNumber = await generateOrderNumber(activeCompany.id);
+        const newOrder: Omit<Order, 'id' | 'createdAt'> = {
+          orderNumber,
+          clientId: orderData.clientId,
+          clientName,
+          date: Timestamp.fromDate(orderData.date),
+          status: "pending",
+          items,
+          subtotal,
+          taxAmount,
+          total,
+          notes: orderData.notes || "",
+          origin: 'dashboard',
+          ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
+        };
+        // Using addDoc directly instead of the hook to avoid context issues if called from public page
+        const ordersCollectionRef = getOrdersCollection();
+        await addDoc(ordersCollectionRef, { ...newOrder, createdAt: serverTimestamp() });
+        toast({
+              title: "¡Éxito!",
+              description: "La nota de pedido se ha creado correctamente.",
           });
-        } else {
-          const orderNumber = await generateOrderNumber(activeCompany.id);
-          const newOrder: Omit<Order, 'id' | 'createdAt'> = {
-            orderNumber,
-            clientId: orderData.clientId,
-            clientName,
-            date: Timestamp.fromDate(orderData.date),
-            status: "pending",
-            items,
-            subtotal,
-            taxAmount,
-            total,
-            notes: orderData.notes || "",
-            origin: 'dashboard',
-            ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
-          };
-          // Using addDoc directly instead of the hook to avoid context issues if called from public page
-          const ordersCollectionRef = getOrdersCollection();
-          await addDoc(ordersCollectionRef, { ...newOrder, createdAt: serverTimestamp() });
-           toast({
-                title: "¡Éxito!",
-                description: "La nota de pedido se ha creado correctamente.",
-            });
-        }
-
+        
         await batch.commit();
 
       } catch (error: any) {
@@ -182,7 +155,7 @@ export function useOrders() {
         throw error;
       }
     },
-    [getOrdersCollection, getProformasCollection, toast, activeCompany]
+    [getOrdersCollection, toast, activeCompany]
   );
 
   const updateOrder = useCallback(
@@ -266,5 +239,5 @@ export function useOrders() {
     }
   }, [getOrdersCollection]);
 
-  return { orders, loading, addOrder, updateOrder, deleteOrder, getOrder, generateOrderNumber };
+  return { orders, loading, addOrder, updateOrder, deleteOrder, getOrder };
 }

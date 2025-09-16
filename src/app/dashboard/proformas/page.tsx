@@ -1,11 +1,10 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, AlertCircle, Rocket, FileText, Printer } from "lucide-react";
+import { PlusCircle, MoreHorizontal, Trash2, AlertCircle, FileText, Printer } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,7 +19,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useProformas, Proforma } from "@/hooks/use-proformas";
+import { useProformas, Proforma, ProformaFormValues } from "@/hooks/use-proformas";
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -34,10 +33,33 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { PrintActionButton } from "../print/print-action-button";
+import { ProformaForm } from "./proforma-form";
 
 export default function ProformasPage() {
-  const { proformas, loading, error, deleteProforma } = useProformas();
+  const { proformas, loading, error, addProforma, deleteProforma } = useProformas();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+
+  const handleOpenForm = () => {
+    setIsFormOpen(true);
+  };
+  
+  const handleCloseForm = () => {
+    setIsFormOpen(false);
+  }
+
+  const handleFormSubmit = async (values: ProformaFormValues) => {
+    setIsSubmitting(true);
+    try {
+      await addProforma(values);
+      handleCloseForm();
+    } catch (error) {
+      console.error("Failed to submit proforma form:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleDelete = async (proformaId: string) => {
     await deleteProforma(proformaId);
@@ -130,7 +152,7 @@ export default function ProformasPage() {
             <FileText className="h-4 w-4" />
             <AlertTitle>No hay facturas proforma todavía.</AlertTitle>
             <AlertDescription>
-              Usa el módulo de Facturación para generar facturas proforma (no oficiales).
+              Crea tu primera factura proforma para enviar presupuestos a tus clientes.
             </AlertDescription>
           </Alert>
         </TableCell>
@@ -142,12 +164,20 @@ export default function ProformasPage() {
     <>
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Facturas Proforma</h1>
+        <div className="ml-auto flex items-center gap-2">
+            <Button size="sm" className="h-8 gap-1" onClick={handleOpenForm}>
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                Añadir Proforma
+                </span>
+            </Button>
+        </div>
       </div>
       <Card>
         <CardHeader>
           <CardTitle className="font-headline">Tus Facturas Proforma</CardTitle>
           <CardDescription>
-            Documentos no oficiales para seguimiento interno o comercial. Se generan desde el módulo de Facturación.
+            Documentos no oficiales para seguimiento interno o presupuestos comerciales.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -174,6 +204,23 @@ export default function ProformasPage() {
           </div>
         </CardFooter>
       </Card>
+      
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="font-headline">Crear Nueva Factura Proforma</DialogTitle>
+             <DialogDescription>
+              Completa el formulario para crear una nueva factura proforma.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-y-auto px-1">
+            <ProformaForm
+              onSubmit={handleFormSubmit}
+              isSaving={isSubmitting}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
