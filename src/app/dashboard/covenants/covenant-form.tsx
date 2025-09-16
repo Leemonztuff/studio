@@ -33,12 +33,12 @@ export const covenantSchema = z.object({
   applyTax: z.boolean().default(true),
   taxRate: z.coerce.number().min(0).max(1).default(0.21),
 
-  // Discounts & Promotions
+  // Promotions
   discountPercentage: z.coerce.number().min(0).max(100).optional(),
+  
   promoBuyQuantity: z.coerce.number().min(1).optional(),
   promoGetQuantity: z.coerce.number().min(1).optional(),
 
-  // Shipping
   hasFreeShipping: z.boolean().default(false),
   freeShippingThreshold: z.coerce.number().min(1).optional(),
 }).refine(data => !data.hasFreeShipping || (data.hasFreeShipping && data.freeShippingThreshold), {
@@ -67,14 +67,21 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       taxRate: defaultValues.taxRate ?? 0.21,
       applyTax: defaultValues.applyTax ?? true,
       hasFreeShipping: defaultValues.hasFreeShipping ?? false,
+      discountPercentage: defaultValues.discountPercentage ?? undefined,
+      promoBuyQuantity: defaultValues.promoBuyQuantity ?? undefined,
+      promoGetQuantity: defaultValues.promoGetQuantity ?? undefined,
+      freeShippingThreshold: defaultValues.freeShippingThreshold ?? undefined,
     } : {
       name: "",
       description: "",
       pricelistId: "",
       applyTax: true,
       taxRate: 0.21,
-      discountPercentage: 0,
+      discountPercentage: undefined,
+      promoBuyQuantity: undefined,
+      promoGetQuantity: undefined,
       hasFreeShipping: false,
+      freeShippingThreshold: undefined,
     },
   });
 
@@ -90,7 +97,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <Card>
             <CardHeader>
-                <CardTitle className="text-lg">Información General</CardTitle>
+                <CardTitle className="text-lg font-headline">Información General</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
                 <FormField
@@ -147,7 +154,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
 
         <Card>
             <CardHeader>
-                <CardTitle className="text-lg">Configuración de Facturación</CardTitle>
+                <CardTitle className="text-lg font-headline">Configuración de Facturación</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
                  <FormField
@@ -170,115 +177,126 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
                         </FormItem>
                     )}
                 />
-                <FormField
-                    control={form.control}
-                    name="taxRate"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Porcentaje de IVA</FormLabel>
-                        <FormControl>
-                            <Input type="number" step="0.01" placeholder="0.21" {...field} />
-                        </FormControl>
-                        <FormDescription>Valor decimal. Por ejemplo, 0.21 para 21%.</FormDescription>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-            </CardContent>
-        </Card>
-
-        <Card>
-            <CardHeader>
-                <CardTitle className="text-lg">Promociones y Descuentos</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 <FormField
-                    control={form.control}
-                    name="discountPercentage"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Porcentaje de Descuento General (%)</FormLabel>
-                        <FormControl>
-                            <Input type="number" min="0" max="100" placeholder="Ej: 10" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
-                        </FormControl>
-                         <FormDescription>Aplica un descuento sobre el subtotal del pedido.</FormDescription>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <Separator />
-                <div className="grid grid-cols-2 gap-4">
+                {form.watch("applyTax") && (
                     <FormField
                         control={form.control}
-                        name="promoBuyQuantity"
+                        name="taxRate"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Promo "N+M": Comprando N</FormLabel>
+                            <FormLabel>Porcentaje de IVA</FormLabel>
                             <FormControl>
-                                <Input type="number" min="1" placeholder="Ej: 6" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
+                                <Input type="number" step="0.01" placeholder="0.21" {...field} />
                             </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="promoGetQuantity"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Se lleva M (gratis)</FormLabel>
-                            <FormControl>
-                                <Input type="number" min="1" placeholder="Ej: 1" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                </div>
-                 <Separator />
-                 <FormField
-                    control={form.control}
-                    name="hasFreeShipping"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                        <div className="space-y-0.5">
-                            <FormLabel>Envío Gratis</FormLabel>
-                            <FormDescription>
-                            Activa para ofrecer envío gratuito bajo ciertas condiciones.
-                            </FormDescription>
-                        </div>
-                        <FormControl>
-                            <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
-                        </FormItem>
-                    )}
-                />
-                {watchHasFreeShipping && (
-                    <FormField
-                        control={form.control}
-                        name="freeShippingThreshold"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Umbral para Envío Gratis (unidades)</FormLabel>
-                            <FormControl>
-                                <Input type="number" min="1" placeholder="Ej: 12" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
-                            </FormControl>
-                            <FormDescription>Cantidad total de unidades en el pedido para activar el envío gratis.</FormDescription>
+                            <FormDescription>Valor decimal. Por ejemplo, 0.21 para 21%.</FormDescription>
                             <FormMessage />
                             </FormItem>
                         )}
                     />
                 )}
+            </CardContent>
+        </Card>
 
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-lg font-headline">Promociones y Descuentos</CardTitle>
+                <CardDescription>Configura las reglas de promoción para este convenio.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                 <div>
+                    <h4 className="font-medium mb-2">Descuento General</h4>
+                    <FormField
+                        control={form.control}
+                        name="discountPercentage"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Porcentaje de Descuento (%)</FormLabel>
+                            <FormControl>
+                                <Input type="number" min="0" max="100" placeholder="Ej: 10" {...field} value={field.value ?? ''} />
+                            </FormControl>
+                            <FormDescription>Aplica un descuento sobre el subtotal del pedido.</FormDescription>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                 </div>
+                <Separator />
+                <div>
+                    <h4 className="font-medium mb-2">Promoción "N+M" (Lleva-Paga)</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="promoBuyQuantity"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Comprando (N)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" min="1" placeholder="Ej: 6" {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="promoGetQuantity"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Lleva Gratis (M)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" min="1" placeholder="Ej: 1" {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                </div>
+                 <Separator />
+                 <div>
+                    <h4 className="font-medium mb-2">Envío Gratis</h4>
+                    <FormField
+                        control={form.control}
+                        name="hasFreeShipping"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                            <div className="space-y-0.5">
+                                <FormLabel>Habilitar Envío Gratis</FormLabel>
+                                <FormDescription>
+                                Activa para ofrecer envío gratuito bajo ciertas condiciones.
+                                </FormDescription>
+                            </div>
+                            <FormControl>
+                                <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                />
+                            </FormControl>
+                            </FormItem>
+                        )}
+                    />
+                    {watchHasFreeShipping && (
+                        <FormField
+                            control={form.control}
+                            name="freeShippingThreshold"
+                            render={({ field }) => (
+                                <FormItem className="mt-4">
+                                <FormLabel>Umbral para Envío Gratis (unidades)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" min="1" placeholder="Ej: 12" {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormDescription>Cantidad total de unidades en el pedido para activar el envío gratis.</FormDescription>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    )}
+                 </div>
             </CardContent>
         </Card>
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isSaving ? 'Guardando...' : 'Guardar Convenio'}
+          {isSaving ? 'Guardando Convenio...' : 'Guardar Convenio'}
         </Button>
       </form>
     </Form>

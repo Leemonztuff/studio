@@ -15,12 +15,10 @@ export interface Covenant {
   applyTax: boolean;
   taxRate: number; // e.g., 0.21 for 21%
 
-  // Discounts & Promotions
+  // Promotions
   discountPercentage?: number;
   promoBuyQuantity?: number;
   promoGetQuantity?: number;
-  
-  // Shipping
   hasFreeShipping: boolean;
   freeShippingThreshold?: number;
 }
