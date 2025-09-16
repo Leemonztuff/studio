@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useCallback } from "react";
@@ -24,6 +23,8 @@ import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
 import type { DeliveryNote } from "./use-delivery-notes";
 import { useCollection } from "./use-collection";
+import { Order } from "./use-orders";
+import { Proforma } from "./use-proformas";
 
 interface InvoiceItem {
   productId: string;
@@ -45,8 +46,9 @@ export interface Invoice {
   taxAmount: number;
   total: number;
   paymentMethod?: "cash" | "credit_card" | "bank_transfer" | "other";
-  proformaId?: string;
+  orderId?: string;
   deliveryNoteId?: string;
+  notes?: string;
 }
 
 export type InvoiceFormValues = {
@@ -298,15 +300,39 @@ export function useInvoices() {
           throw new Error("Este remito ya fue facturado o no existe.");
         }
 
-        const proformaRef = doc(db, `companies/${activeCompany.id}/proforma_invoices`, deliveryNote.proformaId);
-        const proformaSnap = await transaction.get(proformaRef);
-        if (!proformaSnap.exists()) throw new Error("La factura proforma original no fue encontrada.");
+        const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNote.orderId);
+        const orderSnap = await transaction.get(orderRef);
+        if (!orderSnap.exists()) throw new Error("La nota de pedido original no fue encontrada.");
+        
+        const orderData = orderSnap.data() as Order;
+        
+        let totalPaidInAdvance = 0;
+        if (orderData.proformaIds && orderData.proformaIds.length > 0) {
+            const proformaPromises = orderData.proformaIds.map(id => 
+                transaction.get(doc(db, `companies/${activeCompany.id}/proforma_invoices`, id))
+            );
+            const proformaSnaps = await Promise.all(proformaPromises);
+            totalPaidInAdvance = proformaSnaps.reduce((acc, snap) => {
+                if (snap.exists()) {
+                    const proforma = snap.data() as Proforma;
+                    return acc + (proforma.isAdvance ? proforma.total : 0);
+                }
+                return acc;
+            }, 0);
+        }
 
-        const proformaData = proformaSnap.data();
+        const remainingTotal = orderData.total - totalPaidInAdvance;
+        if (remainingTotal <= 0) {
+            throw new Error("El pedido ya ha sido pagado en su totalidad con anticipos.");
+        }
+
+        const remainingSubtotal = remainingTotal / (1 + (orderData.taxAmount / orderData.subtotal));
+        const remainingTax = remainingTotal - remainingSubtotal;
+
         const invoiceNumber = await generateInvoiceNumber();
         const newInvoiceRef = doc(getInvoicesCollection());
 
-        const itemsWithTypes = await Promise.all(proformaData.items.map(async (item: any) => {
+        const itemsWithTypes = await Promise.all(orderData.items.map(async (item: any) => {
           const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
           const productSnap = await transaction.get(productRef);
           return { ...item, type: productSnap.data()?.type || 'product' };
@@ -314,16 +340,17 @@ export function useInvoices() {
 
         const newInvoice: Omit<Invoice, 'id' | 'createdAt'> = {
           invoiceNumber,
-          clientId: proformaData.clientId,
-          clientName: proformaData.clientName,
+          clientId: orderData.clientId,
+          clientName: orderData.clientName,
           date: serverTimestamp() as Timestamp,
           status: "pending",
-          items: itemsWithTypes,
-          subtotal: proformaData.subtotal,
-          taxAmount: proformaData.taxAmount,
-          total: proformaData.total,
-          proformaId: deliveryNote.proformaId,
+          items: itemsWithTypes, // Full items for record, but totals are for the remainder
+          subtotal: remainingSubtotal,
+          taxAmount: remainingTax,
+          total: remainingTotal,
+          orderId: deliveryNote.orderId,
           deliveryNoteId: deliveryNote.id,
+          notes: `Saldo pendiente del pedido ${orderData.orderNumber}. Total original: $${orderData.total.toFixed(2)}. Anticipos: $${totalPaidInAdvance.toFixed(2)}.`,
         };
 
         transaction.set(newInvoiceRef, newInvoice);
@@ -331,8 +358,8 @@ export function useInvoices() {
       });
 
       toast({
-        title: "¡Factura Generada!",
-        description: `Se creó una nueva factura desde el remito ${deliveryNote.deliveryNoteNumber}.`,
+        title: "¡Factura de Saldo Generada!",
+        description: `Se creó una factura por el saldo pendiente del remito ${deliveryNote.deliveryNoteNumber}.`,
       });
 
     } catch (error: any) {
