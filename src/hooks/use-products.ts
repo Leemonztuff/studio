@@ -30,6 +30,7 @@ export function useProducts() {
   const {
     data: products,
     loading,
+    error,
     addItem,
     updateItem,
     deleteItem: deleteProduct,
@@ -40,8 +41,8 @@ export function useProducts() {
     async (productData: ProductInput) => {
       const dataToSave: any = { ...productData };
       // Firestore doesn't accept `undefined`. Convert to `null` or remove the key.
-      if (dataToSave.cost === undefined || isNaN(dataToSave.cost)) delete dataToSave.cost;
-      if (dataToSave.stock === undefined || isNaN(dataToSave.stock)) delete dataToSave.stock;
+      if (dataToSave.cost === undefined || isNaN(dataToSave.cost)) dataToSave.cost = null;
+      if (dataToSave.stock === undefined || isNaN(dataToSave.stock)) dataToSave.stock = null;
       
       await addItem({
         ...dataToSave,
@@ -69,5 +70,5 @@ export function useProducts() {
     [updateItem]
   );
 
-  return { products, loading, addProduct, updateProduct, deleteProduct };
+  return { products, loading, error, addProduct, updateProduct, deleteProduct };
 }

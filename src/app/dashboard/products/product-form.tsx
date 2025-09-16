@@ -205,7 +205,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
             <FormItem>
               <FormLabel>URL de la Imagen (Opcional)</FormLabel>
               <FormControl>
-                <Input placeholder="https://ejemplo.com/imagen.jpg" {...field} />
+                <Input placeholder="https://ejemplo.com/imagen.jpg" {...field} value={field.value ?? ''} />
               </FormControl>
               <FormMessage />
             </FormItem>

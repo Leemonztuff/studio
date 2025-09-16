@@ -101,6 +101,8 @@ export function PricelistForm({ onSubmit, defaultValues, isSaving }: PricelistFo
                                         step="0.01" 
                                         placeholder={`Base: $${product.price}`} 
                                         {...field}
+                                        value={field.value ?? ''}
+                                        onChange={e => field.onChange(e.target.valueAsNumber)}
                                     />
                                 </FormControl>
                                 </FormItem>
