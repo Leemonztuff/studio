@@ -9,6 +9,7 @@ import type { Client } from './use-clients';
 import type { Product } from './use-products';
 import { Pricelist } from './use-pricelists';
 import { Covenant } from './use-covenants';
+import { useOrderCalculator } from './use-order-calculator';
 
 
 const generatePublicOrderNumber = async (companyId: string): Promise<string> => {
@@ -38,8 +39,11 @@ interface ProductWithPrice extends Product {
 export function usePublicData(companyId: string, clientId: string) {
   const [company, setCompany] = useState<Company | null>(null);
   const [client, setClient] = useState<Client | null>(null);
-  const [products, setProducts] = useState<ProductWithPrice[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [covenant, setCovenant] = useState<Covenant | null>(null);
+  const [pricelist, setPricelist] = useState<Pricelist | null>(null);
   const [loading, setLoading] = useState(true);
+  const { calculateOrderTotals } = useOrderCalculator();
 
   useEffect(() => {
     if (!companyId || !clientId) {
@@ -49,13 +53,17 @@ export function usePublicData(companyId: string, clientId: string) {
 
     const fetchData = async () => {
       try {
-        // 1. Fetch Company, Client, and Covenant
+        setLoading(true);
+        // 1. Fetch Company, Client, and Products
         const companyRef = doc(db, `companies/${companyId}/info`, 'data');
         const clientRef = doc(db, `companies/${companyId}/clients`, clientId);
+        const productsRef = collection(db, `companies/${companyId}/products`);
+        const q = query(productsRef, where("status", "==", "active"));
         
-        const [companySnap, clientSnap] = await Promise.all([
+        const [companySnap, clientSnap, productsSnap] = await Promise.all([
           getDoc(companyRef),
           getDoc(clientRef),
+          getDocs(q),
         ]);
 
         if (!companySnap.exists()) throw new Error("Company not found");
@@ -65,34 +73,26 @@ export function usePublicData(companyId: string, clientId: string) {
         setCompany({ id: companyId, ...companySnap.data() } as Company);
         setClient(clientData);
 
-        let pricelist: Pricelist | null = null;
+        const productsData = productsSnap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Product));
+        setProducts(productsData);
+
+        // 2. Fetch Covenant and Pricelist
         if (clientData.covenantId) {
           const covenantRef = doc(db, `companies/${companyId}/covenants`, clientData.covenantId);
           const covenantSnap = await getDoc(covenantRef);
           if (covenantSnap.exists()) {
             const covenantData = covenantSnap.data() as Covenant;
+            setCovenant(covenantData);
+
             if (covenantData.pricelistId) {
               const pricelistRef = doc(db, `companies/${companyId}/pricelists`, covenantData.pricelistId);
               const pricelistSnap = await getDoc(pricelistRef);
               if (pricelistSnap.exists()) {
-                pricelist = pricelistSnap.data() as Pricelist;
+                setPricelist(pricelistSnap.data() as Pricelist);
               }
             }
           }
         }
-        
-        // 2. Fetch Products and apply pricing logic
-        const productsRef = collection(db, `companies/${companyId}/products`);
-        const q = query(productsRef, where("status", "==", "active"));
-        const productsSnap = await getDocs(q);
-        
-        const productsData = productsSnap.docs.map(docSnap => {
-          const product = { id: docSnap.id, ...docSnap.data() } as Product;
-          const finalPrice = pricelist?.prices?.[product.id] ?? product.price;
-          return { ...product, finalPrice, price: finalPrice }; // Overwrite price for consistency
-        });
-
-        setProducts(productsData);
 
       } catch (error) {
         console.error("Error fetching public data:", error);
@@ -109,13 +109,8 @@ export function usePublicData(companyId: string, clientId: string) {
       throw new Error("Missing required data to create order.");
     }
     
-    let subtotal = 0;
-    orderData.items.forEach(item => {
-        subtotal += item.quantity * item.unitPrice;
-    });
-    const taxAmount = subtotal * 0.21;
-    const total = subtotal + taxAmount;
-    
+    const { subtotal, taxAmount, total, discountAmount } = calculateOrderTotals(orderData.items, covenant);
+
     const orderNumber = await generatePublicOrderNumber(companyId);
 
     const newOrder = {
@@ -127,6 +122,7 @@ export function usePublicData(companyId: string, clientId: string) {
         items: orderData.items,
         subtotal,
         taxAmount,
+        discountAmount,
         total,
         notes: orderData.notes || "",
         origin: 'portal' as const,
@@ -135,7 +131,7 @@ export function usePublicData(companyId: string, clientId: string) {
 
     const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
     await addDoc(ordersCollectionRef, newOrder);
-  }, [companyId, clientId, client]);
+  }, [companyId, clientId, client, covenant, calculateOrderTotals]);
 
-  return { company, client, products, loading, createPublicOrder };
+  return { company, client, products, loading, covenant, pricelist, createPublicOrder };
 }

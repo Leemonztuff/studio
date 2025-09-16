@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Minus, Plus, ShoppingCart } from "lucide-react";
 import { usePublicData } from "@/hooks/use-public-data";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Card,
   CardContent,
@@ -26,6 +26,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { useOrderCalculator } from "@/hooks/use-order-calculator";
 
 const orderItemSchema = z.object({
   productId: z.string(),
@@ -47,7 +48,8 @@ interface PublicOrderFormProps {
 }
 
 export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
-  const { products, client, company, loading, createPublicOrder } = usePublicData(companyId, clientId);
+  const { products, client, company, loading, createPublicOrder, covenant, pricelist } = usePublicData(companyId, clientId);
+  const { calculateOrderTotals } = useOrderCalculator();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -67,14 +69,18 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
 
   const watchItems = form.watch("items");
 
-  const handleQuantityChange = (productId: string, productName: string, unitPrice: number, change: number) => {
+  const getProductPrice = (productId: string, basePrice: number) => {
+    return pricelist?.prices?.[productId] ?? basePrice;
+  };
+  
+  const handleQuantityChange = (productId: string, productName: string, basePrice: number, change: number) => {
     const itemIndex = watchItems.findIndex(item => item.productId === productId);
+    const unitPrice = getProductPrice(productId, basePrice);
     
     if (itemIndex > -1) {
       const currentItem = watchItems[itemIndex];
       const newQuantity = Math.max(0, currentItem.quantity + change);
       if (newQuantity === 0) {
-        // Find the correct index in the `fields` array before removing
         const fieldIndexToRemove = fields.findIndex(field => field.productId === productId);
         if (fieldIndexToRemove > -1) {
           remove(fieldIndexToRemove);
@@ -91,15 +97,9 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
     return watchItems.find(item => item.productId === productId)?.quantity || 0;
   };
 
-  const orderSummary = watchItems.reduce(
-    (acc, item) => {
-      acc.subtotal += item.quantity * item.unitPrice;
-      return acc;
-    },
-    { subtotal: 0 }
-  );
-  orderSummary.tax = orderSummary.subtotal * 0.21;
-  orderSummary.total = orderSummary.subtotal + orderSummary.tax;
+  const orderSummary = useMemo(() => {
+    return calculateOrderTotals(watchItems, covenant);
+  }, [watchItems, covenant, calculateOrderTotals]);
 
 
   async function onSubmit(values: PublicOrderFormValues) {
@@ -176,7 +176,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                                     <p className="text-sm text-muted-foreground">{product.description}</p>
                                 </div>
                                 <div className="flex items-center gap-4">
-                                    <span className="text-lg font-semibold w-24 text-right">${product.price.toFixed(2)}</span>
+                                    <span className="text-lg font-semibold w-24 text-right">${getProductPrice(product.id, product.price).toFixed(2)}</span>
                                     <div className="flex items-center gap-2">
                                         <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => handleQuantityChange(product.id, product.name, product.price, -1)}>
                                             <Minus className="h-4 w-4" />
@@ -229,9 +229,15 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         <span className="text-muted-foreground">Subtotal</span>
                         <span>${orderSummary.subtotal.toFixed(2)}</span>
                     </div>
+                     {orderSummary.discountAmount > 0 && (
+                      <div className="flex justify-between text-emerald-600">
+                        <span className="text-muted-foreground">Descuento</span>
+                        <span>-${orderSummary.discountAmount.toFixed(2)}</span>
+                      </div>
+                    )}
                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">IVA (21%)</span>
-                        <span>${orderSummary.tax.toFixed(2)}</span>
+                        <span className="text-muted-foreground">IVA ({orderSummary.taxRate * 100}%)</span>
+                        <span>${orderSummary.taxAmount.toFixed(2)}</span>
                     </div>
                      <div className="flex justify-between font-bold text-base">
                         <span>Total</span>
