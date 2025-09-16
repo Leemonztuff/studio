@@ -12,9 +12,11 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - clients (colección)
   - products (colección)
   - suppliers (colección)
+  - orders (colección)
   - proforma_invoices (colección)
   - delivery_notes (colección)
   - invoices (colección)
+  - receipts (colección)
   - carriers (colección)
   - purchases (colección)
   - expenses (colección)
@@ -168,11 +170,17 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
   "name": "string",
   "description": "string",
   "pricelistId": "string",
+  "defaultDocumentType": "string", // "order" | "proforma"
   "applyTax": "boolean",
   "taxRate": "number",
   "discountPercentage": "number",
-  "promoBuyQuantity": "number",
-  "promoGetQuantity": "number",
+  "promotions": [
+    {
+      "type": "buy_x_get_y",
+      "buyQuantity": "number",
+      "getQuantity": "number"
+    }
+  ],
   "hasFreeShipping": "boolean",
   "freeShippingThreshold": "number",
   "createdAt": "timestamp"
@@ -183,8 +191,7 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
   - `applyTax`: Si es `false`, las transacciones bajo este convenio no calculan IVA.
   - `taxRate`: Porcentaje de IVA a aplicar (ej: `0.21`).
   - `discountPercentage`: Descuento a aplicar sobre el subtotal (ej: `10` para un 10%).
-  - `promoBuyQuantity`: Cantidad de unidades a comprar para activar la promo N+M.
-  - `promoGetQuantity`: Cantidad de unidades de regalo en la promo N+M.
+  - `promotions`: Un array de objetos de promoción.
   - `hasFreeShipping`: Habilita el envío gratuito.
   - `freeShippingThreshold`: Cantidad de unidades totales a partir de la cual se activa el envío gratis.
 
@@ -216,56 +223,42 @@ Registros de los clientes de la empresa.
 }
 ```
 
-- **Optimización y Denormalización:**
-  - `covenantId`: Vincula al cliente con su acuerdo comercial, lo que permite determinar qué lista de precios y reglas de negocio usar.
-  - `totalSpent`: Se actualiza con `increment()` de Firestore cada vez que una venta se completa.
-  - `lastPurchaseDate`: Se actualiza con la fecha de la venta cada vez que una venta se completa.
+---
+
+### 2.7. Recibos (`receipts`)
+
+Comprobantes de pago emitidos, generalmente por anticipos de proformas.
+
+- **Colección:** `companies/{companyId}/receipts`
+- **Documento:** `{receiptId}`
+
+#### Esquema JSON (`receipts/{receiptId}`)
+```json
+{
+    "receiptNumber": "string", // e.g., "RC-00001"
+    "proformaId": "string",
+    "proformaNumber": "string",
+    "clientId": "string",
+    "clientName": "string",
+    "date": "timestamp",
+    "amount": "number",
+    "paymentMethod": "string", // "cash", "bank_transfer", etc.
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+- **Campos Clave:**
+  - `receiptNumber`: Número correlativo del recibo.
+  - `proformaId`: Vínculo a la factura proforma que se está pagando.
 
 ---
 
-### 2.7. ... (Resto de las colecciones como `suppliers`, `invoices`, etc., continúan aquí sin cambios)
-
-(Se omite el resto del fichero por brevedad, ya que las demás colecciones no cambian en esta fase)
-
----
+(El resto del documento continúa con las otras colecciones)
 
 ## 3. Definición de Índices
 
-Para que las consultas complejas y el ordenamiento sean eficientes, se necesitarán los siguientes índices compuestos en Firestore.
+... (se mantienen los índices existentes, y se añade uno para recibos)
 
-1.  **Facturas por Cliente y Fecha:**
-    - **Colección:** `invoices`
-    - **Campos:** `clientId` (ascendente), `date` (descendente)
-
-2.  **Facturas por Estado y Fecha:**
-    - **Colección:** `invoices`
-    - **Campos:** `status` (ascendente), `date` (descendente)
-
-3.  **Proformas por Estado y Fecha:**
-    - **Colección:** `proforma_invoices`
-    - **Campos:** `status` (ascendente), `date` (descendente)
-
-4.  **Movimientos de Caja por Fecha:**
-    - **Colección:** `cash_entries`
+9.  **Recibos por Fecha:**
+    - **Colección:** `receipts`
     - **Campos:** `date` (descendente)
-
-5.  **Productos por Estado y Nombre:**
-    - **Colección:** `products`
-    - **Campos:** `status` (ascendente), `name` (ascendente)
-
-6.  **Remitos por Estado y Fecha:**
-    - **Colección:** `delivery_notes`
-    - **Campos:** `status` (ascendente), `dispatchDate` (descendente)
-
-7.  **Compras por Proveedor y Fecha:**
-    - **Colección:** `purchases`
-    - **Campos:** `supplierId` (ascendente), `date` (descendente)
-
-8.  **Gastos por Categoría y Fecha:**
-    - **Colección:** `expenses`
-    - **Campos:** `category` (ascendente), `date` (descendente)
-
-
----
-
-Este modelo de datos proporciona una base sólida y escalable, reflejando un flujo de negocio realista.

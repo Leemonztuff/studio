@@ -17,6 +17,7 @@ import {
   CreditCard,
   Handshake,
   ListRestart,
+  ClipboardCheck,
 } from 'lucide-react';
 
 import {
@@ -32,8 +33,10 @@ import {
 const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/dashboard/orders', label: 'Notas de Pedido', icon: FileText },
+  { href: '/dashboard/proformas', label: 'Facturas Proforma', icon: Receipt },
   { href: '/dashboard/delivery-notes', label: 'Remitos', icon: Rocket },
-  { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
+  { href: '/dashboard/invoices', label: 'Facturas de Venta', icon: Receipt },
+  { href: '/dashboard/receipts', label: 'Recibos', icon: ClipboardCheck },
   { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },
   { href: '/dashboard/expenses', label: 'Gastos', icon: CreditCard },
   { href: '/dashboard/products', label: 'Productos', icon: Package },
