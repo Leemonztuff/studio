@@ -183,6 +183,7 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
   ],
   "hasFreeShipping": "boolean",
   "freeShippingThreshold": "number",
+  "aiSplitPrompt": "string", // NEW
   "createdAt": "timestamp"
 }
 ```
@@ -194,7 +195,7 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
   - `promotions`: Un array de objetos de promoción.
   - `hasFreeShipping`: Habilita el envío gratuito.
   - `freeShippingThreshold`: Cantidad de unidades totales a partir de la cual se activa el envío gratis.
-
+  - `aiSplitPrompt`: Instrucción de texto por defecto para la IA de división de pedidos.
 
 ---
 

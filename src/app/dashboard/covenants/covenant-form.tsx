@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2, Sparkles } from "lucide-react";
 import { Covenant } from "@/hooks/use-covenants";
 import { usePricelists } from "@/hooks/use-pricelists";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
@@ -47,6 +47,8 @@ export const covenantSchema = z.object({
 
   hasFreeShipping: z.boolean().default(false),
   freeShippingThreshold: z.coerce.number().min(1).optional(),
+  
+  aiSplitPrompt: z.string().optional(),
 }).refine(data => !data.hasFreeShipping || (data.hasFreeShipping && data.freeShippingThreshold), {
     message: "Debe especificar un umbral si el envío gratis está activado.",
     path: ["freeShippingThreshold"],
@@ -74,6 +76,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       promotions: defaultValues.promotions ?? [],
       freeShippingThreshold: defaultValues.freeShippingThreshold ?? undefined,
       defaultDocumentType: defaultValues.defaultDocumentType ?? 'order',
+      aiSplitPrompt: defaultValues.aiSplitPrompt ?? "",
     } : {
       name: "",
       description: "",
@@ -85,6 +88,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       hasFreeShipping: false,
       freeShippingThreshold: undefined,
       defaultDocumentType: 'order',
+      aiSplitPrompt: "",
     },
   });
 
@@ -341,6 +345,37 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
                         />
                     )}
                  </div>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-primary" />
+                    Automatizaciones con IA
+                </CardTitle>
+                <CardDescription>Define comportamientos automáticos para este convenio.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <FormField
+                    control={form.control}
+                    name="aiSplitPrompt"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Instrucción por Defecto para División de Pedidos</FormLabel>
+                        <FormControl>
+                            <Textarea
+                                placeholder="Ej: '60% proforma, 40% remito' o 'Poner los items más caros en la proforma'"
+                                {...field}
+                             />
+                        </FormControl>
+                        <FormDescription>
+                            Esta instrucción se usará por defecto cuando se utilice la IA para dividir un pedido en Proforma y Remito.
+                        </FormDescription>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
             </CardContent>
         </Card>
 

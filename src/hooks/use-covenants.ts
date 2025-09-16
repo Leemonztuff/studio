@@ -27,6 +27,9 @@ export interface Covenant {
   promotions?: Promotion[]; // Array for multiple promotions like N+M
   hasFreeShipping: boolean;
   freeShippingThreshold?: number;
+
+  // AI
+  aiSplitPrompt?: string;
 }
 
 export type CovenantInput = Omit<Covenant, "id" | "createdAt">;
