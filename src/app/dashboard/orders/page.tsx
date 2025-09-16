@@ -1,6 +1,6 @@
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket, FileText, Printer } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket, FileText, Printer, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
@@ -134,116 +134,132 @@ export default function OrdersPage() {
   const renderContent = () => {
     if (loading) {
       return Array.from({ length: 4 }).map((_, i) => (
-        <TableRow key={i}>
-          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-8" /></TableCell>
-        </TableRow>
+         <Card key={i} className="md:hidden">
+          <CardContent className="p-4">
+            <div className="flex justify-between">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-8" />
+            </div>
+            <Skeleton className="h-4 w-32 mt-2" />
+            <div className="flex justify-between items-center mt-4 text-sm text-muted-foreground">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+          </CardContent>
+        </Card>
       ));
     }
 
     if (error) {
       return (
-        <TableRow>
-          <TableCell colSpan={6} className="h-24 text-center">
-            <Alert variant="destructive" className="max-w-md mx-auto">
+        <Card className="md:hidden">
+          <CardContent className="p-4">
+            <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Error al cargar los datos</AlertTitle>
+              <AlertTitle>Error</AlertTitle>
               <AlertDescription>
-                No se pudieron cargar las notas de pedido. Por favor, intenta de nuevo más tarde.
+                No se pudieron cargar las notas de pedido.
               </AlertDescription>
             </Alert>
-          </TableCell>
-        </TableRow>
+          </CardContent>
+        </Card>
+      );
+    }
+    
+    if (orders.length === 0) {
+      return (
+        <Card className="md:hidden">
+          <CardContent className="p-4 text-center">
+            <Alert>
+              <FileText className="h-4 w-4" />
+              <AlertTitle>No hay notas de pedido todavía.</AlertTitle>
+              <AlertDescription>
+                Crea tu primera nota de pedido para empezar a gestionar tus ventas.
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        </Card>
       );
     }
 
-    if (orders.length > 0) {
-      return orders.map((order) => (
-        <TableRow key={order.id}>
-          <TableCell className="font-medium">{order.orderNumber}</TableCell>
-          <TableCell>{order.clientName}</TableCell>
-          <TableCell>{getStatusBadge(order.status)}</TableCell>
-          <TableCell className="hidden md:table-cell">
-            {format(order.date.toDate(), 'dd/MM/yyyy')}
-          </TableCell>
-          <TableCell>${order.total.toFixed(2)}</TableCell>
-          <TableCell>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button aria-haspopup="true" size="icon" variant="ghost">
-                  <MoreHorizontal className="h-4 w-4" />
-                  <span className="sr-only">Toggle menu</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleOpenForm(order)}>
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Editar
-                </DropdownMenuItem>
-                <PrintActionButton documentType="orders" documentId={order.id} />
-                <DropdownMenuSeparator />
-                {order.status === 'pending' && (
-                  <>
-                    <DropdownMenuItem onClick={() => handleOpenAdvanceForm(order)}>
-                        <FileText className="mr-2 h-4 w-4" />
-                        Generar Proforma de Anticipo
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
-                        <Rocket className="mr-2 h-4 w-4" />
-                        Generar Remito
-                    </DropdownMenuItem>
-                  </>
-                )}
-                <DropdownMenuSeparator />
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button className="relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full text-destructive">
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Eliminar
-                    </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Esta acción no se puede deshacer. Esto eliminará permanentemente la nota de pedido.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => handleDelete(order.id)} className="bg-destructive hover:bg-destructive/90">
-                        Sí, eliminar
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </TableCell>
-        </TableRow>
-      ));
-    }
-
-    return (
-      <TableRow>
-        <TableCell colSpan={6} className="h-24 text-center">
-          <Alert className="max-w-md mx-auto">
-            <FileText className="h-4 w-4" />
-            <AlertTitle>No hay notas de pedido todavía.</AlertTitle>
-            <AlertDescription>
-              Crea tu primera nota de pedido para empezar a gestionar tus ventas.
-            </AlertDescription>
-          </Alert>
-        </TableCell>
-      </TableRow>
-    );
+    return orders.map((order) => (
+        <Card key={order.id} className="md:hidden">
+            <CardContent className="p-4">
+                <div className="flex justify-between items-start">
+                    <div>
+                        <p className="font-semibold">{order.orderNumber}</p>
+                        <p className="text-sm text-muted-foreground">{order.clientName}</p>
+                    </div>
+                    {renderDropdownMenu(order)}
+                </div>
+                <div className="flex justify-between items-center mt-4 text-sm">
+                    {getStatusBadge(order.status)}
+                    <div className="text-right">
+                        <p className="font-medium">${order.total.toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground">{format(order.date.toDate(), 'dd/MM/yyyy')}</p>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    ));
   };
+
+  const renderDropdownMenu = (order: Order) => (
+     <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+        <Button aria-haspopup="true" size="icon" variant="ghost">
+            <MoreHorizontal className="h-4 w-4" />
+            <span className="sr-only">Toggle menu</span>
+        </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => handleOpenForm(order)}>
+            <Pencil className="mr-2 h-4 w-4" />
+            Editar
+        </DropdownMenuItem>
+        <PrintActionButton documentType="orders" documentId={order.id} />
+        <DropdownMenuSeparator />
+        {order.status === 'pending' && (
+            <>
+            <DropdownMenuItem onClick={() => handleOpenAdvanceForm(order)}>
+                <FileText className="mr-2 h-4 w-4" />
+                Generar Proforma de Anticipo
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
+                <Rocket className="mr-2 h-4 w-4" />
+                Generar Remito
+            </DropdownMenuItem>
+            </>
+        )}
+        <DropdownMenuSeparator />
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+            <button className="relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full text-destructive">
+                <Trash2 className="mr-2 h-4 w-4" />
+                Eliminar
+            </button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                <AlertDialogDescription>
+                Esta acción no se puede deshacer. Esto eliminará permanentemente la nota de pedido.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={() => handleDelete(order.id)} className="bg-destructive hover:bg-destructive/90">
+                Sí, eliminar
+                </AlertDialogAction>
+            </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
 
   return (
     <>
@@ -264,7 +280,7 @@ export default function OrdersPage() {
           </Button>
         </div>
       </div>
-      <Card>
+      <Card className="hidden md:block">
         <CardHeader>
           <CardTitle className="font-headline">Tus Notas de Pedido</CardTitle>
           <CardDescription>
@@ -278,7 +294,7 @@ export default function OrdersPage() {
                 <TableHead>Número</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead className="hidden md:table-cell">Fecha</TableHead>
+                <TableHead>Fecha</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>
                   <span className="sr-only">Acciones</span>
@@ -286,7 +302,57 @@ export default function OrdersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {renderContent()}
+              {loading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                    <TableCell><Skeleton className="h-5 w-8" /></TableCell>
+                  </TableRow>
+                ))
+              ) : error ? (
+                 <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    <Alert variant="destructive" className="max-w-md mx-auto">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>Error al cargar los datos</AlertTitle>
+                      <AlertDescription>
+                        No se pudieron cargar las notas de pedido. Por favor, intenta de nuevo más tarde.
+                      </AlertDescription>
+                    </Alert>
+                  </TableCell>
+                </TableRow>
+              ) : orders.length > 0 ? (
+                orders.map((order) => (
+                  <TableRow key={order.id}>
+                    <TableCell className="font-medium">{order.orderNumber}</TableCell>
+                    <TableCell>{order.clientName}</TableCell>
+                    <TableCell>{getStatusBadge(order.status)}</TableCell>
+                    <TableCell>
+                      {format(order.date.toDate(), 'dd/MM/yyyy')}
+                    </TableCell>
+                    <TableCell>${order.total.toFixed(2)}</TableCell>
+                    <TableCell>
+                      {renderDropdownMenu(order)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                 <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center">
+                    <Alert className="max-w-md mx-auto">
+                        <FileText className="h-4 w-4" />
+                        <AlertTitle>No hay notas de pedido todavía.</AlertTitle>
+                        <AlertDescription>
+                        Crea tu primera nota de pedido para empezar a gestionar tus ventas.
+                        </AlertDescription>
+                    </Alert>
+                    </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -296,6 +362,11 @@ export default function OrdersPage() {
           </div>
         </CardFooter>
       </Card>
+      
+      {/* Mobile View */}
+      <div className="grid gap-4 md:hidden">
+        {renderContent()}
+      </div>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
