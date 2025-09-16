@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useReceipts, Receipt } from "@/hooks/use-receipts";
+import { useReceipts, type Receipt } from "@/hooks/use-receipts";
 import { PrintActionButton } from "../print/print-action-button";
 
 export default function ReceiptsPage() {
