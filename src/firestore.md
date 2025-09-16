@@ -157,7 +157,7 @@ Permite definir precios personalizados para diferentes grupos de clientes.
 
 ### 2.5. Convenios (`covenants`)
 
-Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a una lista de precios.
+Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a una lista de precios. Contiene las reglas de negocio específicas.
 
 - **Colección:** `companies/{companyId}/covenants`
 - **Documento:** `{covenantId}`
@@ -165,14 +165,29 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
 #### Esquema JSON (`covenants/{covenantId}`)
 ```json
 {
-  "name": "string", // ej: "Convenio Mayoristas Zona Norte"
+  "name": "string",
   "description": "string",
-  "pricelistId": "string", // ID de la lista de precios asociada
+  "pricelistId": "string",
+  "applyTax": "boolean",
+  "taxRate": "number",
+  "discountPercentage": "number",
+  "promoBuyQuantity": "number",
+  "promoGetQuantity": "number",
+  "hasFreeShipping": "boolean",
+  "freeShippingThreshold": "number",
   "createdAt": "timestamp"
 }
 ```
 - **Campos Clave:**
   - `pricelistId`: Vincula este convenio a una lista de precios específica.
+  - `applyTax`: Si es `false`, las transacciones bajo este convenio no calculan IVA.
+  - `taxRate`: Porcentaje de IVA a aplicar (ej: `0.21`).
+  - `discountPercentage`: Descuento a aplicar sobre el subtotal (ej: `10` para un 10%).
+  - `promoBuyQuantity`: Cantidad de unidades a comprar para activar la promo N+M.
+  - `promoGetQuantity`: Cantidad de unidades de regalo en la promo N+M.
+  - `hasFreeShipping`: Habilita el envío gratuito.
+  - `freeShippingThreshold`: Cantidad de unidades totales a partir de la cual se activa el envío gratis.
+
 
 ---
 
@@ -202,7 +217,7 @@ Registros de los clientes de la empresa.
 ```
 
 - **Optimización y Denormalización:**
-  - `covenantId`: Vincula al cliente con su acuerdo comercial, lo que permite determinar qué lista de precios usar.
+  - `covenantId`: Vincula al cliente con su acuerdo comercial, lo que permite determinar qué lista de precios y reglas de negocio usar.
   - `totalSpent`: Se actualiza con `increment()` de Firestore cada vez que una venta se completa.
   - `lastPurchaseDate`: Se actualiza con la fecha de la venta cada vez que una venta se completa.
 

@@ -15,7 +15,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCovenants, Covenant } from "@/hooks/use-covenants";
@@ -40,11 +40,27 @@ export default function CovenantsPage() {
 
   const handleFormSubmit = async (values: CovenantFormValues) => {
     setIsSubmitting(true);
+    
+    // Convert empty strings from optional number fields to undefined
+    const cleanedValues: any = { ...values };
+    const numberFields: (keyof CovenantFormValues)[] = [
+        'discountPercentage', 
+        'promoBuyQuantity', 
+        'promoGetQuantity', 
+        'freeShippingThreshold'
+    ];
+    numberFields.forEach(field => {
+        if (cleanedValues[field] === '' || cleanedValues[field] === null) {
+            cleanedValues[field] = undefined;
+        }
+    });
+
+
     try {
       if (editingCovenant) {
-        await updateCovenant(editingCovenant.id, values);
+        await updateCovenant(editingCovenant.id, cleanedValues);
       } else {
-        await addCovenant(values);
+        await addCovenant(cleanedValues);
       }
       handleCloseDialog();
     } catch (error) {
@@ -179,15 +195,20 @@ export default function CovenantsPage() {
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="font-headline">{editingCovenant ? "Editar Convenio" : "Crear Nuevo Convenio"}</DialogTitle>
+            <DialogDescription>
+                Define las reglas de negocio, precios y promociones para este acuerdo comercial.
+            </DialogDescription>
           </DialogHeader>
-          <CovenantForm
-              onSubmit={handleFormSubmit}
-              defaultValues={editingCovenant}
-              isSaving={isSubmitting}
-          />
+           <div className="overflow-y-auto pr-6">
+                <CovenantForm
+                    onSubmit={handleFormSubmit}
+                    defaultValues={editingCovenant}
+                    isSaving={isSubmitting}
+                />
+           </div>
         </DialogContent>
       </Dialog>
     </>

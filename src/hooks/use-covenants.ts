@@ -8,8 +8,21 @@ export interface Covenant {
   id: string;
   name: string;
   description?: string;
-  pricelistId?: string; // For future use
+  pricelistId?: string;
   createdAt: Timestamp;
+
+  // Billing
+  applyTax: boolean;
+  taxRate: number; // e.g., 0.21 for 21%
+
+  // Discounts & Promotions
+  discountPercentage?: number;
+  promoBuyQuantity?: number;
+  promoGetQuantity?: number;
+  
+  // Shipping
+  hasFreeShipping: boolean;
+  freeShippingThreshold?: number;
 }
 
 export type CovenantInput = Omit<Covenant, "id" | "createdAt">;
