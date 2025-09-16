@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Users, AlertCircle, Search } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Users, AlertCircle, Search, Copy } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { useClients, Client } from "@/hooks/use-clients";
 import { ClientForm, ClientFormValues } from "./client-form";
 import { CuitLookupForm, CuitData } from "./cuit-lookup-form";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ClientsPage() {
   const { clients, loading, error, addClient, updateClient, deleteClient } = useClients();
@@ -29,6 +30,7 @@ export default function ClientsPage() {
   const [isLookupOpen, setIsLookupOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingClient, setEditingClient] = useState<Partial<ClientFormValues> | null>(null);
+  const { toast } = useToast();
 
   const handleOpenForm = (client?: Client) => {
     setEditingClient(client || null);
@@ -69,7 +71,16 @@ export default function ClientsPage() {
 
   const handleDelete = async (clientId: string) => {
     await deleteClient(clientId);
-  }
+  };
+
+  const handleCopyPortalLink = (clientId: string) => {
+    const link = `${window.location.origin}/portal/${clientId}`;
+    navigator.clipboard.writeText(link);
+    toast({
+        title: "¡Enlace Copiado!",
+        description: "El enlace del portal de pedidos del cliente ha sido copiado al portapapeles."
+    });
+  };
   
   const renderContent = () => {
     if (loading) {
@@ -123,6 +134,11 @@ export default function ClientsPage() {
                     <Pencil className="mr-2 h-4 w-4" />
                     Editar
                   </DropdownMenuItem>
+                   <DropdownMenuItem onClick={() => handleCopyPortalLink(client.id)}>
+                    <Copy className="mr-2 h-4 w-4" />
+                    Copiar Enlace del Portal
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(client.id)}>
                     <Trash2 className="mr-2 h-4 w-4" />
                     Eliminar

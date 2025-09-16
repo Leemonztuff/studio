@@ -12,6 +12,7 @@ import {
   limit,
   getDocs,
   writeBatch,
+  addDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -40,6 +41,7 @@ export interface Order {
   total: number;
   notes?: string;
   relatedDeliveryNoteId?: string;
+  origin?: 'dashboard' | 'portal';
 }
 
 export type OrderFormValues = {
@@ -78,8 +80,8 @@ export function useOrders() {
     return collection(db, `companies/${activeCompany.id}/proforma_invoices`);
   }, [activeCompany]);
 
-  const generateOrderNumber = async (): Promise<string> => {
-    const ordersCollectionRef = getOrdersCollection();
+  const generateOrderNumber = async (companyId: string): Promise<string> => {
+    const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
     const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
@@ -144,7 +146,7 @@ export function useOrders() {
             description: "La factura proforma se ha creado correctamente.",
           });
         } else {
-          const orderNumber = await generateOrderNumber();
+          const orderNumber = await generateOrderNumber(activeCompany.id);
           const newOrder: Omit<Order, 'id' | 'createdAt'> = {
             orderNumber,
             clientId: orderData.clientId,
@@ -156,9 +158,16 @@ export function useOrders() {
             taxAmount,
             total,
             notes: orderData.notes || "",
+            origin: 'dashboard',
             ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
           };
-          await addItem(newOrder as any);
+          // Using addDoc directly instead of the hook to avoid context issues if called from public page
+          const ordersCollectionRef = getOrdersCollection();
+          await addDoc(ordersCollectionRef, { ...newOrder, createdAt: serverTimestamp() });
+           toast({
+                title: "¡Éxito!",
+                description: "La nota de pedido se ha creado correctamente.",
+            });
         }
 
         await batch.commit();
@@ -173,7 +182,7 @@ export function useOrders() {
         throw error;
       }
     },
-    [addItem, getProformasCollection, toast, activeCompany]
+    [getOrdersCollection, getProformasCollection, toast, activeCompany]
   );
 
   const updateOrder = useCallback(
@@ -257,5 +266,5 @@ export function useOrders() {
     }
   }, [getOrdersCollection]);
 
-  return { orders, loading, addOrder, updateOrder, deleteOrder, getOrder };
+  return { orders, loading, addOrder, updateOrder, deleteOrder, getOrder, generateOrderNumber };
 }
