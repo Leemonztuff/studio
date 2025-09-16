@@ -36,14 +36,17 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PrintActionButton } from "../print/print-action-button";
 import { useProformas } from "@/hooks/use-proformas";
+import { AdvanceProformaForm, AdvanceProformaFormValues } from "./advance-proforma-form";
 
 export default function OrdersPage() {
   const { orders, loading, error, addOrder, updateOrder, deleteOrder } = useOrders();
   const { createDeliveryNoteFromOrder } = useDeliveryNotes();
-  const { createProformaFromOrder } = useProformas();
+  const { createAdvanceProformaFromOrder } = useProformas();
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isAdvanceFormOpen, setIsAdvanceFormOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [orderForAdvance, setOrderForAdvance] = useState<Order | null>(null);
   const { toast } = useToast();
 
   const handleOpenForm = (order?: Order) => {
@@ -56,6 +59,16 @@ export default function OrdersPage() {
     setIsFormOpen(false);
   }
 
+  const handleOpenAdvanceForm = (order: Order) => {
+    setOrderForAdvance(order);
+    setIsAdvanceFormOpen(true);
+  };
+
+  const handleCloseAdvanceForm = () => {
+    setOrderForAdvance(null);
+    setIsAdvanceFormOpen(false);
+  };
+
   const handleFormSubmit = async (values: OrderFormValues) => {
     setIsSubmitting(true);
     try {
@@ -67,6 +80,23 @@ export default function OrdersPage() {
       handleCloseForm();
     } catch (error) {
       console.error("Failed to submit order form:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAdvanceFormSubmit = async (values: AdvanceProformaFormValues) => {
+    if (!orderForAdvance) return;
+    setIsSubmitting(true);
+    try {
+      const advance = values.type === 'percentage'
+        ? { type: 'percentage' as const, value: values.percentage! }
+        : { type: 'fixed' as const, value: values.amount! };
+      
+      await createAdvanceProformaFromOrder(orderForAdvance, advance);
+      handleCloseAdvanceForm();
+    } catch (error) {
+       console.error("Failed to submit advance proforma form:", error);
     } finally {
       setIsSubmitting(false);
     }
@@ -86,18 +116,6 @@ export default function OrdersPage() {
       return;
     }
     await createDeliveryNoteFromOrder(order);
-  };
-
-  const handleCreateProforma = async (order: Order) => {
-    if (order.status !== "pending") {
-      toast({
-        title: "Acción no permitida",
-        description: "Solo se pueden generar proformas de notas de pedido pendientes.",
-        variant: "destructive"
-      });
-      return;
-    }
-    await createProformaFromOrder(order);
   };
 
   const getStatusBadge = (status: Order['status']) => {
@@ -171,9 +189,9 @@ export default function OrdersPage() {
                 <DropdownMenuSeparator />
                 {order.status === 'pending' && (
                   <>
-                    <DropdownMenuItem onClick={() => handleCreateProforma(order)}>
+                    <DropdownMenuItem onClick={() => handleOpenAdvanceForm(order)}>
                         <FileText className="mr-2 h-4 w-4" />
-                        Generar Proforma
+                        Generar Proforma de Anticipo
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
                         <Rocket className="mr-2 h-4 w-4" />
@@ -294,6 +312,22 @@ export default function OrdersPage() {
               isSaving={isSubmitting}
             />
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isAdvanceFormOpen} onOpenChange={handleCloseAdvanceForm}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-headline">Generar Proforma de Anticipo</DialogTitle>
+            <DialogDescription>
+              Define el porcentaje o monto fijo para el pago por adelantado.
+            </DialogDescription>
+          </DialogHeader>
+          <AdvanceProformaForm
+            onSubmit={handleAdvanceFormSubmit}
+            isSaving={isSubmitting}
+            orderTotal={orderForAdvance?.total || 0}
+          />
         </DialogContent>
       </Dialog>
     </>

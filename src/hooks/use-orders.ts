@@ -41,8 +41,8 @@ export interface Order {
   taxAmount: number;
   total: number;
   notes?: string;
+  proformaIds?: string[]; // Can now have multiple proformas (advances)
   relatedDeliveryNoteId?: string;
-  relatedProformaId?: string;
   origin?: 'dashboard' | 'portal';
 }
 
@@ -134,6 +134,7 @@ export function useOrders() {
           total,
           notes: orderData.notes || "",
           origin: 'dashboard',
+          proformaIds: [],
           ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
         };
         // Using addDoc directly instead of the hook to avoid context issues if called from public page
