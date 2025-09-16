@@ -41,26 +41,21 @@ export default function CovenantsPage() {
   const handleFormSubmit = async (values: CovenantFormValues) => {
     setIsSubmitting(true);
     
-    // Convert empty strings from optional number fields to undefined
-    const cleanedValues: any = { ...values };
-    const numberFields: (keyof CovenantFormValues)[] = [
-        'discountPercentage', 
-        'promoBuyQuantity', 
-        'promoGetQuantity', 
-        'freeShippingThreshold'
-    ];
-    numberFields.forEach(field => {
-        if (cleanedValues[field] === '' || cleanedValues[field] === null) {
-            cleanedValues[field] = undefined;
-        }
-    });
-
+    // Clean up optional number fields that might be empty strings
+    const cleanedValues: Partial<CovenantFormValues> = { ...values };
+    
+    if (cleanedValues.discountPercentage === '' || cleanedValues.discountPercentage === null || isNaN(Number(cleanedValues.discountPercentage))) {
+        cleanedValues.discountPercentage = undefined;
+    }
+     if (cleanedValues.freeShippingThreshold === '' || cleanedValues.freeShippingThreshold === null || isNaN(Number(cleanedValues.freeShippingThreshold))) {
+        cleanedValues.freeShippingThreshold = undefined;
+    }
 
     try {
       if (editingCovenant) {
-        await updateCovenant(editingCovenant.id, cleanedValues);
+        await updateCovenant(editingCovenant.id, cleanedValues as CovenantFormValues);
       } else {
-        await addCovenant(cleanedValues);
+        await addCovenant(cleanedValues as CovenantFormValues);
       }
       handleCloseDialog();
     } catch (error) {
