@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Minus, Plus, ShoppingCart } from "lucide-react";
+import { Loader2, Minus, Plus, ShoppingCart, Gift } from "lucide-react";
 import { usePublicData } from "@/hooks/use-public-data";
 import { useToast } from "@/hooks/use-toast";
 import { useMemo, useState } from "react";
@@ -49,7 +49,7 @@ interface PublicOrderFormProps {
 
 export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
   const { products, client, company, loading, createPublicOrder, covenant, pricelist } = usePublicData(companyId, clientId);
-  const { calculateOrderTotals } = useOrderCalculator();
+  const { calculateOrderCalculator } = useOrderCalculator();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -98,8 +98,8 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
   };
 
   const orderSummary = useMemo(() => {
-    return calculateOrderTotals(watchItems, covenant);
-  }, [watchItems, covenant, calculateOrderTotals]);
+    return calculateOrderCalculator(watchItems, covenant);
+  }, [watchItems, covenant, calculateOrderCalculator]);
 
 
   async function onSubmit(values: PublicOrderFormValues) {
@@ -223,6 +223,26 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                         ))}
                     </div>
                 )}
+
+                {(orderSummary.appliedPromotions.length > 0 || orderSummary.discountAmount > 0) && (
+                  <>
+                    <Separator />
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-semibold flex items-center gap-2">
+                        <Gift className="h-4 w-4 text-primary" />
+                        Promociones Aplicadas
+                      </h4>
+                      {orderSummary.appliedPromotions.map((promo, index) => (
+                        <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
+                          <span>✨ {promo.description}</span>
+                          {promo.freeItems && <span>{promo.freeItems} unid. de regalo</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+
                 <Separator />
                  <div className="space-y-1 text-sm">
                     <div className="flex justify-between">
@@ -231,7 +251,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                     </div>
                      {orderSummary.discountAmount > 0 && (
                       <div className="flex justify-between text-emerald-600">
-                        <span className="text-muted-foreground">Descuento</span>
+                        <span className="text-muted-foreground">Descuentos</span>
                         <span>-${orderSummary.discountAmount.toFixed(2)}</span>
                       </div>
                     )}

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp, query, orderBy, limit, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company } from './use-company';
 import type { Client } from './use-clients';
@@ -43,7 +43,7 @@ export function usePublicData(companyId: string, clientId: string) {
   const [covenant, setCovenant] = useState<Covenant | null>(null);
   const [pricelist, setPricelist] = useState<Pricelist | null>(null);
   const [loading, setLoading] = useState(true);
-  const { calculateOrderTotals } = useOrderCalculator();
+  const { calculateOrderCalculator } = useOrderCalculator();
 
   useEffect(() => {
     if (!companyId || !clientId) {
@@ -81,14 +81,14 @@ export function usePublicData(companyId: string, clientId: string) {
           const covenantRef = doc(db, `companies/${companyId}/covenants`, clientData.covenantId);
           const covenantSnap = await getDoc(covenantRef);
           if (covenantSnap.exists()) {
-            const covenantData = covenantSnap.data() as Covenant;
+            const covenantData = {id: covenantSnap.id, ...covenantSnap.data()} as Covenant;
             setCovenant(covenantData);
 
             if (covenantData.pricelistId) {
               const pricelistRef = doc(db, `companies/${companyId}/pricelists`, covenantData.pricelistId);
               const pricelistSnap = await getDoc(pricelistRef);
               if (pricelistSnap.exists()) {
-                setPricelist(pricelistSnap.data() as Pricelist);
+                setPricelist({id: pricelistSnap.id, ...pricelistSnap.data()} as Pricelist);
               }
             }
           }
@@ -109,7 +109,7 @@ export function usePublicData(companyId: string, clientId: string) {
       throw new Error("Missing required data to create order.");
     }
     
-    const { subtotal, taxAmount, total, discountAmount } = calculateOrderTotals(orderData.items, covenant);
+    const { subtotal, taxAmount, total, discountAmount, appliedPromotions } = calculateOrderCalculator(orderData.items, covenant);
 
     const orderNumber = await generatePublicOrderNumber(companyId);
 
@@ -123,6 +123,7 @@ export function usePublicData(companyId: string, clientId: string) {
         subtotal,
         taxAmount,
         discountAmount,
+        appliedPromotions,
         total,
         notes: orderData.notes || "",
         origin: 'portal' as const,
@@ -131,7 +132,7 @@ export function usePublicData(companyId: string, clientId: string) {
 
     const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
     await addDoc(ordersCollectionRef, newOrder);
-  }, [companyId, clientId, client, covenant, calculateOrderTotals]);
+  }, [companyId, clientId, client, covenant, calculateOrderCalculator]);
 
   return { company, client, products, loading, covenant, pricelist, createPublicOrder };
 }

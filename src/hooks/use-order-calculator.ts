@@ -8,67 +8,97 @@ interface OrderItem {
   unitPrice: number;
 }
 
+interface AppliedPromotion {
+    type: 'buy_x_get_y' | 'discount' | 'free_shipping';
+    description: string;
+    discountAmount?: number;
+    freeItems?: number;
+}
+
 export function useOrderCalculator() {
   
   const calculateOrderTotals = (items: OrderItem[], covenant: Covenant | null) => {
     let subtotal = 0;
     let totalItems = 0;
+    const appliedPromotions: AppliedPromotion[] = [];
 
     items.forEach(item => {
       subtotal += item.quantity * item.unitPrice;
       totalItems += item.quantity;
     });
 
+    let finalDiscountAmount = 0;
+
     // 1. General Discount
-    let discountAmount = 0;
-    if (covenant?.discountPercentage) {
-        discountAmount = subtotal * (covenant.discountPercentage / 100);
+    if (covenant?.discountPercentage && covenant.discountPercentage > 0) {
+        const discountValue = subtotal * (covenant.discountPercentage / 100);
+        finalDiscountAmount += discountValue;
+        appliedPromotions.push({
+            type: 'discount',
+            description: `Descuento general del ${covenant.discountPercentage}%`,
+            discountAmount: discountValue
+        });
     }
     
     // 2. N+M Promotions Logic
+    let freeItemsCount = 0;
     if (covenant?.promotions && covenant.promotions.length > 0) {
-        // Create a flat array of all item prices, repeated by their quantity
         const allItemPrices = items.flatMap(item => Array(item.quantity).fill(item.unitPrice));
-        allItemPrices.sort((a, b) => a - b); // Sort prices from cheapest to most expensive
+        allItemPrices.sort((a, b) => a - b); 
 
-        // Sort promotions from best to worst (more items required is better)
         const sortedPromotions = [...covenant.promotions].sort((a, b) => b.buyQuantity - a.buyQuantity);
         
         let remainingItemsCount = totalItems;
-        let freeItemsCount = 0;
-
+        
         for (const promo of sortedPromotions) {
-            while (remainingItemsCount >= promo.buyQuantity) {
-                remainingItemsCount -= promo.buyQuantity;
-                freeItemsCount += promo.getQuantity;
+            const numApplications = Math.floor(remainingItemsCount / promo.buyQuantity);
+            if (numApplications > 0) {
+                const itemsGivenFree = numApplications * promo.getQuantity;
+                freeItemsCount += itemsGivenFree;
+                remainingItemsCount -= numApplications * promo.buyQuantity;
+                
+                appliedPromotions.push({
+                    type: 'buy_x_get_y',
+                    description: `¡Promo ${promo.buyQuantity}+${promo.getQuantity} aplicada!`,
+                    freeItems: itemsGivenFree
+                });
             }
         }
         
         // The discount is the sum of the prices of the cheapest items
         for(let i = 0; i < freeItemsCount && i < allItemPrices.length; i++) {
-            discountAmount += allItemPrices[i];
+            finalDiscountAmount += allItemPrices[i];
         }
     }
 
 
-    const taxableAmount = subtotal - discountAmount;
+    const taxableAmount = subtotal - finalDiscountAmount;
     
     const taxRate = (covenant?.applyTax && covenant.taxRate) ? covenant.taxRate : 0;
     const taxAmount = taxableAmount * taxRate;
     
     const total = taxableAmount + taxAmount;
+    
+    const freeShipping = covenant?.hasFreeShipping && covenant.freeShippingThreshold ? totalItems >= covenant.freeShippingThreshold : false;
+    if (freeShipping) {
+        appliedPromotions.push({
+            type: 'free_shipping',
+            description: '¡Envío Gratis!'
+        });
+    }
 
     return {
       subtotal,
-      discountAmount,
+      discountAmount: finalDiscountAmount,
       taxableAmount,
       taxAmount,
       taxRate,
       total,
       totalItems,
-      freeShipping: covenant?.hasFreeShipping && covenant.freeShippingThreshold ? totalItems >= covenant.freeShippingThreshold : false,
+      appliedPromotions,
+      freeShipping,
     };
   };
 
-  return { calculateOrderTotals };
+  return { calculateOrderCalculator: calculateOrderTotals };
 }
