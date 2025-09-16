@@ -1,7 +1,7 @@
 
 "use client";
 
-import { MoreHorizontal, Printer, AlertCircle } from "lucide-react";
+import { MoreHorizontal, Printer, AlertCircle, Receipt as ReceiptIcon } from "lucide-react";
 import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,7 @@ export default function ReceiptsPage() {
       <TableRow>
         <TableCell colSpan={5} className="h-24 text-center">
           <Alert className="max-w-md mx-auto">
-            <Receipt className="h-4 w-4" />
+            <ReceiptIcon className="h-4 w-4" />
             <AlertTitle>No hay recibos emitidos.</AlertTitle>
             <AlertDescription>
               Genera un recibo desde una factura proforma pagada.

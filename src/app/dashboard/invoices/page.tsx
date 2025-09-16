@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Receipt, AlertCircle, Printer } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Receipt as ReceiptIcon, AlertCircle, Printer } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
@@ -142,7 +142,7 @@ export default function InvoicesPage() {
       <TableRow>
         <TableCell colSpan={6} className="h-24 text-center">
           <Alert className="max-w-md mx-auto">
-            <Receipt className="h-4 w-4" />
+            <ReceiptIcon className="h-4 w-4" />
             <AlertTitle>No hay facturas todavía.</AlertTitle>
             <AlertDescription>
               Crea tu primera factura para empezar a gestionar tu cobranza.
