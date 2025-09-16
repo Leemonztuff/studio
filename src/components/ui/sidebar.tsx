@@ -193,7 +193,10 @@ const Sidebar = React.forwardRef<
             }
             {...props}
           >
-             <div className="flex h-full w-full flex-col">{children}</div>
+            <SheetHeader className="sr-only">
+              <SheetTitle>Menú Principal</SheetTitle>
+            </SheetHeader>
+            <div className="flex h-full w-full flex-col">{children}</div>
           </SheetContent>
         </Sheet>
       )
