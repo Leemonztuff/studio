@@ -58,13 +58,24 @@ export default function OrdersPage() {
     setIsSubmitting(true);
     try {
       if (editingOrder) {
-        await updateOrder(editingOrder.id, values);
+        // If editing and isProforma is checked, convert to proforma and delete order
+        if (values.isProforma) {
+          await addOrder({ ...values, isProforma: true }); // addOrder handles proforma creation
+          await deleteOrder(editingOrder.id);
+          toast({
+            title: "Pedido Convertido",
+            description: "La nota de pedido se ha convertido en una factura proforma.",
+          });
+        } else {
+          await updateOrder(editingOrder.id, values);
+        }
       } else {
         await addOrder(values);
       }
       handleCloseForm();
     } catch (error) {
       console.error("Failed to submit order form:", error);
+      // Toast is likely handled within the hook, but can add a generic one here if needed
     } finally {
       setIsSubmitting(false);
     }
@@ -151,7 +162,7 @@ export default function OrdersPage() {
                 <DropdownMenuLabel>Acciones</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => handleOpenForm(order)}>
                   <Pencil className="mr-2 h-4 w-4" />
-                  Editar Nota de Pedido
+                  Editar / Convertir
                 </DropdownMenuItem>
                 <PrintActionButton documentType="orders" documentId={order.id} />
                 {order.status === 'pending' && (
@@ -263,7 +274,7 @@ export default function OrdersPage() {
           <DialogHeader>
             <DialogTitle className="font-headline">{editingOrder ? "Editar Nota de Pedido" : "Crear Nueva Nota de Pedido"}</DialogTitle>
              <DialogDescription>
-              {editingOrder ? "Modifica los detalles de la nota de pedido." : "Completa el formulario para crear una nueva nota de pedido."}
+              {editingOrder ? "Modifica los detalles de la nota de pedido o conviértela a factura proforma." : "Completa el formulario para crear una nueva nota de pedido o proforma."}
             </DialogDescription>
           </DialogHeader>
           <div className="overflow-y-auto px-1">

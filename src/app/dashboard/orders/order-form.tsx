@@ -60,7 +60,7 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
         unitPrice: item.unitPrice,
       })),
       notes: defaultValues.notes || "",
-      isProforma: false, // Cannot edit a proforma from here
+      isProforma: false, // Default to false when editing
     } : {
       date: new Date(),
       items: [{ productId: "", quantity: 1, unitPrice: 0 }],
@@ -98,14 +98,16 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
                     Generar como Proforma (no oficial)
                     </FormLabel>
                     <FormDescription>
-                    Marca esta opción para crear un registro no fiscal (proforma) en lugar de una nota de pedido oficial.
+                    {defaultValues 
+                      ? "Al activar, esta nota de pedido se convertirá en una factura proforma y se eliminará de la lista de pedidos."
+                      : "Marca esta opción para crear un registro no fiscal (proforma) en lugar de una nota de pedido oficial."
+                    }
                     </FormDescription>
                 </div>
                 <FormControl>
                     <Switch
                     checked={field.value}
                     onCheckedChange={field.onChange}
-                    disabled={!!defaultValues} // Disable if editing
                     />
                 </FormControl>
                 </FormItem>
@@ -260,7 +262,7 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isSaving ? 'Guardando...' : (isProforma ? 'Guardar Factura Proforma' : 'Guardar Nota de Pedido')}
+          {isSaving ? 'Guardando...' : (isProforma ? 'Convertir a Factura Proforma' : 'Guardar Nota de Pedido')}
         </Button>
       </form>
     </Form>
