@@ -28,7 +28,7 @@ export function ProformaTemplate({ proforma, client, company }: ProformaTemplate
               <span className="text-5xl font-bold">X</span>
               <div>
                   <h2 className="text-xl font-bold">PROFORMA</h2>
-                  <p className="font-mono">Nro: {proforma.id.substring(0, 7).toUpperCase()}</p>
+                  <p className="font-mono">Nro: {proforma.proformaNumber}</p>
                   <p>Fecha: {format(proforma.date.toDate(), 'dd/MM/yyyy')}</p>
               </div>
           </div>

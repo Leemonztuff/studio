@@ -1,3 +1,4 @@
+
 "use client";
 
 import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, AlertCircle, Rocket, FileText, Printer } from "lucide-react";
@@ -74,7 +75,7 @@ export default function ProformasPage() {
     if (proformas.length > 0) {
       return proformas.map((proforma) => (
         <TableRow key={proforma.id}>
-          <TableCell className="font-mono">{proforma.id.substring(0, 7).toUpperCase()}</TableCell>
+          <TableCell className="font-mono">{proforma.proformaNumber}</TableCell>
           <TableCell>{proforma.clientName}</TableCell>
           <TableCell className="hidden md:table-cell">
             {format(proforma.date.toDate(), 'dd/MM/yyyy')}
@@ -153,7 +154,7 @@ export default function ProformasPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Referencia</TableHead>
+                <TableHead>Número</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead className="hidden md:table-cell">Fecha</TableHead>
                 <TableHead>Total</TableHead>

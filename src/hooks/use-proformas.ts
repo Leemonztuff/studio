@@ -20,6 +20,7 @@ interface ProformaItem {
 
 export interface Proforma {
   id: string;
+  proformaNumber: string;
   clientId: string;
   clientName: string;
   date: Timestamp;
@@ -37,6 +38,7 @@ export function useProformas() {
   const {
     data: proformas,
     loading,
+    error,
     deleteItem: deleteProforma,
   } = useCollection<Proforma>("proforma_invoices");
 
@@ -62,5 +64,5 @@ export function useProformas() {
     [activeCompany]
   );
 
-  return { proformas, loading, deleteProforma, getProforma };
+  return { proformas, loading, error, deleteProforma, getProforma };
 }
