@@ -1,19 +1,36 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, addDoc, serverTimestamp, query, where, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company } from './use-company';
 import type { Client } from './use-clients';
 import type { Product } from './use-products';
-import { useOrders } from './use-orders';
+
+// This function is now self-contained and doesn't rely on useOrders
+const generatePublicOrderNumber = async (companyId: string): Promise<string> => {
+    const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
+    const q = query(ordersCollectionRef, orderBy("orderNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "NP-001";
+    }
+    const lastNumber = querySnapshot.docs[0].data().orderNumber;
+    const lastNum = parseInt(lastNumber.split("-")[1]);
+    if (isNaN(lastNum)) {
+        return "NP-001";
+    }
+    const newNum = (lastNum + 1).toString().padStart(3, "0");
+    return `NP-${newNum}`;
+};
+
 
 export function usePublicData(companyId: string, clientId: string) {
   const [company, setCompany] = useState<Company | null>(null);
   const [client, setClient] = useState<Client | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const { generateOrderNumber } = useOrders();
 
   useEffect(() => {
     if (!companyId || !clientId) {
@@ -70,7 +87,7 @@ export function usePublicData(companyId: string, clientId: string) {
     const taxAmount = subtotal * 0.21;
     const total = subtotal + taxAmount;
     
-    const orderNumber = await generateOrderNumber(companyId);
+    const orderNumber = await generatePublicOrderNumber(companyId);
 
     const newOrder = {
         orderNumber,
@@ -89,7 +106,7 @@ export function usePublicData(companyId: string, clientId: string) {
 
     const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
     await addDoc(ordersCollectionRef, newOrder);
-  }, [companyId, clientId, client, generateOrderNumber]);
+  }, [companyId, clientId, client]);
 
   return { company, client, products, loading, createPublicOrder };
 }
