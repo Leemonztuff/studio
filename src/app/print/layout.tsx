@@ -34,22 +34,20 @@ export default function PrintLayout({ children }: { children: React.ReactNode })
   };
   
   return (
-    <html lang="es">
-      <body className="bg-gray-100">
-        <main className="p-4 sm:p-8">
-          {!isPrinting && (
-            <div className="mb-4 flex justify-end gap-2 print:hidden">
-              <Button onClick={handlePrint}>
-                <Printer className="mr-2" />
-                Imprimir de Nuevo
-              </Button>
-            </div>
-          )}
-          <div className="max-w-4xl mx-auto bg-white shadow-lg rounded-sm">
-            {children}
+    <div className="bg-gray-100">
+      <main className="p-4 sm:p-8">
+        {!isPrinting && (
+          <div className="mb-4 flex justify-end gap-2 print:hidden">
+            <Button onClick={handlePrint}>
+              <Printer className="mr-2" />
+              Imprimir de Nuevo
+            </Button>
           </div>
-        </main>
-      </body>
-    </html>
+        )}
+        <div className="max-w-4xl mx-auto bg-white shadow-lg rounded-sm">
+          {children}
+        </div>
+      </main>
+    </div>
   );
 }
