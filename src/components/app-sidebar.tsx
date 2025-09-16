@@ -1,7 +1,7 @@
-
-'use client';
+"use client";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import React from 'react';
 import {
   Home,
   Users,
@@ -19,8 +19,18 @@ import {
   Handshake,
   ListRestart,
   ClipboardCheck,
+  ChevronDown,
+  Contact,
+  BookCopy,
+  Store,
+  Wallet
 } from 'lucide-react';
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   Sidebar,
   SidebarHeader,
@@ -31,22 +41,90 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 
-const menuItems = [
+const mainMenuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/dashboard/orders', label: 'Notas de Pedido', icon: FileText },
-  { href: '/dashboard/proformas', label: 'Facturas Proforma', icon: Receipt },
-  { href: '/dashboard/invoices', label: 'Facturas de Venta', icon: Receipt },
-  { href: '/dashboard/receipts', label: 'Recibos', icon: ClipboardCheck },
-  { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },
   { href: '/dashboard/logistics', label: 'Logística', icon: Rocket },
-  { href: '/dashboard/expenses', label: 'Gastos', icon: CreditCard },
-  { href: '/dashboard/products', label: 'Productos', icon: Package },
-  { href: '/dashboard/clients', label: 'Clientes', icon: Users },
-  { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
-  { href: '/dashboard/covenants', label: 'Convenios', icon: Handshake },
-  { href: '/dashboard/pricelists', label: 'Listas de Precios', icon: ListRestart },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
+
+const salesGroup = {
+  label: 'Ventas',
+  icon: Store,
+  items: [
+    { href: '/dashboard/orders', label: 'Notas de Pedido', icon: FileText },
+    { href: '/dashboard/proformas', label: 'Facturas Proforma', icon: Receipt },
+    { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
+    { href: '/dashboard/receipts', label: 'Recibos', icon: ClipboardCheck },
+  ]
+};
+
+const catalogGroup = {
+    label: 'Catálogo',
+    icon: BookCopy,
+    items: [
+        { href: '/dashboard/products', label: 'Productos', icon: Package },
+        { href: '/dashboard/pricelists', label: 'Listas de Precios', icon: ListRestart },
+        { href: '/dashboard/covenants', label: 'Convenios', icon: Handshake },
+    ]
+};
+
+const contactsGroup = {
+    label: 'Contactos',
+    icon: Contact,
+    items: [
+        { href: '/dashboard/clients', label: 'Clientes', icon: Users },
+        { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
+    ]
+};
+
+const expensesGroup = {
+    label: 'Egresos',
+    icon: Wallet,
+    items: [
+        { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },
+        { href: '/dashboard/expenses', label: 'Gastos', icon: CreditCard },
+    ]
+};
+
+
+const NavGroup = ({ group, pathname }: { group: any, pathname: string }) => {
+  const isActive = group.items.some((item: any) => pathname.startsWith(item.href));
+  const [isOpen, setIsOpen] = React.useState(isActive);
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="w-full">
+      <CollapsibleTrigger asChild>
+         <SidebarMenuButton variant="ghost" className="w-full justify-between">
+            <div className="flex items-center gap-2">
+                <group.icon/>
+                <span>{group.label}</span>
+            </div>
+            <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </SidebarMenuButton>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenu className="pl-6 py-1 space-y-1 border-l-2 border-border/50 ml-4">
+            {group.items.map((item: any) => (
+                <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                        asChild
+                        size="sm"
+                        variant="ghost"
+                        isActive={pathname.startsWith(item.href)}
+                        tooltip={item.label}
+                    >
+                        <Link href={item.href}>
+                            <item.icon/>
+                            <span>{item.label}</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            ))}
+        </SidebarMenu>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
 
 export default function AppSidebar() {
   const pathname = usePathname();
@@ -61,11 +139,11 @@ export default function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {menuItems.map((item) => (
+          {mainMenuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
-                isActive={pathname.startsWith(item.href) && (item.href === '/dashboard' ? pathname === item.href : true)}
+                isActive={pathname === item.href}
                 tooltip={item.label}
               >
                 <Link href={item.href}>
@@ -75,6 +153,19 @@ export default function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
+          <SidebarMenuItem>
+            <NavGroup group={salesGroup} pathname={pathname} />
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <NavGroup group={catalogGroup} pathname={pathname} />
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <NavGroup group={contactsGroup} pathname={pathname} />
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <NavGroup group={expensesGroup} pathname={pathname} />
+          </SidebarMenuItem>
+
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>

@@ -1,4 +1,3 @@
-
 'use client';
 import Link from "next/link";
 import React from 'react';
@@ -35,13 +34,18 @@ import { Skeleton } from "./ui/skeleton";
 
 const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard': 'Dashboard',
-  '/dashboard/orders': 'Pedidos',
-  '/dashboard/delivery-notes': 'Remitos',
+  '/dashboard/orders': 'Notas de Pedido',
+  '/dashboard/proformas': 'Facturas Proforma',
   '/dashboard/invoices': 'Facturas',
+  '/dashboard/receipts': 'Recibos',
+  '/dashboard/purchases': 'Compras',
+  '/dashboard/logistics': 'Logística',
+  '/dashboard/expenses': 'Gastos',
   '/dashboard/products': 'Productos',
   '/dashboard/clients': 'Clientes',
   '/dashboard/suppliers': 'Proveedores',
-  '/dashboard/carriers': 'Transportistas',
+  '/dashboard/covenants': 'Convenios',
+  '/dashboard/pricelists': 'Listas de Precios',
   '/dashboard/reports': 'Reportes',
   '/dashboard/settings': 'Ajustes',
 };
