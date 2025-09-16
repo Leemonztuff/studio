@@ -1,0 +1,148 @@
+
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  doc,
+  serverTimestamp,
+  updateDoc,
+  deleteDoc,
+  Timestamp,
+  DocumentData,
+  WithFieldValue,
+  UpdateData,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useCompany } from "@/hooks/use-company";
+import { useToast } from "./use-toast";
+
+export interface DocumentWithId extends DocumentData {
+  id: string;
+  createdAt: Timestamp;
+}
+
+export function useCollection<T extends DocumentWithId>(collectionName: string) {
+  const { activeCompany } = useCompany();
+  const [data, setData] = useState<T[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+
+  const getCollection = useCallback(() => {
+    if (!activeCompany) {
+      throw new Error("No company ID available");
+    }
+    return collection(db, `companies/${activeCompany.id}/${collectionName}`);
+  }, [activeCompany, collectionName]);
+
+  useEffect(() => {
+    if (!activeCompany) {
+      setData([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const collectionRef = collection(db, `companies/${activeCompany.id}/${collectionName}`);
+    const q = query(collectionRef);
+
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const data = querySnapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        } as T));
+        setData(data);
+        setLoading(false);
+      },
+      (error) => {
+        console.error(`Error fetching ${collectionName}:`, error);
+        toast({
+          title: `Error al cargar ${collectionName}`,
+          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [activeCompany, collectionName, toast]);
+
+  const addItem = useCallback(
+    async (itemData: WithFieldValue<Omit<T, "id" | "createdAt">>) => {
+      try {
+        const collectionRef = getCollection();
+        await addDoc(collectionRef, {
+          ...itemData,
+          createdAt: serverTimestamp(),
+        });
+        toast({
+          title: "¡Éxito!",
+          description: "El elemento se ha añadido correctamente.",
+        });
+      } catch (error) {
+        console.error(`Error adding item to ${collectionName}: `, error);
+        toast({
+          title: `Error al añadir elemento a ${collectionName}`,
+          description: "Hubo un problema al crear el elemento.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getCollection, collectionName, toast]
+  );
+
+  const updateItem = useCallback(
+    async (itemId: string, itemData: UpdateData<Omit<T, "id">>) => {
+      try {
+        const collectionRef = getCollection();
+        const itemRef = doc(collectionRef, itemId);
+        await updateDoc(itemRef, {
+          ...itemData,
+          updatedAt: serverTimestamp(),
+        });
+        toast({
+          title: "¡Éxito!",
+          description: "El elemento se ha actualizado correctamente.",
+        });
+      } catch (error) {
+        console.error(`Error updating item in ${collectionName}: `, error);
+        toast({
+          title: "Error al actualizar",
+          description: "Hubo un problema al modificar el elemento.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getCollection, collectionName, toast]
+  );
+
+  const deleteItem = useCallback(
+    async (itemId: string) => {
+      try {
+        const collectionRef = getCollection();
+        const itemRef = doc(collectionRef, itemId);
+        await deleteDoc(itemRef);
+        toast({
+          title: "Elemento Eliminado",
+          description: "El elemento ha sido eliminado correctamente.",
+        });
+      } catch (error) {
+        console.error(`Error deleting item from ${collectionName}: `, error);
+        toast({
+          title: "Error al eliminar",
+          description: "Hubo un problema al eliminar el elemento.",
+          variant: "destructive",
+        });
+      }
+    },
+    [getCollection, collectionName, toast]
+  );
+
+  return { data, loading, addItem, updateItem, deleteItem };
+}

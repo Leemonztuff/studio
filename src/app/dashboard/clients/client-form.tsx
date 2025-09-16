@@ -24,6 +24,9 @@ import {
     SelectTrigger,
     SelectValue 
 } from "@/components/ui/select";
+import { useCovenants } from "@/hooks/use-covenants";
+import { Combobox, ComboboxOption } from "@/components/ui/combobox";
+
 
 export const clientSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
@@ -33,6 +36,7 @@ export const clientSchema = z.object({
   phone: z.string().optional(),
   address: z.string().optional(),
   notes: z.string().optional(),
+  covenantId: z.string().optional(),
 });
 
 export type ClientFormValues = z.infer<typeof clientSchema>;
@@ -44,6 +48,8 @@ interface ClientFormProps {
 }
 
 export function ClientForm({ onSubmit, defaultValues, isSaving }: ClientFormProps) {
+  const { covenants, loading: loadingCovenants } = useCovenants();
+  
   const form = useForm<ClientFormValues>({
     resolver: zodResolver(clientSchema),
     defaultValues: {
@@ -54,8 +60,14 @@ export function ClientForm({ onSubmit, defaultValues, isSaving }: ClientFormProp
       phone: defaultValues?.phone || "",
       address: defaultValues?.address || "",
       notes: defaultValues?.notes || "",
+      covenantId: defaultValues?.covenantId || "",
     },
   });
+
+  const covenantOptions: ComboboxOption[] = covenants.map(c => ({
+    value: c.id,
+    label: c.name,
+  }));
 
   return (
     <Form {...form}>
@@ -152,6 +164,27 @@ export function ClientForm({ onSubmit, defaultValues, isSaving }: ClientFormProp
                     <Input placeholder="Calle Falsa 123, Localidad, Provincia" {...field} />
                 </FormControl>
                 <FormMessage />
+                </FormItem>
+            )}
+        />
+        
+        <FormField
+            control={form.control}
+            name="covenantId"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Convenio Asignado (Opcional)</FormLabel>
+                    <FormControl>
+                        <Combobox
+                            options={covenantOptions}
+                            value={field.value}
+                            onChange={field.onChange}
+                            placeholder="Seleccionar convenio..."
+                            searchPlaceholder="Buscar convenio..."
+                            emptyText={loadingCovenants ? "Cargando..." : "No se encontraron convenios."}
+                        />
+                    </FormControl>
+                    <FormMessage />
                 </FormItem>
             )}
         />

@@ -1,29 +1,25 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback } from "react";
 import {
-  collection,
-  addDoc,
-  onSnapshot,
-  query,
-  doc,
-  serverTimestamp,
-  updateDoc,
-  deleteDoc,
   Timestamp,
+  doc,
   getDoc,
   writeBatch,
-  orderBy,
-  limit,
-  getDocs,
   increment,
   runTransaction,
   Transaction,
-  WriteBatch
+  WriteBatch,
+  collection,
+  query,
+  orderBy,
+  limit,
+  getDocs,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
+import { useCollection } from "./use-collection";
 
 interface PurchaseItem {
   productId: string;
@@ -60,9 +56,13 @@ export type PurchaseUpdateInput = Partial<PurchaseFormValues>;
 
 export function usePurchases() {
   const { activeCompany } = useCompany();
-  const [purchases, setPurchases] = useState<Purchase[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const {
+    data: purchases,
+    loading,
+    addItem,
+    updateItem,
+    deleteItem,
+  } = useCollection<Purchase>("purchases");
   const { toast } = useToast();
 
   const getPurchasesCollection = useCallback(() => {
@@ -80,132 +80,80 @@ export function usePurchases() {
     const productRefs = items.map(item =>
       doc(db, `companies/${activeCompany.id}/products`, item.productId)
     );
-    
-    const productSnaps = 'get' in transactionOrBatch 
-        ? await Promise.all(productRefs.map(ref => transactionOrBatch.get(ref)))
-        : await Promise.all(productRefs.map(ref => getDoc(ref)));
 
+    const productSnaps = 'get' in transactionOrBatch
+      ? await Promise.all(productRefs.map(ref => transactionOrBatch.get(ref)))
+      : await Promise.all(productRefs.map(ref => getDoc(ref)));
 
     productSnaps.forEach((productSnap, index) => {
-        if (productSnap.exists() && productSnap.data().stockTracking) {
-            const item = items[index];
-            const quantity = operation === 'add' ? item.quantity : -item.quantity;
-            transactionOrBatch.update(productSnap.ref, {
-              stock: increment(quantity),
-            });
-        }
+      if (productSnap.exists() && productSnap.data().stockTracking) {
+        const item = items[index];
+        const quantity = operation === 'add' ? item.quantity : -item.quantity;
+        transactionOrBatch.update(productSnap.ref, {
+          stock: increment(quantity),
+        });
+      }
     });
   };
 
-  useEffect(() => {
-    if (!activeCompany) {
-        setPurchases([]);
-        setLoading(false);
-        return;
-    }
-
-    setLoading(true);
-    setError(null);
-    const purchasesCollectionRef = getPurchasesCollection();
-    const q = query(purchasesCollectionRef, orderBy("date", "desc"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (querySnapshot) => {
-        const purchasesData = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        } as Purchase));
-        setPurchases(purchasesData);
-        setLoading(false);
-      },
-      (err) => {
-        console.error("Error fetching purchases:", err);
-        setError(err);
-        toast({
-          title: "Error al cargar compras",
-          description: "No se pudieron obtener los datos. Inténtalo de nuevo.",
-          variant: "destructive",
-        });
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [activeCompany, getPurchasesCollection, toast]);
-
   const generatePurchaseNumber = async (): Promise<string> => {
-      const purchasesCollectionRef = getPurchasesCollection();
-      const q = query(purchasesCollectionRef, orderBy("purchaseNumber", "desc"), limit(1));
-      const querySnapshot = await getDocs(q);
-      if (querySnapshot.empty) {
-          return "COM-001";
-      }
-      const lastNumber = querySnapshot.docs[0].data().purchaseNumber;
-      const lastNum = parseInt(lastNumber.split("-")[1]);
-      const newNum = (lastNum + 1).toString().padStart(3, '0');
-      return `COM-${newNum}`;
+    const purchasesCollectionRef = getPurchasesCollection();
+    const q = query(purchasesCollectionRef, orderBy("purchaseNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "COM-001";
+    }
+    const lastNumber = querySnapshot.docs[0].data().purchaseNumber;
+    const lastNum = parseInt(lastNumber.split("-")[1]);
+    const newNum = (lastNum + 1).toString().padStart(3, '0');
+    return `COM-${newNum}`;
   };
 
   const addPurchase = useCallback(
     async (purchaseData: PurchaseFormValues) => {
       if (!activeCompany) throw new Error("No active company found");
-      
+
       try {
         const batch = writeBatch(db);
-        const purchasesCollectionRef = getPurchasesCollection();
-        const newPurchaseRef = doc(purchasesCollectionRef);
-        
         const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, purchaseData.supplierId);
         const supplierSnap = await getDoc(supplierRef);
         if (!supplierSnap.exists()) throw new Error("Supplier not found");
-        
+
         const supplierName = supplierSnap.data().name;
         const purchaseNumber = await generatePurchaseNumber();
 
         let total = 0;
         const itemsPromises = purchaseData.items.map(async (item) => {
-            const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            const productSnap = await getDoc(productRef);
-            if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+          const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+          const productSnap = await getDoc(productRef);
+          if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
 
-            const productData = productSnap.data();
-            total += item.quantity * item.unitCost;
-            return {
-                ...item,
-                productName: productData.name,
-            };
+          const productData = productSnap.data();
+          total += item.quantity * item.unitCost;
+          return {
+            ...item,
+            productName: productData.name,
+          };
         });
 
         const items = await Promise.all(itemsPromises);
-        
-        const newPurchase: Omit<Purchase, 'id'> = {
-            purchaseNumber,
-            supplierId: purchaseData.supplierId,
-            supplierName,
-            date: Timestamp.fromDate(purchaseData.date),
-            status: purchaseData.status,
-            items,
-            total,
-            notes: purchaseData.notes,
+
+        const newPurchase: Omit<Purchase, 'id' | 'createdAt'> = {
+          purchaseNumber,
+          supplierId: purchaseData.supplierId,
+          supplierName,
+          date: Timestamp.fromDate(purchaseData.date),
+          status: purchaseData.status,
+          items,
+          total,
+          notes: purchaseData.notes,
         };
-
-        if (!newPurchase.notes) {
-          delete newPurchase.notes;
+        
+        if (purchaseData.status === 'received') {
+          await updateStock(batch, items, 'add');
         }
         
-        batch.set(newPurchaseRef, newPurchase);
-
-        if (purchaseData.status === 'received') {
-           await updateStock(batch, items, 'add');
-        }
-
-        await batch.commit();
-
-        toast({
-          title: "¡Éxito!",
-          description: "La compra se ha creado correctamente.",
-        });
+        await addItem(newPurchase as any); // useCollection will add createdAt
 
       } catch (error) {
         console.error("Error adding purchase: ", error);
@@ -217,15 +165,14 @@ export function usePurchases() {
         throw error;
       }
     },
-    [getPurchasesCollection, toast, activeCompany]
+    [addItem, activeCompany, toast]
   );
-  
 
   const updatePurchase = useCallback(
     async (purchaseId: string, purchaseData: PurchaseUpdateInput) => {
-       if (!activeCompany) throw new Error("No active company found");
-       
-       try {
+      if (!activeCompany) throw new Error("No active company found");
+
+      try {
         await runTransaction(db, async (transaction) => {
           const purchaseRef = doc(getPurchasesCollection(), purchaseId);
           const purchaseSnap = await transaction.get(purchaseRef);
@@ -240,12 +187,11 @@ export function usePurchases() {
           const supplierSnap = await transaction.get(supplierRef);
           if (!supplierSnap.exists()) throw new Error("Supplier not found");
           const supplierName = supplierSnap.data().name;
-          
+
           let total = 0;
           const items = purchaseData.items ? await Promise.all(purchaseData.items.map(async (item) => {
             const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            // No need to fetch product with transaction.get, as it's for read-only inside transaction
-            const productSnap = await getDoc(productRef); 
+            const productSnap = await getDoc(productRef);
             if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
             total += item.quantity * item.unitCost;
             return { ...item, productName: productSnap.data().name };
@@ -261,25 +207,17 @@ export function usePurchases() {
             items,
             total,
             date: purchaseData.date ? Timestamp.fromDate(purchaseData.date) : oldData.date,
-            updatedAt: serverTimestamp(),
           };
-          if (!updateData.notes) updateData.notes = oldData.notes || null;
 
-
-          // Stock Logic
           if (oldStatus !== 'received' && newStatus === 'received') {
             await updateStock(transaction, items, 'add');
           } else if (oldStatus === 'received' && newStatus !== 'received') {
             await updateStock(transaction, oldData.items, 'subtract');
           }
-          
-          transaction.update(purchaseRef, updateData);
+
+          await updateItem(purchaseId, updateData);
         });
 
-        toast({
-          title: "¡Éxito!",
-          description: "La compra se ha actualizado correctamente.",
-        });
       } catch (error) {
         console.error("Error updating purchase: ", error);
         toast({
@@ -290,7 +228,7 @@ export function usePurchases() {
         throw error;
       }
     },
-    [getPurchasesCollection, toast, activeCompany]
+    [updateItem, activeCompany, toast, getPurchasesCollection]
   );
 
   const deletePurchase = useCallback(
@@ -300,19 +238,15 @@ export function usePurchases() {
         const purchaseRef = doc(getPurchasesCollection(), purchaseId);
         const purchaseSnap = await getDoc(purchaseRef);
         if (!purchaseSnap.exists()) throw new Error("Compra no encontrada.");
-        
+
         const purchase = purchaseSnap.data() as Purchase;
-        if(purchase.status === 'received') {
-           await updateStock(batch, purchase.items, 'subtract');
+        if (purchase.status === 'received') {
+          await updateStock(batch, purchase.items, 'subtract');
         }
 
-        batch.delete(purchaseRef);
+        await deleteItem(purchaseId);
         await batch.commit();
 
-        toast({
-          title: "Compra Eliminada",
-          description: "La compra ha sido eliminada correctamente.",
-        });
       } catch (error) {
         console.error("Error deleting purchase: ", error);
         toast({
@@ -323,9 +257,8 @@ export function usePurchases() {
         throw error;
       }
     },
-    [getPurchasesCollection, toast, activeCompany]
+    [deleteItem, activeCompany, toast, getPurchasesCollection]
   );
-  
 
-  return { purchases, loading, error, addPurchase, updatePurchase, deletePurchase };
+  return { purchases, loading, addPurchase, updatePurchase, deletePurchase };
 }
