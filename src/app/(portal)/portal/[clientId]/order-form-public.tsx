@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -34,7 +35,7 @@ const orderItemSchema = z.object({
 });
 
 const publicOrderSchema = z.object({
-  items: z.array(orderItemSchema).filter((items) => items.length > 0, "El pedido debe tener al menos un producto."),
+  items: z.array(orderItemSchema).min(1, "El pedido debe tener al menos un producto."),
   notes: z.string().optional(),
 });
 
@@ -260,3 +261,5 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
     </div>
   );
 }
+
+    
