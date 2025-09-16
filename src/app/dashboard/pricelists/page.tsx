@@ -179,7 +179,7 @@ export default function PricelistsPage() {
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="font-headline">{editingPricelist ? "Editar Lista de Precios" : "Crear Nueva Lista de Precios"}</DialogTitle>
              <DialogDescription>

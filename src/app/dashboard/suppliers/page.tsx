@@ -188,7 +188,7 @@ export default function SuppliersPage() {
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
               <DialogTitle className="font-headline">{editingSupplier ? "Editar Proveedor" : "Crear Nuevo Proveedor"}</DialogTitle>
           </DialogHeader>
