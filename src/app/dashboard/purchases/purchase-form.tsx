@@ -128,8 +128,8 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                     control={form.control}
                     name={`items.${index}.productId`}
                     render={({ field: controllerField }) => (
-                        <FormItem className="col-span-12 sm:col-span-6">
-                            <FormLabel className="sm:hidden text-xs">Producto</FormLabel>
+                        <FormItem className="col-span-12 md:col-span-6">
+                            <FormLabel className="md:hidden text-xs">Producto</FormLabel>
                             <FormControl>
                                 <Combobox
                                     options={productOptions}
@@ -151,8 +151,8 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                   control={form.control}
                   name={`items.${index}.quantity`}
                   render={({ field }) => (
-                    <FormItem className="col-span-6 sm:col-span-2">
-                         <FormLabel className="sm:hidden text-xs">Cantidad</FormLabel>
+                    <FormItem className="col-span-4 md:col-span-2">
+                         <FormLabel className="md:hidden text-xs">Cantidad</FormLabel>
                         <FormControl>
                             <Input type="number" placeholder="Cant." {...field} />
                         </FormControl>
@@ -164,8 +164,8 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                   control={form.control}
                   name={`items.${index}.unitCost`}
                   render={({ field }) => (
-                    <FormItem className="col-span-6 sm:col-span-2">
-                        <FormLabel className="sm:hidden text-xs">Costo Unit.</FormLabel>
+                    <FormItem className="col-span-4 md:col-span-2">
+                        <FormLabel className="md:hidden text-xs">Costo Unit.</FormLabel>
                         <FormControl>
                             <Input type="number" step="0.01" placeholder="Costo" {...field} />
                         </FormControl>
@@ -173,13 +173,13 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                     </FormItem>
                   )}
                 />
-                 <div className="col-span-12 sm:col-span-2 flex items-end justify-end h-full">
+                 <div className="col-span-4 md:col-span-2 flex items-center justify-end h-full">
                     <Button
                         type="button"
                         variant="destructive"
                         size="icon"
                         onClick={() => remove(index)}
-                        className="w-full sm:w-auto"
+                        className="w-full sm:w-auto h-10 w-10 mt-4 md:mt-0"
                     >
                         <Trash2 className="h-4 w-4" />
                     </Button>
