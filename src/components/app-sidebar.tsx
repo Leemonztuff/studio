@@ -32,7 +32,6 @@ import {
 const menuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/dashboard/orders', label: 'Notas de Pedido', icon: FileText },
-  { href: '/dashboard/proformas', label: 'Facturas Proforma', icon: FileText },
   { href: '/dashboard/delivery-notes', label: 'Remitos', icon: Rocket },
   { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
   { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },

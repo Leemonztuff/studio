@@ -35,10 +35,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { PrintActionButton } from "../print/print-action-button";
+import { useProformas } from "@/hooks/use-proformas";
 
 export default function OrdersPage() {
   const { orders, loading, error, addOrder, updateOrder, deleteOrder } = useOrders();
   const { createDeliveryNoteFromOrder } = useDeliveryNotes();
+  const { createProformaFromOrder } = useProformas();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
@@ -84,6 +86,18 @@ export default function OrdersPage() {
       return;
     }
     await createDeliveryNoteFromOrder(order);
+  };
+
+  const handleCreateProforma = async (order: Order) => {
+    if (order.status !== "pending") {
+      toast({
+        title: "Acción no permitida",
+        description: "Solo se pueden generar proformas de notas de pedido pendientes.",
+        variant: "destructive"
+      });
+      return;
+    }
+    await createProformaFromOrder(order);
   };
 
   const getStatusBadge = (status: Order['status']) => {
@@ -154,11 +168,18 @@ export default function OrdersPage() {
                   Editar
                 </DropdownMenuItem>
                 <PrintActionButton documentType="orders" documentId={order.id} />
+                <DropdownMenuSeparator />
                 {order.status === 'pending' && (
-                  <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
-                    <Rocket className="mr-2 h-4 w-4" />
-                    Generar Remito
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem onClick={() => handleCreateProforma(order)}>
+                        <FileText className="mr-2 h-4 w-4" />
+                        Generar Proforma
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
+                        <Rocket className="mr-2 h-4 w-4" />
+                        Generar Remito
+                    </DropdownMenuItem>
+                  </>
                 )}
                 <DropdownMenuSeparator />
                 <AlertDialog>

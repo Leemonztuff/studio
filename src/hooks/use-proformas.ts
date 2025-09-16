@@ -13,11 +13,13 @@ import {
   getDocs,
   addDoc,
   serverTimestamp,
+  runTransaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
+import { Order } from "./use-orders";
 
 interface ProformaItem {
   productId: string;
@@ -29,10 +31,10 @@ interface ProformaItem {
 export interface Proforma {
   id: string;
   proformaNumber: string;
+  orderId: string;
   clientId: string;
   clientName: string;
   date: Timestamp;
-  status: "pending" | "completed" | "cancelled";
   items: ProformaItem[];
   subtotal: number;
   taxAmount: number;
@@ -42,21 +44,6 @@ export interface Proforma {
   paymentTerms?: string; // e.g. "50% upfront, 50% on delivery", "Net 30"
   dueDate?: Timestamp;
 }
-
-export type ProformaFormValues = {
-  clientId: string;
-  date: Date;
-  validUntil?: Date;
-  items: {
-    productId: string;
-    quantity: number;
-    unitPrice: number;
-  }[];
-  notes?: string;
-  paymentTerms?: string;
-  dueDate?: Date;
-};
-
 
 export const generateProformaNumber = async (companyId: string): Promise<string> => {
     const proformasCollectionRef = collection(db, `companies/${companyId}/proforma_invoices`);
@@ -83,62 +70,47 @@ export function useProformas() {
     data: proformas,
     loading,
     error,
-    addItem: addProformaDoc,
     deleteItem: deleteProforma,
   } = useCollection<Proforma>("proforma_invoices");
 
-  const addProforma = useCallback(async (proformaData: ProformaFormValues) => {
+  const createProformaFromOrder = useCallback(async (order: Order) => {
     if (!activeCompany) throw new Error("No active company found");
       try {
-        if (!proformaData.clientId) throw new Error("Client ID is missing.");
-        const clientRef = doc(db, `companies/${activeCompany.id}/clients`, proformaData.clientId);
-        const clientSnap = await getDoc(clientRef);
-        if (!clientSnap.exists()) throw new Error("Cliente no encontrado.");
+        await runTransaction(db, async (transaction) => {
+            const orderRef = doc(db, `companies/${activeCompany.id}/orders`, order.id);
+            const proformasCollectionRef = collection(db, `companies/${activeCompany.id}/proforma_invoices`);
+            const newProformaRef = doc(proformasCollectionRef);
+            
+            const orderSnap = await transaction.get(orderRef);
+            if (!orderSnap.exists()) throw new Error("Order not found");
+            if (orderSnap.data().relatedProformaId) throw new Error("This order already has a proforma invoice.");
 
-        const clientName = clientSnap.data().name;
+            const proformaNumber = await generateProformaNumber(activeCompany.id);
 
-        let subtotal = 0;
-        const itemsPromises = proformaData.items.map(async (item) => {
-          const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-          const productSnap = await getDoc(productRef);
-          if (!productSnap.exists()) throw new Error(`Producto no encontrado: ${item.productId}`);
-
-          subtotal += item.quantity * item.unitPrice;
-          return {
-            ...item,
-            productName: productSnap.data().name,
-          };
+            const newProforma: Omit<Proforma, 'id'> = {
+                proformaNumber,
+                orderId: order.id,
+                clientId: order.clientId,
+                clientName: order.clientName,
+                date: serverTimestamp() as Timestamp,
+                items: order.items,
+                subtotal: order.subtotal,
+                taxAmount: order.taxAmount,
+                total: order.total,
+                notes: order.notes,
+            };
+            
+            transaction.set(newProformaRef, { ...newProforma, createdAt: serverTimestamp() });
+            transaction.update(orderRef, { status: "completed", relatedProformaId: newProformaRef.id });
         });
 
-        const items = await Promise.all(itemsPromises);
-        const taxAmount = subtotal * 0.21;
-        const total = subtotal + taxAmount;
-
-        const proformaNumber = await generateProformaNumber(activeCompany.id);
-        const newProforma: Omit<Proforma, 'id' | 'createdAt'> = {
-          proformaNumber,
-          clientId: proformaData.clientId,
-          clientName,
-          date: Timestamp.fromDate(proformaData.date),
-          status: "pending",
-          items,
-          subtotal,
-          taxAmount,
-          total,
-          notes: proformaData.notes,
-          validUntil: proformaData.validUntil ? Timestamp.fromDate(proformaData.validUntil) : undefined,
-          paymentTerms: proformaData.paymentTerms,
-          dueDate: proformaData.dueDate ? Timestamp.fromDate(proformaData.dueDate) : undefined,
-        };
-        
-        await addProformaDoc(newProforma as any);
         toast({
           title: "¡Éxito!",
           description: "La factura proforma se ha creado correctamente.",
         });
 
       } catch (error: any) {
-        console.error("Error adding proforma: ", error);
+        console.error("Error creating proforma: ", error);
         toast({
           title: "Error al crear la proforma",
           description: error.message || "Hubo un problema al guardar los datos.",
@@ -146,7 +118,7 @@ export function useProformas() {
         });
         throw error;
       }
-  }, [activeCompany, toast, addProformaDoc]);
+  }, [activeCompany, toast]);
 
   const getProforma = useCallback(
     async (proformaId: string): Promise<Proforma | null> => {
@@ -170,5 +142,5 @@ export function useProformas() {
     [activeCompany]
   );
 
-  return { proformas, loading, error, addProforma, deleteProforma, getProforma };
+  return { proformas, loading, error, createProformaFromOrder, deleteProforma, getProforma };
 }

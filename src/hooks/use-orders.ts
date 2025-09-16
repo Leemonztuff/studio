@@ -42,6 +42,7 @@ export interface Order {
   total: number;
   notes?: string;
   relatedDeliveryNoteId?: string;
+  relatedProformaId?: string;
   origin?: 'dashboard' | 'portal';
 }
 
