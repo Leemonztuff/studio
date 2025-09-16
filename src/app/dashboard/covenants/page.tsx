@@ -40,16 +40,16 @@ export default function CovenantsPage() {
 
   const handleFormSubmit = async (values: CovenantFormValues) => {
     setIsSubmitting(true);
-    
-    // Clean up optional number fields that might be empty strings
+
     const cleanedValues: Partial<CovenantFormValues> = { ...values };
-    
-    if (cleanedValues.discountPercentage === '' || cleanedValues.discountPercentage === null || isNaN(Number(cleanedValues.discountPercentage))) {
-        cleanedValues.discountPercentage = undefined;
+
+    if (cleanedValues.discountPercentage === '' || cleanedValues.discountPercentage === null || cleanedValues.discountPercentage === undefined || isNaN(Number(cleanedValues.discountPercentage))) {
+        delete cleanedValues.discountPercentage;
     }
-     if (cleanedValues.freeShippingThreshold === '' || cleanedValues.freeShippingThreshold === null || isNaN(Number(cleanedValues.freeShippingThreshold))) {
-        cleanedValues.freeShippingThreshold = undefined;
+    if (cleanedValues.freeShippingThreshold === '' || cleanedValues.freeShippingThreshold === null || cleanedValues.freeShippingThreshold === undefined || isNaN(Number(cleanedValues.freeShippingThreshold))) {
+       delete cleanedValues.freeShippingThreshold;
     }
+
 
     try {
       if (editingCovenant) {
