@@ -100,8 +100,8 @@ export default function LoginPage() {
 
   return (
     <div className="w-full lg:grid lg:min-h-screen lg:grid-cols-2 xl:min-h-screen">
-      <div className="flex items-center justify-center py-12">
-        <Tabs defaultValue="login" className="w-[400px]">
+      <div className="flex items-center justify-center py-12 px-4">
+        <Tabs defaultValue="login" className="w-full max-w-sm">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
             <TabsTrigger value="register">Registrarse</TabsTrigger>
