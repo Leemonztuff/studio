@@ -23,6 +23,7 @@ import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const promotionSchema = z.object({
   type: z.literal('buy_x_get_y'),
@@ -36,6 +37,7 @@ export const covenantSchema = z.object({
   description: z.string().optional(),
   pricelistId: z.string().optional(),
   
+  defaultDocumentType: z.enum(['order', 'proforma']).default('order'),
   applyTax: z.boolean().default(true),
   taxRate: z.coerce.number().min(0).max(1).default(0.21),
 
@@ -71,6 +73,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       discountPercentage: defaultValues.discountPercentage ?? undefined,
       promotions: defaultValues.promotions ?? [],
       freeShippingThreshold: defaultValues.freeShippingThreshold ?? undefined,
+      defaultDocumentType: defaultValues.defaultDocumentType ?? 'order',
     } : {
       name: "",
       description: "",
@@ -81,6 +84,7 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
       promotions: [],
       hasFreeShipping: false,
       freeShippingThreshold: undefined,
+      defaultDocumentType: 'order',
     },
   });
 
@@ -161,6 +165,31 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
                 <CardTitle className="text-lg font-headline">Configuración de Facturación</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+                 <FormField
+                    control={form.control}
+                    name="defaultDocumentType"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Documento por Defecto</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Selecciona un tipo de documento" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                <SelectItem value="order">Nota de Pedido</SelectItem>
+                                <SelectItem value="proforma">Factura Proforma</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <FormDescription>
+                            Define qué tipo de documento se generará por defecto para los clientes con este convenio.
+                        </FormDescription>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                 <Separator />
                  <FormField
                     control={form.control}
                     name="applyTax"

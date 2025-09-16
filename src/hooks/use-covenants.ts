@@ -18,6 +18,7 @@ export interface Covenant {
   createdAt: Timestamp;
 
   // Billing
+  defaultDocumentType: 'order' | 'proforma';
   applyTax: boolean;
   taxRate: number; // e.g., 0.21 for 21%
 

@@ -10,6 +10,8 @@ import type { Product } from './use-products';
 import { Pricelist } from './use-pricelists';
 import { Covenant } from './use-covenants';
 import { useOrderCalculator } from './use-order-calculator';
+import { generateOrderNumber } from './use-orders';
+import { generateProformaNumber } from './use-proformas';
 
 
 const generatePublicOrderNumber = async (companyId: string): Promise<string> => {
@@ -109,29 +111,54 @@ export function usePublicData(companyId: string, clientId: string) {
       throw new Error("Missing required data to create order.");
     }
     
-    const { subtotal, taxAmount, total, discountAmount, appliedPromotions } = calculateOrderCalculator(orderData.items, covenant);
+    const { subtotal, taxAmount, total, totalItems, totalItemsWithGift, appliedPromotions } = calculateOrderCalculator(orderData.items, covenant);
 
-    const orderNumber = await generatePublicOrderNumber(companyId);
+    const docType = covenant?.defaultDocumentType || 'order';
 
-    const newOrder = {
-        orderNumber,
-        clientId,
-        clientName: client.name,
-        date: serverTimestamp() as Timestamp,
-        status: "pending" as const,
-        items: orderData.items,
-        subtotal,
-        taxAmount,
-        discountAmount,
-        appliedPromotions,
-        total,
-        notes: orderData.notes || "",
-        origin: 'portal' as const,
-        createdAt: serverTimestamp() as Timestamp,
-    };
+    if (docType === 'proforma') {
+        const proformaNumber = await generateProformaNumber(companyId);
+        const newProforma = {
+            proformaNumber,
+            clientId,
+            clientName: client.name,
+            date: serverTimestamp() as Timestamp,
+            status: "pending" as const,
+            items: orderData.items,
+            subtotal,
+            taxAmount,
+            total,
+            totalItems,
+            totalItemsWithGift,
+            appliedPromotions,
+            notes: orderData.notes || "",
+            origin: 'portal' as const,
+            createdAt: serverTimestamp() as Timestamp,
+        };
+        const proformasCollectionRef = collection(db, `companies/${companyId}/proforma_invoices`);
+        await addDoc(proformasCollectionRef, newProforma);
 
-    const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
-    await addDoc(ordersCollectionRef, newOrder);
+    } else { // 'order'
+        const orderNumber = await generateOrderNumber(companyId);
+        const newOrder = {
+            orderNumber,
+            clientId,
+            clientName: client.name,
+            date: serverTimestamp() as Timestamp,
+            status: "pending" as const,
+            items: orderData.items,
+            subtotal,
+            taxAmount,
+            total,
+            totalItems,
+            totalItemsWithGift,
+            appliedPromotions,
+            notes: orderData.notes || "",
+            origin: 'portal' as const,
+            createdAt: serverTimestamp() as Timestamp,
+        };
+        const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
+        await addDoc(ordersCollectionRef, newOrder);
+    }
   }, [companyId, clientId, client, covenant, calculateOrderCalculator]);
 
   return { company, client, products, loading, covenant, pricelist, createPublicOrder };

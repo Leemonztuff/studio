@@ -6,6 +6,11 @@ import {
   Timestamp,
   doc,
   getDoc,
+  collection,
+  query,
+  orderBy,
+  limit,
+  getDocs,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -32,6 +37,24 @@ export interface Proforma {
   notes?: string;
   validUntil?: Timestamp;
 }
+
+export const generateProformaNumber = async (companyId: string): Promise<string> => {
+    const proformasCollectionRef = collection(db, `companies/${companyId}/proforma_invoices`);
+    const q = query(proformasCollectionRef, orderBy("proformaNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "PF-00001";
+    }
+    const lastNumberStr = querySnapshot.docs[0].data().proformaNumber;
+    if (!lastNumberStr || !lastNumberStr.includes('-')) return "PF-00001";
+    
+    const lastNum = parseInt(lastNumberStr.split("-")[1], 10);
+    if (isNaN(lastNum)) {
+        return "PF-00001";
+    }
+    const newNum = (lastNum + 1).toString().padStart(5, "0");
+    return `PF-${newNum}`;
+};
 
 export function useProformas() {
   const { activeCompany } = useCompany();
