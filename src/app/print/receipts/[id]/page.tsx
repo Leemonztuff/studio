@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, use } from "react";
@@ -11,7 +10,7 @@ import { CompanyProvider as InnerCompanyProvider } from "@/hooks/use-company";
 
 
 function ReceiptPrintPageContent({ params }: { params: { id: string } }) {
-  const { receipts, loading: loadingReceipts } = useReceipts();
+  const { getReceipt } = useReceipts();
   const { getClient } = useClients();
   const { activeCompany } = useCompany();
 
@@ -24,14 +23,14 @@ function ReceiptPrintPageContent({ params }: { params: { id: string } }) {
   const documentId = resolvedParams.id;
 
   useEffect(() => {
-    if (!activeCompany || !documentId || loadingReceipts) return;
+    if (!activeCompany || !documentId) return;
     
     setCompany(activeCompany);
 
     const fetchData = async () => {
       setLoading(true);
-      const receiptData = receipts.find(r => r.id === documentId);
-      setReceipt(receiptData || null);
+      const receiptData = await getReceipt(documentId);
+      setReceipt(receiptData);
       
       if (receiptData) {
         const clientData = await getClient(receiptData.clientId);
@@ -41,7 +40,7 @@ function ReceiptPrintPageContent({ params }: { params: { id: string } }) {
     };
 
     fetchData();
-  }, [documentId, getClient, activeCompany, receipts, loadingReceipts]);
+  }, [documentId, getClient, activeCompany, getReceipt]);
 
   useEffect(() => {
     if(!loading && receipt) {

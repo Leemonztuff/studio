@@ -31,9 +31,9 @@ export interface Client {
   address?: string;
   notes?: string;
   createdAt: Timestamp;
-  totalSpent?: number;
-  lastPurchaseDate?: Timestamp;
   covenantId?: string;
+  balance: number; // Positive is credit, Negative is debt
+  totalSpent?: number; // For recent-sales component
 }
 
 // Interface for new client data
@@ -124,7 +124,7 @@ export function useClients() {
         const dataToSave: any = {
           ...clientData,
           clientNumber,
-          totalSpent: 0,
+          balance: 0,
         };
         if (!dataToSave.covenantId) {
           dataToSave.covenantId = null;

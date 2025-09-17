@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback } from "react";
@@ -41,11 +40,13 @@ export interface Invoice {
   clientId: string;
   clientName: string;
   date: Timestamp;
-  status: "pending" | "paid" | "cancelled";
+  status: "pending" | "paid" | "cancelled" | "partially_paid";
   items: InvoiceItem[];
   subtotal: number;
   taxAmount: number;
   total: number;
+  totalPaid: number;
+  pendingAmount: number;
   paymentMethod?: "cash" | "credit_card" | "bank_transfer" | "other";
   orderId?: string;
   deliveryNoteId?: string;
@@ -73,15 +74,13 @@ export function useInvoices() {
     data: invoices,
     loading,
     error,
-    addItem,
-    updateItem,
     deleteItem,
   } = useCollection<Invoice>("invoices");
   const { toast } = useToast();
 
-  const getInvoicesCollection = useCallback(() => {
+  const getCollection = useCallback((collectionName: string) => {
     if (!activeCompany) throw new Error("No active company found");
-    return collection(db, `companies/${activeCompany.id}/invoices`);
+    return collection(db, `companies/${activeCompany.id}/${collectionName}`);
   }, [activeCompany]);
 
   const updateStockFromInvoice = async (
@@ -92,7 +91,6 @@ export function useInvoices() {
     if (!activeCompany) return;
     const defaultWarehouse = warehouses.find(w => w.isDefault);
     if (!defaultWarehouse) {
-        // Silently fail or throw? For now, we log and skip.
         console.warn("No default warehouse found. Stock will not be updated from invoice.");
         return;
     }
@@ -109,33 +107,14 @@ export function useInvoices() {
                 transactionOrBatch.update(productRef, { [stockUpdateField]: increment(quantity) });
             }
         } else {
-             // For writeBatch, we can't read first, so we just perform the update.
-             // This assumes stock tracking is enabled if we get here.
             transactionOrBatch.update(productRef, { [stockUpdateField]: increment(quantity) });
         }
       }
     }
   };
 
-
-  const updateClientTotalSpent = (
-    transactionOrBatch: WriteBatch | Transaction,
-    clientId: string,
-    total: number,
-    operation: 'add' | 'subtract'
-  ) => {
-    if (!activeCompany) return;
-    const clientRef = doc(db, `companies/${activeCompany.id}/clients`, clientId);
-    const amount = operation === 'add' ? total : -total;
-
-    transactionOrBatch.update(clientRef, {
-      totalSpent: increment(amount),
-      lastPurchaseDate: serverTimestamp(),
-    });
-  };
-
   const generateInvoiceNumber = async (): Promise<string> => {
-    const invoicesCollectionRef = getInvoicesCollection();
+    const invoicesCollectionRef = getCollection("invoices");
     const q = query(invoicesCollectionRef, orderBy("invoiceNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
@@ -162,7 +141,7 @@ export function useInvoices() {
 
       try {
         await runTransaction(db, async (transaction) => {
-            const clientRef = doc(db, `companies/${activeCompany.id}/clients`, invoiceData.clientId);
+            const clientRef = doc(getCollection("clients"), invoiceData.clientId);
             const clientSnap = await transaction.get(clientRef);
             if (!clientSnap.exists()) throw new Error("Client not found");
 
@@ -171,7 +150,6 @@ export function useInvoices() {
             let subtotal = 0;
             const itemsPromises = invoiceData.items.map(async (item) => {
               const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-              // We need to fetch product data outside the transaction for this part, as we can't use await inside map
               const productSnap = await getDoc(productRef); 
               if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
 
@@ -185,32 +163,38 @@ export function useInvoices() {
             });
 
             const items = await Promise.all(itemsPromises);
-            const taxAmount = subtotal * 0.21; // Assuming 21% tax
+            const taxAmount = subtotal * 0.21;
             const total = subtotal + taxAmount;
 
             const invoiceNumber = await generateInvoiceNumber();
-            const newInvoiceRef = doc(getInvoicesCollection());
+            const newInvoiceRef = doc(getCollection("invoices"));
             
             const newInvoice: Omit<Invoice, 'id'> = {
               invoiceNumber,
               clientId: invoiceData.clientId,
               clientName,
               date: Timestamp.fromDate(invoiceData.date),
-              status: invoiceData.status,
+              status: "pending",
               paymentMethod: invoiceData.paymentMethod,
               items,
               subtotal,
               taxAmount,
               total,
+              totalPaid: 0,
+              pendingAmount: total,
             };
-
-            if (invoiceData.status === 'paid') {
-              updateClientTotalSpent(transaction, invoiceData.clientId, total, 'add');
-              // Deduct stock for direct paid invoice without delivery note
-              await updateStockFromInvoice(transaction, items, 'subtract');
-            }
             
             transaction.set(newInvoiceRef, { ...newInvoice, createdAt: serverTimestamp() });
+            
+            // Update client balance (debit)
+            transaction.update(clientRef, { balance: increment(-total) });
+
+            // If created as 'paid' directly (e.g. counter sale)
+            if (invoiceData.status === 'paid') {
+              await updateStockFromInvoice(transaction, items, 'subtract');
+              transaction.update(newInvoiceRef, { status: "paid", totalPaid: total, pendingAmount: 0 });
+              transaction.update(clientRef, { balance: increment(total) }); // reverse the debit as it's paid
+            }
         });
 
       } catch (error) {
@@ -223,13 +207,13 @@ export function useInvoices() {
         throw error;
       }
     },
-    [activeCompany, toast, warehouses]
+    [activeCompany, toast, warehouses, getCollection]
   );
 
   const updateInvoice = useCallback(
     async (invoiceId: string, invoiceData: InvoiceUpdateInput) => {
       if (!activeCompany) throw new Error("No active company found");
-      const invoiceRef = doc(getInvoicesCollection(), invoiceId);
+      const invoiceRef = doc(getCollection("invoices"), invoiceId);
 
       try {
         await runTransaction(db, async (transaction) => {
@@ -237,13 +221,16 @@ export function useInvoices() {
           if (!invoiceSnap.exists()) throw new Error("Factura no encontrada.");
 
           const oldData = invoiceSnap.data() as Invoice;
-          const wasPaid = oldData.status === 'paid';
-          const isNowPaid = invoiceData.status === 'paid';
-          const isNowUnpaid = oldData.status === 'paid' && invoiceData.status !== 'paid';
+          const oldTotal = oldData.total;
+          const oldClientId = oldData.clientId;
+
+          // Revert old client balance
+          const oldClientRef = doc(getCollection("clients"), oldClientId);
+          transaction.update(oldClientRef, { balance: increment(oldTotal - oldData.totalPaid) });
 
           const items = invoiceData.items ? await Promise.all(invoiceData.items.map(async (item) => {
             const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            const productSnap = await getDoc(productRef); // Using getDoc as we are inside a transaction
+            const productSnap = await getDoc(productRef);
             if (!productSnap.exists()) throw new Error(`Producto ${item.productId} no encontrado`);
             const productData = productSnap.data();
             return { ...item, productName: productData.name, type: productData.type as 'product' | 'service' };
@@ -252,13 +239,21 @@ export function useInvoices() {
           const subtotal = items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0);
           const taxAmount = subtotal * 0.21;
           const total = subtotal + taxAmount;
+          const pendingAmount = total - oldData.totalPaid;
 
-          const clientChanged = invoiceData.clientId && invoiceData.clientId !== oldData.clientId;
+          const clientChanged = invoiceData.clientId && invoiceData.clientId !== oldClientId;
           let clientName = oldData.clientName;
+          let newClientId = oldClientId;
+          
           if (clientChanged) {
-             const clientSnap = await transaction.get(doc(db, `companies/${activeCompany.id}/clients`, invoiceData.clientId!));
-             if (clientSnap.exists()) clientName = clientSnap.data().name;
+             const clientSnap = await transaction.get(doc(getCollection("clients"), invoiceData.clientId!));
+             if (clientSnap.exists()) {
+               clientName = clientSnap.data().name;
+               newClientId = clientSnap.id;
+             }
           }
+          
+          const newClientRef = doc(getCollection("clients"), newClientId);
 
           const updatedData: any = {
             ...invoiceData,
@@ -266,41 +261,17 @@ export function useInvoices() {
             subtotal,
             taxAmount,
             total,
+            pendingAmount,
             clientName,
             date: invoiceData.date ? Timestamp.fromDate(invoiceData.date) : oldData.date,
           };
           delete updatedData.id;
           
           transaction.update(invoiceRef, updatedData);
+          
+          // Apply new client balance
+          transaction.update(newClientRef, { balance: increment(-(total - oldData.totalPaid)) });
 
-          const clientToUpdate = updatedData.clientId || oldData.clientId;
-          const oldClient = oldData.clientId;
-          
-          // Client Total Spent Logic
-          if (wasPaid && !isNowPaid) {
-            updateClientTotalSpent(transaction, oldClient, oldData.total, 'subtract');
-          } else if (!wasPaid && isNowPaid) {
-            updateClientTotalSpent(transaction, clientToUpdate, total, 'add');
-          } else if (wasPaid && isNowPaid && (clientChanged || total !== oldData.total)) {
-            updateClientTotalSpent(transaction, oldClient, -oldData.total, 'add'); // Revert old
-            updateClientTotalSpent(transaction, clientToUpdate, total, 'add'); // Apply new
-          }
-          
-          // Stock Logic (only for invoices without a delivery note)
-          if(!oldData.deliveryNoteId) {
-             if (isNowUnpaid) {
-                // Return stock to inventory
-                await updateStockFromInvoice(transaction, oldData.items, 'add');
-             } else if (!wasPaid && isNowPaid) {
-                // Deduct stock from inventory
-                 await updateStockFromInvoice(transaction, items, 'subtract');
-             } else if (wasPaid && isNowPaid) {
-                 // If items changed on an already paid invoice, adjust stock
-                 // This is complex. A simple approach is to revert old and apply new.
-                 await updateStockFromInvoice(transaction, oldData.items, 'add');
-                 await updateStockFromInvoice(transaction, items, 'subtract');
-             }
-          }
         });
 
       } catch (error: any) {
@@ -313,138 +284,13 @@ export function useInvoices() {
         throw error;
       }
     },
-    [getInvoicesCollection, toast, activeCompany, warehouses]
+    [getCollection, toast, activeCompany, warehouses]
   );
-
-  const deleteInvoice = useCallback(
-    async (invoiceId: string) => {
-      if (!activeCompany) throw new Error("No active company found");
-
-      try {
-         await runTransaction(db, async (transaction) => {
-            const invoiceRef = doc(getInvoicesCollection(), invoiceId);
-            const invoiceSnap = await transaction.get(invoiceRef);
-            if (!invoiceSnap.exists()) throw new Error("Factura no encontrada.");
-
-            const invoice = invoiceSnap.data() as Invoice;
-            if (invoice.status === 'paid') {
-              updateClientTotalSpent(transaction, invoice.clientId, invoice.total, 'subtract');
-              if(!invoice.deliveryNoteId) {
-                await updateStockFromInvoice(transaction, invoice.items, 'add');
-              }
-            }
-
-            transaction.delete(invoiceRef);
-         });
-
-      } catch (error) {
-        console.error("Error deleting invoice: ", error);
-        toast({
-          title: "Error al eliminar",
-          description: "Hubo un problema al eliminar la factura.",
-          variant: "destructive",
-        });
-        throw error;
-      }
-    },
-    [getInvoicesCollection, toast, activeCompany, warehouses]
-  );
-
-  const createInvoiceFromDeliveryNote = useCallback(async (deliveryNote: DeliveryNote) => {
-    if (!activeCompany) throw new Error("No active company found");
-
-    try {
-      await runTransaction(db, async (transaction) => {
-        const deliveryNoteRef = doc(db, `companies/${activeCompany.id}/delivery_notes`, deliveryNote.id);
-        const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
-        if (!deliveryNoteSnap.exists() || deliveryNoteSnap.data().relatedInvoiceId) {
-          throw new Error("Este remito ya fue facturado o no existe.");
-        }
-
-        const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNote.orderId);
-        const orderSnap = await transaction.get(orderRef);
-        if (!orderSnap.exists()) throw new Error("La nota de pedido original no fue encontrada.");
-        
-        const orderData = orderSnap.data() as Order;
-        
-        let totalPaidInAdvance = 0;
-        if (orderData.proformaIds && orderData.proformaIds.length > 0) {
-            const proformaPromises = orderData.proformaIds.map(id => 
-                transaction.get(doc(db, `companies/${activeCompany.id}/proforma_invoices`, id))
-            );
-            const proformaSnaps = await Promise.all(proformaPromises);
-            totalPaidInAdvance = proformaSnaps.reduce((acc, snap) => {
-                if (snap.exists()) {
-                    const proforma = snap.data() as Proforma;
-                    return acc + (proforma.isAdvance ? proforma.total : 0);
-                }
-                return acc;
-            }, 0);
-        }
-
-        const remainingTotal = orderData.total - totalPaidInAdvance;
-        if (remainingTotal <= 0.01) { // Use a small threshold for floating point comparison
-            // If fully paid, just mark as completed, don't throw error.
-            transaction.update(deliveryNoteRef, { status: 'delivered' });
-            toast({
-                title: "Pedido Completo",
-                description: "El pedido ya ha sido pagado en su totalidad.",
-            });
-            return;
-        }
-
-        const taxRate = orderData.subtotal > 0 ? orderData.taxAmount / orderData.subtotal : 0;
-        const remainingSubtotal = remainingTotal / (1 + taxRate);
-        const remainingTax = remainingTotal - remainingSubtotal;
-
-        const invoiceNumber = await generateInvoiceNumber();
-        const newInvoiceRef = doc(getInvoicesCollection());
-
-        const itemsWithTypes = await Promise.all((orderData.items || []).map(async (item: any) => {
-          const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-          const productSnap = await transaction.get(productRef);
-          return { ...item, type: productSnap.data()?.type || 'product' };
-        }));
-
-        const newInvoice: Omit<Invoice, 'id'> = {
-          invoiceNumber,
-          clientId: orderData.clientId,
-          clientName: orderData.clientName,
-          date: serverTimestamp() as Timestamp,
-          status: "pending",
-          items: itemsWithTypes, // Full items for record, but totals are for the remainder
-          subtotal: remainingSubtotal,
-          taxAmount: remainingTax,
-          total: remainingTotal,
-          orderId: deliveryNote.orderId,
-          deliveryNoteId: deliveryNote.id,
-          notes: `Saldo pendiente del pedido ${orderData.orderNumber}. Total original: $${orderData.total.toFixed(2)}. Anticipos: $${totalPaidInAdvance.toFixed(2)}.`,
-        };
-
-        transaction.set(newInvoiceRef, newInvoice);
-        transaction.update(deliveryNoteRef, { relatedInvoiceId: newInvoiceRef.id });
-      });
-
-      toast({
-        title: "¡Factura de Saldo Generada!",
-        description: `Se creó una factura por el saldo pendiente del remito ${deliveryNote.deliveryNoteNumber}.`,
-      });
-
-    } catch (error: any) {
-      console.error("Error creating invoice from delivery note: ", error);
-      toast({
-        title: "Error al facturar",
-        description: error.message || "Hubo un problema al generar la factura.",
-        variant: "destructive",
-      });
-      throw error;
-    }
-  }, [activeCompany, getInvoicesCollection, toast]);
-
+  
   const getInvoice = useCallback(async (invoiceId: string): Promise<Invoice | null> => {
     if (!activeCompany) return null;
     try {
-      const invoiceRef = doc(db, `companies/${activeCompany.id}/invoices`, invoiceId);
+      const invoiceRef = doc(getCollection("invoices"), invoiceId);
       const docSnap = await getDoc(invoiceRef);
       if (docSnap.exists()) {
         return { id: docSnap.id, ...docSnap.data() } as Invoice;
@@ -454,7 +300,7 @@ export function useInvoices() {
       console.error("Error getting invoice:", error);
       return null;
     }
-  }, [activeCompany]);
+  }, [activeCompany, getCollection]);
 
-  return { invoices, loading, error, addInvoice, updateInvoice, deleteItem, createInvoiceFromDeliveryNote, getInvoice };
+  return { invoices, loading, error, addInvoice, updateInvoice, deleteItem, getInvoice };
 }

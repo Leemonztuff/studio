@@ -176,5 +176,70 @@ Registra los gastos generales de la empresa.
 
 ---
 
-(El resto de las colecciones se mantiene, pero aquí se muestra la estructura relevante para la tesorería)
+### 2.6. Clientes (`clients`)
+
+- **Colección:** `companies/{companyId}/clients`
+- **Documento:** `{clientId}`
+
+```json
+{
+    "clientNumber": "string",
+    "name": "string",
+    "taxId": "string",
+    "taxCondition": "string",
+    "email": "string",
+    "phone": "string",
+    "address": "string",
+    "balance": "number", // Saldo de la Cta. Cte. Negativo=Debe, Positivo=A favor
+    "covenantId": "string",
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+
+### 2.7. Facturas de Venta (`invoices`)
+
+- **Colección:** `companies/{companyId}/invoices`
+- **Documento:** `{invoiceId}`
+
+```json
+{
+    "invoiceNumber": "string",
+    "clientId": "string",
+    "clientName": "string",
+    "date": "timestamp",
+    "status": "string", // "pending" | "partially_paid" | "paid" | "cancelled"
+    "items": "array",
+    "subtotal": "number",
+    "taxAmount": "number",
+    "total": "number",
+    "totalPaid": "number",
+    "pendingAmount": "number",
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+
+### 2.8. Recibos de Cobranza (`receipts`)
+
+- **Colección:** `companies/{companyId}/receipts`
+- **Documento:** `{receiptId}`
+
+```json
+{
+    "receiptNumber": "string",
+    "clientId": "string",
+    "clientName": "string",
+    "date": "timestamp",
+    "amount": "number",
+    "treasuryAccountId": "string",
+    "imputations": [
+        {
+            "invoiceId": "string",
+            "amount": "number"
+        }
+    ],
+    "notes": "string",
+    "createdAt": "timestamp"
+}
 ```

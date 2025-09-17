@@ -1,4 +1,3 @@
-
 import { Receipt } from '@/hooks/use-receipts';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
@@ -65,7 +64,7 @@ export function ReceiptTemplate({ receipt, client, company }: ReceiptTemplatePro
         {/* Document Info */}
         <div className="border border-gray-800 p-2 text-center">
           <div className="flex justify-center items-center gap-4">
-              <span className="text-5xl font-bold">R</span>
+              <span className="text-5xl font-bold">X</span>
               <div>
                   <h2 className="text-xl font-bold">RECIBO</h2>
                   <p className="font-mono">Nro: {receipt.receiptNumber}</p>
@@ -95,7 +94,7 @@ export function ReceiptTemplate({ receipt, client, company }: ReceiptTemplatePro
       
       {/* Concept */}
       <div className="my-4">
-         <p className="text-xs"><span className="font-bold">En concepto de:</span> {receipt.notes || `Pago de Factura Proforma N° ${receipt.proformaNumber}`}</p>
+         <p className="text-xs"><span className="font-bold">En concepto de:</span> {receipt.notes || `Pago de facturas.`}</p>
       </div>
 
        {/* Items Table */}
@@ -108,12 +107,14 @@ export function ReceiptTemplate({ receipt, client, company }: ReceiptTemplatePro
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-gray-300">
-                <td className="p-1">{`Pago de Factura Proforma N° ${receipt.proformaNumber}`}</td>
-                <td className="p-1 text-right">${receipt.amount.toFixed(2)}</td>
-            </tr>
+            {receipt.imputations.map((imp, i) => (
+               <tr key={i} className="border-b border-gray-300">
+                  <td className="p-1">{`Cancelación Factura N° ${imp.invoiceId.substring(0,8)}...`}</td>
+                  <td className="p-1 text-right">${imp.amount.toFixed(2)}</td>
+              </tr>
+            ))}
             {/* Fill empty rows for consistent height */}
-            {Array.from({ length: 10 }).map((_, i) => (
+            {Array.from({ length: 10 - receipt.imputations.length }).map((_, i) => (
                 <tr key={`empty-${i}`} className="border-b border-gray-300 h-6"><td colSpan={2}></td></tr>
             ))}
           </tbody>

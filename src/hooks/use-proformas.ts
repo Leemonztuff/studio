@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useCallback } from "react";
@@ -176,5 +177,4 @@ export function useProformas() {
     [activeCompany, getProformasCollection]
   );
 
-  return { proformas, loading, error, createAdvanceProformaFromOrder, deleteProforma, getProforma, updateProformaStatus };
-}
+  return { proformas, loading, error, create

@@ -24,7 +24,7 @@ import { InvoiceForm, InvoiceFormValues } from "./invoice-form";
 import { PrintActionButton } from "../print/print-action-button";
 
 export default function InvoicesPage() {
-  const { invoices, loading, error, addInvoice, updateInvoice, deleteInvoice } = useInvoices();
+  const { invoices, loading, error, addInvoice, updateInvoice, deleteItem } = useInvoices();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
@@ -56,13 +56,15 @@ export default function InvoicesPage() {
   };
 
   const handleDelete = async (invoiceId: string) => {
-    await deleteInvoice(invoiceId);
+    await deleteItem(invoiceId);
   };
 
   const getStatusBadge = (status: Invoice['status']) => {
     switch (status) {
       case "pending":
         return <Badge variant="secondary">Pendiente</Badge>;
+      case "partially_paid":
+        return <Badge style={{backgroundColor: 'hsl(var(--accent))'}}>Pago Parcial</Badge>;
       case "paid":
         return <Badge>Pagada</Badge>;
       case "cancelled":
@@ -220,5 +222,4 @@ export default function InvoicesPage() {
         </DialogContent>
       </Dialog>
     </>
-  );
-}
+  
