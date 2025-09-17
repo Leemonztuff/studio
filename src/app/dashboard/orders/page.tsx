@@ -22,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOrders, Order } from "@/hooks/use-orders";
 import { useDeliveryNotes } from "@/hooks/use-delivery-notes";
+import { useInvoices } from "@/hooks/use-invoices";
 import { OrderForm, OrderFormValues } from "./order-form";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -43,6 +44,7 @@ import { WarehouseSelectionForm } from "./warehouse-selection-form";
 export default function OrdersPage() {
   const { orders, loading, error, addOrder, updateOrder, deleteOrder } = useOrders();
   const { createDeliveryNoteFromOrder } = useDeliveryNotes();
+  const { createInvoiceFromOrder } = useInvoices();
   const { createAdvanceProformaFromOrder } = useProformas();
   
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -50,6 +52,7 @@ export default function OrdersPage() {
   const [isWarehouseFormOpen, setIsWarehouseFormOpen] = useState(false); // NEW
   
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
 
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [orderForAdvance, setOrderForAdvance] = useState<Order | null>(null);
@@ -87,6 +90,24 @@ export default function OrdersPage() {
     setIsWarehouseFormOpen(false);
   };
 
+  const handleDirectInvoice = async (order: Order) => {
+    if (order.status !== "pending") {
+      toast({
+        title: "Acción no permitida",
+        description: "Solo se pueden facturar directamente notas de pedido pendientes.",
+        variant: "destructive"
+      });
+      return;
+    }
+    setIsCreatingInvoice(true);
+    try {
+      await createInvoiceFromOrder(order);
+    } catch (error) {
+      console.error("Failed to create direct invoice:", error);
+    } finally {
+      setIsCreatingInvoice(false);
+    }
+  };
 
   const handleFormSubmit = async (values: OrderFormValues) => {
     setIsSubmitting(true);
@@ -252,6 +273,10 @@ export default function OrdersPage() {
         <DropdownMenuSeparator />
         {order.status === 'pending' && (
             <>
+            <DropdownMenuItem onClick={() => handleDirectInvoice(order)} disabled={isCreatingInvoice}>
+                <FileText className="mr-2 h-4 w-4" />
+                {isCreatingInvoice ? "Facturando..." : "Facturar Directamente"}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleOpenAdvanceForm(order)}>
                 <FileText className="mr-2 h-4 w-4" />
                 Generar Proforma de Anticipo

@@ -43,11 +43,20 @@ export function useOrderCalculator() {
         items.forEach(item => {
             let remainingQuantity = item.quantity;
             for (const promo of sortedPromotions) {
-                const numApplications = Math.floor(remainingQuantity / promo.buyQuantity);
+                // Correct logic: A "6+1" promo completes a cycle of 7 items.
+                const cycleLength = promo.buyQuantity + promo.getQuantity;
+                const numApplications = Math.floor(remainingQuantity / cycleLength);
+
                 if (numApplications > 0) {
                     const itemsGivenFree = numApplications * promo.getQuantity;
                     totalFreeItems += itemsGivenFree;
-                    remainingQuantity -= numApplications * promo.buyQuantity;
+                    
+                    // The discount is the value of the free items.
+                    const discountFromPromo = itemsGivenFree * item.unitPrice;
+                    discountAmount += discountFromPromo;
+
+                    // This is for chaining promotions, not relevant for subtotal.
+                    remainingQuantity -= numApplications * cycleLength;
                     
                     if (!freeItemsByProduct[item.productId]) {
                         freeItemsByProduct[item.productId] = 0;
@@ -60,7 +69,9 @@ export function useOrderCalculator() {
                         freeItems: {
                             productId: item.productId,
                             quantity: itemsGivenFree,
-                        }
+                        },
+                        // We can also add the discount amount here for clarity in the UI
+                        discountAmount: discountFromPromo
                     });
                 }
             }

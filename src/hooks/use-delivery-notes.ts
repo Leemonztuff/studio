@@ -22,6 +22,7 @@ import { useToast } from "./use-toast";
 import { Order } from "./use-orders";
 import { useCollection } from "./use-collection";
 import { Product } from "./use-products";
+import { Supply } from "./use-supplies";
 
 export interface DeliveryNote {
   id: string;
@@ -202,17 +203,25 @@ export function useDeliveryNotes() {
               if (productSnap.exists()) {
                 const productData = productSnap.data() as Product;
                 
-                if (productData.productClass === 'final_product' && productData.composition && productData.composition.length > 0) {
+                // For composite products, decrement components' stock
+                if (productData.composition && productData.composition.length > 0) {
                   for (const component of productData.composition) {
-                    const componentRef = doc(db, `companies/${activeCompany.id}/products`, component.productId);
+                    // We assume components are supplies for now. A more robust system might need to check products too.
+                    const componentRef = doc(db, `companies/${activeCompany.id}/supplies`, component.supplyId);
                     const componentSnap = await transaction.get(componentRef);
-                    if (componentSnap.exists() && componentSnap.data().stockTracking) {
+                    if (componentSnap.exists() && (componentSnap.data() as Supply).stockTracking) {
                       const quantityToDecrement = component.quantity * item.quantity;
-                      transaction.update(componentRef, { [`stock.${warehouseId}`]: increment(-quantityToDecrement) });
+                      transaction.update(componentRef, { 
+                        [`stock.${warehouseId}`]: increment(-quantityToDecrement),
+                      });
                     }
                   }
                 } else if (productData.stockTracking) {
-                   transaction.update(productRef, { [`stock.${warehouseId}`]: increment(-item.quantity) });
+                   // For simple products, decrement its own stock
+                   const stockField = `stock.${warehouseId}.physical`;
+                   transaction.update(productRef, { 
+                     [stockField]: increment(-item.quantity)
+                   });
                 }
               }
             }

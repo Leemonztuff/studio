@@ -10,6 +10,12 @@ import { useProducts, Product } from "@/hooks/use-products";
 import { DashboardPage } from "@/components/dashboard-page";
 import { useToast } from "@/hooks/use-toast";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -64,8 +70,37 @@ export default function ProductsPage() {
       ),
       hiddenOnMobile: true,
     },
-    { header: "Precio", accessor: (p: Product) => `$${(p.price || 0).toFixed(2)}`, isNumeric: true },
-    { header: "Stock", accessor: (p: Product) => p.stockTracking ? Object.values(p.stock || {}).reduce((a, b) => a + b, 0) : "N/A", isNumeric: true, hiddenOnMobile: true },
+    { header: "Precio", accessor: (p: Product) => `${(p.price || 0).toFixed(2)}`, isNumeric: true },
+    { 
+      header: "Stock Disponible", 
+      accessor: (p: Product) => {
+        if (!p.stockTracking) return "N/A";
+        
+        const totalStock = Object.values(p.stock || {}).reduce((acc, val) => {
+          acc.physical += val.physical || 0;
+          acc.committed += val.committed || 0;
+          return acc;
+        }, { physical: 0, committed: 0 });
+
+        const available = totalStock.physical - totalStock.committed;
+
+        return (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger>
+                <span className="font-medium">{available}</span>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Físico: {totalStock.physical}</p>
+                <p>Comprometido: {totalStock.committed}</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        );
+      }, 
+      isNumeric: true, 
+      hiddenOnMobile: true 
+    },
     { header: "Tipo", accessor: (p: Product) => p.type === "product" ? "Producto" : "Servicio", hiddenOnMobile: true },
   ];
 

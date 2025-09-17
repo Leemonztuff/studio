@@ -63,39 +63,40 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="grid auto-rows-max items-start gap-4 md:gap-8 lg:col-span-2">
-      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-            title="Ventas Totales"
-            amount={formatCurrency(kpiData.totalRevenue)}
-            description={`+${kpiData.totalRevenueChange}% desde el mes pasado`}
-            icon={DollarSign}
-            isLoading={loading}
-        />
-        <KpiCard
-            title="Nuevos Clientes (Mes)"
-            amount={`+${kpiData.newClients}`}
-            description={`+${kpiData.newClientsChange}% desde el mes pasado`}
-            icon={Users}
-            isLoading={loading}
-        />
-        <KpiCard
-            title="Ventas este Mes"
-            amount={formatCurrency(kpiData.salesThisMonth)}
-            description={`+${kpiData.salesThisMonthChange}% desde el mes pasado`}
-            icon={CreditCard}
-            isLoading={loading}
-        />
-        <KpiCard
-            title="Tasa de Actividad"
-            amount="+573"
-            description="+201 desde la semana pasada"
-            icon={Activity}
-            isLoading={loading}
-        />
-      </div>
-      <div className="grid gap-4 md:gap-8 lg:grid-cols-2">
-        <Card className="lg:col-span-1 xl:col-span-1">
+    <div className="grid gap-4 md:gap-8 lg:grid-cols-3">
+      {/* Main Column */}
+      <div className="grid auto-rows-max items-start gap-4 md:gap-8 lg:col-span-2">
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+              title="Ventas Totales"
+              amount={formatCurrency(kpiData.totalRevenue)}
+              description={`+${kpiData.totalRevenueChange}% desde el mes pasado`}
+              icon={DollarSign}
+              isLoading={loading}
+          />
+          <KpiCard
+              title="Nuevos Clientes (Mes)"
+              amount={`+${kpiData.newClients}`}
+              description={`+${kpiData.newClientsChange}% desde el mes pasado`}
+              icon={Users}
+              isLoading={loading}
+          />
+          <KpiCard
+              title="Ventas este Mes"
+              amount={formatCurrency(kpiData.salesThisMonth)}
+              description={`+${kpiData.salesThisMonthChange}% desde el mes pasado`}
+              icon={CreditCard}
+              isLoading={loading}
+          />
+          <KpiCard
+              title="Tasa de Actividad"
+              amount="+573"
+              description="+201 desde la semana pasada"
+              icon={Activity}
+              isLoading={loading}
+          />
+        </div>
+        <Card>
             <CardHeader>
                 <CardTitle className="font-headline">Resumen de Ventas</CardTitle>
             </CardHeader>
@@ -103,6 +104,10 @@ export default function DashboardPage() {
                 <SalesChart />
             </CardContent>
         </Card>
+      </div>
+
+      {/* Side Column */}
+      <div className="grid auto-rows-max items-start gap-4 md:gap-8 lg:col-span-1">
         <Card>
             <CardHeader>
                 <CardTitle className="font-headline">Clientes Recientes</CardTitle>

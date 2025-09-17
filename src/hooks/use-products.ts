@@ -19,7 +19,10 @@ export interface Product {
   type: "product" | "service";
   price: number;
   cost?: number;
-  stock?: Record<string, number>; // Maps warehouseId to quantity
+  stock?: Record<string, {
+    physical: number;
+    committed: number;
+  }>; // Maps warehouseId to quantity object
   stockTracking: boolean;
   imageUrl?: string;
   status: "active" | "archived";
