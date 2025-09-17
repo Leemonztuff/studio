@@ -115,10 +115,13 @@ export function usePublicData(companyId: string, clientId: string) {
 
     const docType = covenant?.defaultDocumentType || 'order';
 
+    let orderId: string;
+    let orderNumber: string;
+
     if (docType === 'proforma') {
-        const proformaNumber = await generateProformaNumber(companyId);
+        orderNumber = await generateProformaNumber(companyId);
         const newProforma = {
-            proformaNumber,
+            proformaNumber: orderNumber,
             clientId,
             clientName: client.name,
             date: serverTimestamp() as Timestamp,
@@ -135,10 +138,11 @@ export function usePublicData(companyId: string, clientId: string) {
             createdAt: serverTimestamp() as Timestamp,
         };
         const proformasCollectionRef = collection(db, `companies/${companyId}/proforma_invoices`);
-        await addDoc(proformasCollectionRef, newProforma);
+        const docRef = await addDoc(proformasCollectionRef, newProforma);
+        orderId = docRef.id;
 
     } else { // 'order'
-        const orderNumber = await generateOrderNumber(companyId);
+        orderNumber = await generateOrderNumber(companyId);
         const newOrder = {
             orderNumber,
             clientId,
@@ -157,8 +161,21 @@ export function usePublicData(companyId: string, clientId: string) {
             createdAt: serverTimestamp() as Timestamp,
         };
         const ordersCollectionRef = collection(db, `companies/${companyId}/orders`);
-        await addDoc(ordersCollectionRef, newOrder);
+        const docRef = await addDoc(ordersCollectionRef, newOrder);
+        orderId = docRef.id;
     }
+    
+    // Create notification
+    const notificationsCollectionRef = collection(db, `companies/${companyId}/notifications`);
+    await addDoc(notificationsCollectionRef, {
+        title: "Nuevo Pedido Recibido",
+        body: `El cliente ${client.name} ha realizado un nuevo pedido (${orderNumber}).`,
+        link: `/dashboard/${docType === 'proforma' ? 'proformas' : 'orders'}?highlight=${orderId}`,
+        read: false,
+        createdAt: serverTimestamp(),
+    });
+
+
   }, [companyId, clientId, client, covenant, calculateOrderCalculator]);
 
   return { company, client, products, loading, covenant, pricelist, createPublicOrder };

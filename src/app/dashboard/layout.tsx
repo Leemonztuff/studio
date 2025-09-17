@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
 import AppHeader from "@/components/app-header";
+import { useNotifications } from "@/hooks/use-notifications";
 
 const companySetupSchema = z.object({
   companyName: z.string().min(3, { message: "El nombre de la empresa es requerido." }),
@@ -85,6 +86,8 @@ function CompanySetupForm() {
 
 function DashboardShell({ children }: { children: ReactNode }) {
   const { needsCompanySetup, loading: companyLoading } = useCompany();
+  // Initialize the hook here to start listening for notifications
+  useNotifications();
 
   if (companyLoading) {
       return (

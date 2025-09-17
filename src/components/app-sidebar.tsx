@@ -29,6 +29,7 @@ import {
   Columns3,
   FlaskConical,
   Landmark,
+  Bell,
 } from 'lucide-react';
 
 import {
@@ -49,6 +50,7 @@ import {
 const mainMenuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/dashboard/logistics', label: 'Logística', icon: Rocket },
+  { href: '/dashboard/notifications', label: 'Notificaciones', icon: Bell },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
 

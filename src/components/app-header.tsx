@@ -5,7 +5,9 @@ import { usePathname } from 'next/navigation';
 import {
   Search,
   Building,
-  ChevronsUpDown
+  ChevronsUpDown,
+  Bell,
+  Check,
 } from "lucide-react";
 
 import {
@@ -24,6 +26,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -31,6 +37,10 @@ import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompany } from "@/hooks/use-company";
 import { Skeleton } from "./ui/skeleton";
+import { useNotifications } from "@/hooks/use-notifications";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
+import { formatDistanceToNow } from "date-fns";
+import { es } from 'date-fns/locale';
 
 const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard': 'Dashboard',
@@ -48,6 +58,7 @@ const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard/pricelists': 'Listas de Precios',
   '/dashboard/reports': 'Reportes',
   '/dashboard/settings': 'Ajustes',
+  '/dashboard/notifications': 'Notificaciones',
 };
 
 
@@ -55,7 +66,10 @@ export default function AppHeader() {
   const pathname = usePathname();
   const { user, signOut } = useAuth();
   const { activeCompany, companies, setActiveCompany, loading: companyLoading } = useCompany();
+  const { notifications, markAllAsRead } = useNotifications();
   const pathnames = pathname.split('/').filter(x => x);
+
+  const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -111,6 +125,53 @@ export default function AppHeader() {
                         {company.name}
                     </DropdownMenuItem>
                 ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                 <Button variant="outline" size="icon" className="relative">
+                    <Bell className="h-4 w-4" />
+                    {unreadCount > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">
+                            {unreadCount}
+                        </span>
+                    )}
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80">
+                <Card className="border-0 shadow-none">
+                    <CardHeader className="flex-row items-center justify-between p-4">
+                        <CardTitle className="text-lg font-headline">Notificaciones</CardTitle>
+                        <Button variant="ghost" size="sm" onClick={markAllAsRead} disabled={unreadCount === 0}>
+                            <Check className="mr-2 h-4 w-4" /> Marcar como leídas
+                        </Button>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        {notifications.length > 0 ? (
+                             <div className="max-h-96 overflow-y-auto">
+                                {notifications.map(notification => (
+                                    <div key={notification.id} className={`p-4 border-t ${notification.read ? 'opacity-60' : 'bg-accent/50'}`}>
+                                        <p className="font-semibold text-sm">{notification.title}</p>
+                                        <p className="text-sm text-muted-foreground">{notification.body}</p>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            {formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true, locale: es })}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                           <div className="p-4 text-center text-sm text-muted-foreground">
+                                No tienes notificaciones nuevas.
+                           </div>
+                        )}
+                    </CardContent>
+                    <CardFooter className="p-2 border-t">
+                        <Button variant="ghost" className="w-full" asChild>
+                            <Link href="/dashboard/notifications">Ver todas las notificaciones</Link>
+                        </Button>
+                    </CardFooter>
+                </Card>
             </DropdownMenuContent>
         </DropdownMenu>
 
