@@ -157,14 +157,14 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                 <File className="h-3.5 w-3.5" />
                 <span>Exportar</span>
               </Button>
-              <Button size="sm" className="h-8 gap-1" onClick={() => onAdd()}>
+              <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()}>
                 <PlusCircle className="h-3.5 w-3.5" />
                 <span>Añadir</span>
               </Button>
             </div>
              <div className="sm:hidden">
-                 <Button size="sm" className="h-8 gap-1" onClick={() => onAdd()}>
-                    <PlusCircle className="h-3.5 w-3.5" />
+                 <Button size="icon" className="h-8 w-8" onClick={() => handleOpenDialog()}>
+                    <PlusCircle className="h-4 w-4" />
                     <span className="sr-only">Añadir</span>
                 </Button>
             </div>
