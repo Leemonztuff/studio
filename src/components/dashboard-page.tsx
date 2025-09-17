@@ -1,6 +1,7 @@
 
 "use client";
 
+import * as React from "react";
 import { useState, useMemo, ReactNode } from "react";
 import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Search, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
