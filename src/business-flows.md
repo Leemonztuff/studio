@@ -6,86 +6,87 @@ Este documento describe los flujos de trabajo principales implementados en la ap
 
 ## 1. Flujo de Ventas y Cobranza
 
-Este es el flujo más completo y central de la aplicación. Representa el ciclo de vida completo de una venta, desde el pedido inicial hasta la cobranza final.
+Este es el flujo más completo y central de la aplicación. Representa el ciclo de vida completo de una venta, desde el pedido inicial hasta la cobranza final. El sistema soporta tanto ventas de productos físicos (con envío) como ventas de servicios (facturación directa).
 
 ```mermaid
 graph TD
-    A[Nota de Pedido] -->|Genera Anticipo| B(Factura Proforma)
-    A -->|Genera Envío| C(Remito de Entrega)
-    B -->|Se marca como Pagada| D{Pago Registrado}
-    C -->|Genera Factura| E(Factura de Venta)
-    D -->|Genera Comprobante| F(Recibo de Cobranza)
-    E -->|Cliente Paga| G(Imputación de Pago)
-    G --> F
+    subgraph "Opción 1: Venta de Producto Físico"
+        A[Nota de Pedido] -->|Genera Envío| C(Remito de Entrega)
+        C -->|Se marca "En Tránsito"| D[Descuento de Stock]
+        C -->|Genera Factura| E(Factura de Venta)
+    end
+
+    subgraph "Opción 2: Venta de Servicio/Digital"
+        A -->|Facturar Directamente| E
+    end
+    
+    subgraph "Opcional: Cobro Anticipado"
+        A -->|Genera Anticipo| B(Factura Proforma)
+    end
+    
+    subgraph "Ciclo de Cobranza"
+       E -->|Cliente Paga| G(Imputación de Pago)
+       B -->|Cliente Paga| G
+       G -->|Genera Comprobante| F(Recibo de Cobranza)
+    end
 ```
 
 ### Paso a Paso del Flujo:
 
 1.  **Creación de la Nota de Pedido (`Order`):**
     -   **Origen:** Se crea manualmente desde el módulo "Notas de Pedido" o es enviada por un cliente desde su portal público.
-    -   **Efecto:** Es un documento borrador. **No afecta** al stock ni a la tesorería. Simplemente registra la intención de compra.
+    -   **Efecto en Stock:** Al crearse, el sistema **compromete** el stock. Las unidades se reservan del inventario disponible pero **no se descuentan** del stock físico. El estado del producto pasa a tener `stock.committed`.
+    -   **Efecto en Tesorería:** Ninguno.
     -   **Estado Inicial:** `pending`.
 
-2.  **Generación de Factura Proforma (`Proforma`):**
-    -   **Origen:** Se genera desde una `Order` pendiente. Se puede crear por un porcentaje del total (ej. 50% de anticipo) o por un monto fijo.
-    -   **Efecto:** Documento para solicitar un pago. **No afecta** al stock ni a la tesorería.
-    -   **Estado Inicial:** `pending`.
+2.  **Opción A: Generación del Remito de Entrega (`DeliveryNote`):**
+    -   **Uso:** Para productos físicos que requieren envío.
+    -   **Origen:** Se genera desde una `Order` pendiente.
+    -   **Lógica de Stock (al pasar a `in_transit`):** Este es el **único** punto donde el stock físico se descuenta.
+        -   Se libera el stock comprometido (se resta de `committed`).
+        -   Se descuenta el stock físico (se resta de `physical`).
+        -   **Productos Compuestos:** Si un producto tiene una `composition` (receta), el sistema descuenta el stock de sus **componentes/insumos**, no del producto final.
+    -   **Efecto en la Orden:** La `Order` original cambia su estado a `completed`.
 
-3.  **Generación del Remito de Entrega (`DeliveryNote`):**
-    -   **Origen:** Se genera desde una `Order` pendiente, seleccionando un almacén de origen.
-    -   **Efecto en la Orden:** La `Order` original cambia su estado a `completed` y queda vinculada al remito.
-    -   **Efecto en Stock:** **Ver Incongruencia #1 más abajo.**
-    -   **Estado Inicial del Remito:** `pending`.
+3.  **Opción B: Facturación Directa (`Invoice` desde `Order`):**
+    -   **Uso:** Ideal para servicios, productos digitales o ventas donde no se necesita remito.
+    -   **Origen:** Se genera desde una `Order` pendiente usando la acción "Facturar Directamente".
+    -   **Lógica de Stock:** El stock comprometido en la `Order` debe ser liberado, ya que no habrá un remito que lo haga. (Nota: Este es un punto a verificar y reforzar en el código).
+    -   **Efecto en la Orden:** La `Order` original cambia su estado a `completed`.
+    -   **Efecto en Cta. Cte.:** Genera la deuda en la cuenta corriente del cliente.
 
 4.  **Generación de la Factura de Venta (`Invoice`):**
-    -   **Origen:** Puede crearse de dos formas:
-        1.  Manualmente desde el módulo "Facturas".
-        2.  Generada a partir de un `DeliveryNote`.
-    -   **Efecto en Cta. Cte.:** Al crearse con estado `pending`, el monto total de la factura **se resta** del `balance` del cliente (aumenta su deuda).
-    -   **Efecto en Stock (cuando es `paid`):** **Ver Incongruencia #2 más abajo.**
+    -   **Origen:** Puede crearse manualmente, a partir de un `DeliveryNote` o directamente desde una `Order`.
+    -   **Efecto en Stock:** **Ninguno**. La factura es un documento puramente financiero y no afecta el inventario.
+    -   **Efecto en Cta. Cte.:** Al crearse, el monto total de la factura **se resta** del `balance` del cliente (aumenta su deuda).
 
 5.  **Registro de un Pago (Creación de `Receipt`):**
-    -   **Origen:** Se crea desde el módulo "Recibos" a través de un formulario específico.
-    -   **Lógica Clave:** Se selecciona un cliente y el sistema muestra sus `Invoices` con saldo pendiente para imputar el pago.
+    -   **Origen:** Se crea desde el módulo "Recibos".
+    -   **Lógica Clave:** Se imputa el pago a una o varias `Invoices` pendientes.
     -   **Efectos Transaccionales:**
-        1.  **Facturas:** Se actualiza el `totalPaid` y `pendingAmount` de cada factura imputada. Su estado cambia a `partially_paid` o `paid`.
-        2.  **Cta. Cte. Cliente:** El `balance` del cliente **se incrementa** con el monto total del recibo (su deuda disminuye).
-        3.  **Tesorería y Flujo de Caja:** Se registra el ingreso en la cuenta de tesorería y se crea el `CashFlowEntry`.
+        1.  **Facturas:** Se actualiza el `totalPaid` y `pendingAmount` de cada factura imputada.
+        2.  **Cta. Cte. Cliente:** El `balance` del cliente **se incrementa** con el monto total del recibo.
+        3.  **Tesorería:** Se registra el ingreso en la `TreasuryAccount` seleccionada y se crea un `CashFlowEntry`.
 
 ---
 
 ## 2. Flujo de Producción
 
 1.  **Creación de la Orden de Trabajo (`WorkOrder`):**
-    -   **Efecto Inicial:** Al crearse, se genera un `ProductionBatch` (Lote de Producción) asociado para su seguimiento.
+    -   **Efecto Inicial:** Al crearse, se genera un `ProductionBatch` (Lote de Producción) asociado para su seguimiento visual en el pipeline de producción. No hay afectación de stock en este punto.
 2.  **Transición de Estados de la OT:**
-    -   **De `pending` a `in_process`:** Los `sourceMaterials` (materiales de origen) **se descuentan** del stock del almacén de origen.
-    -   **De `in_process` a `completed`:** El `resultingProduct` (producto resultante) **se suma** al stock del almacén de destino.
+    -   **De `pending` a `in_process`:** Los `sourceMaterials` (materiales de origen) **se descuentan** del stock físico del almacén de origen.
+    -   **De `in_process` a `completed`:** El `resultingProduct` (producto resultante) **se suma** al stock físico del almacén de destino.
+    -   **Cancelación:** Si una orden `in_process` se anula, se debería implementar la lógica para revertir el consumo de `sourceMaterials`. (Oportunidad de mejora).
 
 ---
 
-## 3. Análisis de Incongruencias y Oportunidades
+## 3. Estado Actual y Próximos Pasos
 
-### Incongruencia #1: Momento del Descuento de Stock en la Venta
+La arquitectura de negocio ha sido robustecida significativamente. Las inconsistencias de doble descuento de stock y el manejo de productos compuestos han sido **solucionadas**. Además, la adición de la facturación directa ha hecho el sistema mucho más flexible.
 
--   **El Problema:** El sistema no tiene un criterio único para descontar el stock.
-    1.  **Flujo Remito (`DeliveryNote`):** El stock se descuenta cuando el remito pasa a estado `in_transit` (en tránsito). Esto es lógico, representa la salida física de la mercadería.
-    2.  **Flujo Factura (`Invoice`):** Cuando una factura manual se marca como `paid` (pagada), también descuenta stock.
--   **La Incongruencia:** ¿Qué sucede si se genera una factura a partir de un remito? El stock se descontaría **dos veces**: una cuando el remito se despacha y otra cuando la factura se paga. Esto es un error crítico que inflará negativamente el inventario.
--   **Solución Propuesta:** Establecer una regla clara: **el único documento que debe afectar el stock de salida es el Remito (`DeliveryNote`) al ser despachado**. La Factura (`Invoice`) solo debe gestionar la parte contable y de cuenta corriente, pero nunca el inventario. Debemos eliminar la lógica de descuento de stock del hook `useInvoices`.
+**Posibles Próximos Pasos:**
 
-### Incongruencia #2: Descuento de Stock para Productos Compuestos
-
--   **El Problema:** Al despachar un remito, el código intenta descontar el stock de los productos finales. Sin embargo, si un producto es "compuesto" (tiene una receta), lo correcto sería descontar el stock de sus **componentes** (insumos), no del producto final que se está "armando" para la venta.
--   **La Incongruencia:** El hook `useDeliveryNotes` descuenta el stock del ítem vendido (`productData.stockTracking`), pero tiene una lógica incompleta y errónea (`productData.productClass === 'final_product'`) para manejar productos compuestos, que no está bien implementada.
--   **Solución Propuesta:** Refinar la lógica en `useDeliveryNotes`. Al despachar un remito, se debe verificar si el producto vendido tiene una `composition`.
-    -   Si **tiene receta**, se debe iterar sobre sus componentes y descontar el stock de cada **insumo** o **sub-producto**.
-    -   Si **no tiene receta**, se descuenta el stock del producto final como se hace ahora.
-
-### Oportunidad #3: Flujo de Facturación Directa sin Remito
-
--   **El Problema:** El sistema asume que casi toda venta implica un movimiento físico de mercadería (Pedido -> Remito -> Factura).
--   **La Oportunidad:** ¿Y si vendes un servicio o un producto digital? No necesitas un remito. Actualmente, tendrías que crear una factura manual, perdiendo la conexión con la nota de pedido original.
--   **Solución Propuesta:** Implementar un nuevo flujo **"Pedido -> Factura Directa"**. Esto añadiría una opción en el menú de acciones de una Nota de Pedido para "Facturar Directamente", generando una factura que herede todos los datos del pedido y lo marque como `completed`. Esto agilizaría enormemente la venta de servicios.
-
-Estos tres puntos son clave para llevar la aplicación al siguiente nivel de profesionalismo y coherencia. ¿Por cuál te gustaría que empecemos a trabajar?
+1.  **Facturación Agrupada:** Permitir generar una única factura a partir de **múltiples remitos** de un mismo cliente.
+2.  **Ajustes de Inventario Manuales:** Crear una interfaz para realizar ajustes manuales de stock (por rotura, pérdida o conteo físico), generando los `CashFlowEntry` correspondientes si se trata de una pérdida.
+3.  **Reversión de Stock en Cancelaciones:** Implementar la lógica para que al cancelar una Orden de Trabajo `in_process`, el stock de los materiales de origen se restituya automáticamente.
