@@ -1,4 +1,5 @@
 
+
 # Arquitectura de la Aplicación "PymeWise"
 
 Este documento describe la arquitectura global, las dependencias principales y el mapa modular de la aplicación SaaS "PymeWise".
@@ -176,29 +177,48 @@ Firebase es ideal para esto.
   2.  **Exports Manuales/Programados:** Se pueden configurar trabajos programados (Cloud Scheduler + Cloud Functions) para exportar toda la base de datos o colecciones específicas a un bucket de Google Cloud Storage en un formato legible. Esto es crucial para la portabilidad de los datos y para cumplir con normativas.
   3.  **Restauración:** La restauración desde PITR es directa desde la consola. Para restaurar desde un export, se necesita un script (usando el SDK de Admin) que lea los ficheros y los re-importe a Firestore.
 
-### 4.6. Transición a Arquitectura Híbrida (Next.js API + Firestore + PostgreSQL)
+### 4.6. Transición a Arquitectura Híbrida (Firestore + PostgreSQL)
 
 Eventualmente, la complejidad del negocio (especialmente en contabilidad o analítica avanzada) puede superar las capacidades de consulta de Firestore. Una migración a una arquitectura híbrida es una excelente estrategia a largo plazo.
 
-- **Estrategia:** Migración progresiva, no un "big bang".
-  1.  **Fase 1 (Coexistencia):**
-      - **Identificar el Módulo:** Empezar por el módulo más complejo o que más se beneficiaría de SQL, como **Contabilidad**.
-      - **Crear API en Next.js:** Usar las API Routes de Next.js para crear endpoints (ej: `/api/accounting/reports`).
-      - **Conectar a PostgreSQL:** Estos endpoints usarían un ORM como **Prisma** para conectarse a una base de datos PostgreSQL (ej: en Google Cloud SQL).
-      - **Sincronización:** Una Cloud Function se puede disparar con cada nueva venta en Firestore (`onWrite`) y replicar los datos relevantes en las tablas de PostgreSQL de forma estructurada para facilitar las consultas contables.
-      - **El resto de la aplicación (CRUDs simples) sigue usando Firestore directamente.**
+#### 4.6.1. Estrategia de Migración Progresiva
 
-  2.  **Fase 2 (Migración Gradual):**
-      - A medida que se necesite, más lógica de negocio se puede mover de Cloud Functions a las API Routes de Next.js.
-      - Otros módulos pueden ser migrados a PostgreSQL si sus requerimientos de consulta se vuelven muy complejos.
+La clave es una migración gradual, no un "big bang".
 
-- **Ventajas de este enfoque:**
-  - **Lo mejor de ambos mundos:** Se mantiene la agilidad y el tiempo real de Firestore para operaciones CRUD y notificaciones, mientras se aprovecha la potencia de SQL para analítica y reportes complejos.
-  - **Menor Riesgo:** Se migra módulo por módulo, reduciendo el riesgo de una gran reescritura.
-  - **Escalabilidad Controlada:** La infraestructura SQL puede escalarse de forma independiente según la carga de los reportes.
+1.  **Fase 1 (Coexistencia):**
+    -   **Identificar el Módulo:** Empezar por el módulo más complejo o que más se beneficiaría de SQL, como **Contabilidad**.
+    -   **Crear API en Next.js:** Usar las API Routes de Next.js para crear endpoints (ej: `/api/accounting/reports`).
+    -   **Conectar a PostgreSQL:** Estos endpoints usarían un ORM como **Prisma** para conectarse a una base de datos PostgreSQL.
+    -   **Sincronización:** Una Cloud Function se puede disparar con cada nueva venta en Firestore (`onWrite`) y replicar los datos relevantes en las tablas de PostgreSQL de forma estructurada para facilitar las consultas contables.
+    -   **El resto de la aplicación (CRUDs simples) sigue usando Firestore directamente.**
+
+2.  **Fase 2 (Migración Gradual):**
+    -   A medida que se necesite, más lógica de negocio se puede mover de Cloud Functions a las API Routes de Next.js.
+    -   Otros módulos pueden ser migrados a PostgreSQL si sus requerimientos de consulta se vuelven muy complejos.
+
+#### 4.6.2. Opción A: Google Cloud SQL (Recomendado)
+
+- **Descripción:** Es el servicio de bases de datos relacionales totalmente gestionado de Google Cloud. Ofrece PostgreSQL, MySQL y SQL Server.
+- **Ventajas:**
+    - **Integración Nativa:** Se integra perfectamente con el resto de nuestro ecosistema (Firebase Auth, Cloud Functions, App Hosting). La gestión de permisos (IAM) es centralizada y segura.
+    - **Facturación Unificada:** Todo se factura bajo la misma cuenta de Google Cloud.
+    - **Seguridad y Conectividad:** La conexión desde Next.js (en App Hosting) o Cloud Functions a Cloud SQL es segura y optimizada, utilizando conectores internos o el Cloud SQL Auth Proxy sin necesidad de exponer la base de datos a internet.
+- **Implementación:**
+    - Se provisiona una instancia de PostgreSQL en Cloud SQL.
+    - La aplicación Next.js se conecta usando las credenciales de servicio adecuadas a través de una conexión segura.
+    - El ORM (Prisma) se configura para apuntar a la instancia de Cloud SQL.
+
+#### 4.6.3. Opción B: Supabase (Alternativa viable)
+
+- **Descripción:** Supabase es una plataforma open-source que se posiciona como una alternativa a Firebase, proveyendo una base de datos PostgreSQL, autenticación, almacenamiento y APIs auto-generadas.
+- **Ventajas:**
+    - **Excelente DX:** La experiencia de desarrollo es fantástica. Empezar es muy rápido.
+    - **APIs automáticas:** Genera automáticamente una API RESTful y GraphQL sobre tu esquema de base de datos, lo que puede acelerar el desarrollo.
+- **Contras:**
+    - **Ecosistema Separado:** Introduce un segundo proveedor de backend. Esto implica gestionar dos sistemas de autenticación (Firebase Auth y Supabase Auth), dos sistemas de facturación y dos conjuntos de reglas de seguridad.
+    - **Complejidad de Integración:** Si bien es posible sincronizar usuarios entre Firebase y Supabase (ej. con Triggers), añade una capa de complejidad y un punto de fallo potencial. Si solo necesitamos la base de datos, estamos introduciendo un ecosistema completo que compite con el que ya tenemos.
+- **Conclusión:** Supabase es una herramienta increíble, especialmente si se elige desde el inicio del proyecto. Para nuestro caso, donde ya tenemos una fuerte inversión en el ecosistema de Firebase, **Google Cloud SQL ofrece una integración más limpia y coherente a largo plazo.**
 
 Estas son estrategias robustas y probadas en la industria para asegurar que "PymeWise" no solo tenga un gran comienzo, sino también un futuro brillante y escalable.
 
 ¿Qué te parece esta hoja de ruta? Podemos empezar a implementar la funcionalidad de **exportar a PDF** el detalle de un producto como un primer paso práctico.
-
-    
