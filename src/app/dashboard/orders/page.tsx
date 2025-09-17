@@ -1,3 +1,4 @@
+
 "use client";
 
 import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, ShoppingCart, AlertCircle, Rocket, FileText, Printer, ChevronRight } from "lucide-react";
@@ -37,16 +38,23 @@ import {
 import { PrintActionButton } from "../print/print-action-button";
 import { useProformas } from "@/hooks/use-proformas";
 import { AdvanceProformaForm, AdvanceProformaFormValues } from "./advance-proforma-form";
+import { WarehouseSelectionForm } from "./warehouse-selection-form";
 
 export default function OrdersPage() {
   const { orders, loading, error, addOrder, updateOrder, deleteOrder } = useOrders();
   const { createDeliveryNoteFromOrder } = useDeliveryNotes();
   const { createAdvanceProformaFromOrder } = useProformas();
+  
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isAdvanceFormOpen, setIsAdvanceFormOpen] = useState(false);
+  const [isWarehouseFormOpen, setIsWarehouseFormOpen] = useState(false); // NEW
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [orderForAdvance, setOrderForAdvance] = useState<Order | null>(null);
+  const [orderForDelivery, setOrderForDelivery] = useState<Order | null>(null); // NEW
+
   const { toast } = useToast();
 
   const handleOpenForm = (order?: Order) => {
@@ -68,6 +76,17 @@ export default function OrdersPage() {
     setOrderForAdvance(null);
     setIsAdvanceFormOpen(false);
   };
+  
+  const handleOpenWarehouseForm = (order: Order) => { // NEW
+    setOrderForDelivery(order);
+    setIsWarehouseFormOpen(true);
+  };
+
+  const handleCloseWarehouseForm = () => { // NEW
+    setOrderForDelivery(null);
+    setIsWarehouseFormOpen(false);
+  };
+
 
   const handleFormSubmit = async (values: OrderFormValues) => {
     setIsSubmitting(true);
@@ -106,8 +125,10 @@ export default function OrdersPage() {
     await deleteOrder(orderId);
   };
 
-  const handleCreateDeliveryNote = async (order: Order) => {
-    if (order.status !== "pending") {
+  const handleWarehouseSelectionSubmit = async (warehouseId: string) => { // NEW
+    if (!orderForDelivery) return;
+    
+    if (orderForDelivery.status !== "pending") {
       toast({
         title: "Acción no permitida",
         description: "Solo se pueden generar remitos de notas de pedido pendientes.",
@@ -115,7 +136,16 @@ export default function OrdersPage() {
       });
       return;
     }
-    await createDeliveryNoteFromOrder(order);
+    
+    setIsSubmitting(true);
+    try {
+      await createDeliveryNoteFromOrder(orderForDelivery, warehouseId);
+      handleCloseWarehouseForm();
+    } catch (error) {
+      console.error("Failed to create delivery note:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const getStatusBadge = (status: Order['status']) => {
@@ -226,7 +256,7 @@ export default function OrdersPage() {
                 <FileText className="mr-2 h-4 w-4" />
                 Generar Proforma de Anticipo
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleCreateDeliveryNote(order)}>
+            <DropdownMenuItem onClick={() => handleOpenWarehouseForm(order)}>
                 <Rocket className="mr-2 h-4 w-4" />
                 Generar Remito
             </DropdownMenuItem>
@@ -401,6 +431,22 @@ export default function OrdersPage() {
           />
         </DialogContent>
       </Dialog>
+
+      <Dialog open={isWarehouseFormOpen} onOpenChange={handleCloseWarehouseForm}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-headline">Seleccionar Almacén de Origen</DialogTitle>
+            <DialogDescription>
+              Elige el depósito desde el cual se despacharán los productos para este remito.
+            </DialogDescription>
+          </DialogHeader>
+          <WarehouseSelectionForm
+            onSubmit={handleWarehouseSelectionSubmit}
+            isSaving={isSubmitting}
+          />
+        </DialogContent>
+      </Dialog>
+
     </>
   );
 }

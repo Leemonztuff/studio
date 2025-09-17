@@ -30,6 +30,7 @@ export interface DeliveryNote {
   clientId: string;
   clientName: string;
   shippingAddress: string;
+  warehouseId: string; // NEW
   carrierId?: string;
   carrierName?: string;
   carrier?: {
@@ -66,7 +67,7 @@ export type DeliveryNoteStatusUpdateInput = {
 
 export function useDeliveryNotes() {
   const { activeCompany } = useCompany();
-  const { data: deliveryNotes, loading } = useCollection<DeliveryNote>("delivery_notes");
+  const { data: deliveryNotes, loading, error } = useCollection<DeliveryNote>("delivery_notes");
   const { toast } = useToast();
 
   const getDeliveryNotesCollection = useCallback(() => {
@@ -100,7 +101,7 @@ export function useDeliveryNotes() {
   };
 
   const createDeliveryNoteFromOrder = useCallback(
-    async (order: Order) => {
+    async (order: Order, warehouseId: string) => { // warehouseId added
       if (!activeCompany) throw new Error("No active company found");
 
       try {
@@ -129,7 +130,8 @@ export function useDeliveryNotes() {
             status: "pending",
             notes: order.notes,
             items: orderData.items,
-            numberOfPackages: 1, // Default to 1 package
+            numberOfPackages: 1,
+            warehouseId: warehouseId, // Save the selected warehouse
           };
 
           const deliveryNoteRef = doc(getDeliveryNotesCollection(), newDeliveryNoteId);
@@ -188,29 +190,29 @@ export function useDeliveryNotes() {
               console.warn("Carrier not found, but proceeding.");
             }
           }
-
-          // Adjust stock only when status changes to 'in_transit' for the first time
+          
           if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
+            const warehouseId = deliveryNoteData.warehouseId;
+            if (!warehouseId) {
+                throw new Error("No se especificó un almacén de origen para este remito. No se puede descontar el stock.");
+            }
             for (const item of deliveryNoteData.items) {
               const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
               const productSnap = await transaction.get(productRef);
               if (productSnap.exists()) {
                 const productData = productSnap.data() as Product;
                 
-                // If it's a composite product, decrement components' stock
                 if (productData.productClass === 'final_product' && productData.composition && productData.composition.length > 0) {
                   for (const component of productData.composition) {
                     const componentRef = doc(db, `companies/${activeCompany.id}/products`, component.productId);
                     const componentSnap = await transaction.get(componentRef);
                     if (componentSnap.exists() && componentSnap.data().stockTracking) {
                       const quantityToDecrement = component.quantity * item.quantity;
-                      transaction.update(componentRef, { stock: increment(-quantityToDecrement) });
+                      transaction.update(componentRef, { [`stock.${warehouseId}`]: increment(-quantityToDecrement) });
                     }
                   }
-                }
-                // If it's a simple product or hybrid, decrement its own stock
-                else if (productData.stockTracking) {
-                  transaction.update(productRef, { stock: increment(-item.quantity) });
+                } else if (productData.stockTracking) {
+                   transaction.update(productRef, { [`stock.${warehouseId}`]: increment(-item.quantity) });
                 }
               }
             }
@@ -260,5 +262,5 @@ export function useDeliveryNotes() {
     }
   }, [activeCompany]);
 
-  return { deliveryNotes, loading, createDeliveryNoteFromOrder, updateDeliveryNoteStatus, getDeliveryNote };
+  return { deliveryNotes, loading, error, createDeliveryNoteFromOrder, updateDeliveryNoteStatus, getDeliveryNote };
 }
