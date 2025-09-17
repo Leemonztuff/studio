@@ -25,13 +25,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Product, useProducts } from "@/hooks/use-products";
-import { useWarehouses } from "@/hooks/use-warehouses"; // NEW
+import { useSupplies } from "@/hooks/use-supplies";
+import { useWarehouses } from "@/hooks/use-warehouses";
 import { Loader2, Plus, Trash2, BookDashed, Warehouse as WarehouseIcon } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import React from 'react';
-
 
 export const productSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
@@ -47,12 +47,10 @@ export const productSchema = z.object({
   stockTracking: z.boolean().default(false),
   stock: z.record(z.coerce.number().min(0, "El stock no puede ser negativo.")).optional(),
   
-  productClass: z.enum(["final_product", "raw_material", "hybrid"]).default("final_product"),
   composition: z.array(z.object({
-    productId: z.string().min(1, "Debe seleccionar un producto."),
+    supplyId: z.string().min(1, "Debe seleccionar un insumo."),
     quantity: z.coerce.number().min(0.001, "La cantidad debe ser mayor a 0."),
   })).optional(),
-
 });
 
 export type ProductFormValues = z.infer<typeof productSchema>;
@@ -64,8 +62,8 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormProps) {
-  const { products: allProducts, loading: loadingProducts } = useProducts();
-  const { warehouses, loading: loadingWarehouses } = useWarehouses(); // NEW
+  const { supplies: allSupplies, loading: loadingSupplies } = useSupplies();
+  const { warehouses, loading: loadingWarehouses } = useWarehouses();
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -79,7 +77,6 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
       imageUrl: defaultValues?.imageUrl || "",
       stockTracking: defaultValues?.stockTracking || false,
       stock: defaultValues?.stock || {},
-      productClass: defaultValues?.productClass || "final_product",
       composition: defaultValues?.composition || [],
     },
   });
@@ -90,16 +87,14 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
   });
 
   const watchType = form.watch("type");
-  const watchProductClass = form.watch("productClass");
   const watchStockTracking = form.watch("stockTracking");
   
   const componentOptions: ComboboxOption[] = React.useMemo(() => 
-    allProducts
-      .filter(p => p.id !== defaultValues?.id && (p.productClass === 'raw_material' || p.productClass === 'hybrid'))
-      .map(p => ({ value: p.id, label: p.name })),
-    [allProducts, defaultValues]
+    allSupplies.map(s => ({ value: s.id, label: s.name })),
+    [allSupplies]
   );
 
+  const isComposition = (form.getValues('composition')?.length || 0) > 0;
 
   return (
     <Form {...form}>
@@ -153,9 +148,9 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
               <FormItem>
                 <FormLabel>Costo (Opcional)</FormLabel>
                 <FormControl>
-                  <Input type="number" step="0.01" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
+                  <Input type="number" step="0.01" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} disabled={isComposition} />
                 </FormControl>
-                 <FormDescription>El costo se calcula automáticamente para productos compuestos.</FormDescription>
+                 <FormDescription>El costo se calcula automáticamente para productos con receta.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -186,30 +181,6 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
         
         {watchType === "product" && (
             <>
-            <FormField
-                control={form.control}
-                name="productClass"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Clase de Producto</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Selecciona una clase" />
-                        </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                        <SelectItem value="final_product">Producto Final (Receta)</SelectItem>
-                        <SelectItem value="raw_material">Materia Prima</SelectItem>
-                        <SelectItem value="hybrid">Híbrido (se vende y se usa en recetas)</SelectItem>
-                        </SelectContent>
-                    </Select>
-                     <FormDescription>Define si este producto es un componente, un producto terminado, o ambos.</FormDescription>
-                    <FormMessage />
-                    </FormItem>
-                )}
-            />
-
             <Card className="bg-muted/50">
               <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
@@ -238,7 +209,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                           </FormItem>
                       )}
                   />
-                  {(watchStockTracking && watchProductClass !== 'final_product') && (
+                  {watchStockTracking && (
                       <div className="pt-4">
                         <h4 className="font-medium mb-2 text-sm">Stock por Almacén</h4>
                         <ScrollArea className="h-48 w-full rounded-md border p-4">
@@ -260,6 +231,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                                                           {...field}
                                                           value={field.value ?? ''}
                                                           onChange={e => field.onChange(e.target.valueAsNumber)}
+                                                          disabled={isComposition}
                                                       />
                                                   </FormControl>
                                               </FormItem>
@@ -272,74 +244,72 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                             )
                           }
                         </ScrollArea>
+                        {isComposition && (
+                           <p className="text-sm text-muted-foreground pt-2">El stock de Productos con receta es calculado automáticamente y no se puede editar directamente.</p>
+                        )}
                       </div>
-                  )}
-                  {watchStockTracking && watchProductClass === 'final_product' && (
-                    <p className="text-sm text-muted-foreground pt-2">El stock de Productos Finales es calculado automáticamente en base al stock de sus componentes y no se puede editar directamente.</p>
                   )}
               </CardContent>
             </Card>
 
-            {watchProductClass === 'final_product' && (
-                 <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg flex items-center gap-2">
-                            <BookDashed />
-                            Receta / Composición del Producto
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        {fields.map((field, index) => (
-                            <div key={field.id} className="grid grid-cols-12 gap-2 items-start">
-                                <FormField
-                                    control={form.control}
-                                    name={`composition.${index}.productId`}
-                                    render={({ field }) => (
-                                        <FormItem className="col-span-8">
-                                            <FormControl>
-                                                <Combobox
-                                                    options={componentOptions}
-                                                    value={field.value}
-                                                    onChange={field.onChange}
-                                                    placeholder="Seleccionar componente..."
-                                                    searchPlaceholder="Buscar materia prima..."
-                                                    emptyText={loadingProducts ? "Cargando..." : "No hay materias primas."}
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name={`composition.${index}.quantity`}
-                                    render={({ field }) => (
-                                        <FormItem className="col-span-3">
-                                            <FormControl>
-                                                <Input type="number" placeholder="Cant." {...field} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <Button type="button" variant="destructive" size="icon" className="col-span-1" onClick={() => remove(index)}>
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        ))}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => append({ productId: "", quantity: 1 })}
-                        >
-                            <Plus className="mr-2 h-4 w-4" />
-                            Añadir Componente
-                        </Button>
-                    </CardContent>
-                </Card>
-            )}
-
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                        <BookDashed />
+                        Receta / Composición del Producto
+                    </CardTitle>
+                     <CardDescription>Define los insumos necesarios para fabricar una unidad de este producto.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {fields.map((field, index) => (
+                        <div key={field.id} className="grid grid-cols-12 gap-2 items-start">
+                            <FormField
+                                control={form.control}
+                                name={`composition.${index}.supplyId`}
+                                render={({ field }) => (
+                                    <FormItem className="col-span-8">
+                                        <FormControl>
+                                            <Combobox
+                                                options={componentOptions}
+                                                value={field.value}
+                                                onChange={field.onChange}
+                                                placeholder="Seleccionar insumo..."
+                                                searchPlaceholder="Buscar insumo..."
+                                                emptyText={loadingSupplies ? "Cargando..." : "No hay insumos."}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name={`composition.${index}.quantity`}
+                                render={({ field }) => (
+                                    <FormItem className="col-span-3">
+                                        <FormControl>
+                                            <Input type="number" placeholder="Cant." {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <Button type="button" variant="destructive" size="icon" className="col-span-1" onClick={() => remove(index)}>
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    ))}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => append({ supplyId: "", quantity: 1 })}
+                    >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Añadir Insumo a la Receta
+                    </Button>
+                </CardContent>
+            </Card>
             </>
         )}
 

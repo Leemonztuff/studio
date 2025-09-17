@@ -22,8 +22,9 @@ import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 
 interface WorkOrderItem {
-  productId: string;
-  productName: string;
+  itemId: string;
+  itemType: "product" | "supply";
+  itemName: string;
   quantity: number;
 }
 
@@ -48,33 +49,41 @@ export type WorkOrderFormValues = {
   destinationWarehouseId: string;
   date: Date;
   sourceMaterials: {
-    productId: string;
+    itemId: string;
+    itemType: "product" | "supply";
     quantity: number;
   }[];
   resultingProduct: {
-    productId: string;
+    itemId: string;
+    itemType: "product" | "supply";
     quantity: number;
   };
   notes?: string;
 };
 
+const getItemRef = (companyId: string, itemId: string, itemType: 'product' | 'supply') => {
+    const collectionName = itemType === 'product' ? 'products' : 'supplies';
+    return doc(db, `companies/${companyId}/${collectionName}`, itemId);
+};
+
+
 const updateStock = async (
     transaction: Transaction,
     companyId: string,
-    items: { productId: string; quantity: number }[],
+    items: { itemId: string; itemType: "product" | "supply"; quantity: number }[],
     warehouseId: string,
     operation: 'add' | 'subtract'
   ) => {
     if (!companyId) return;
 
     for (const item of items) {
-        const productRef = doc(db, `companies/${companyId}/products`, item.productId);
-        const productSnap = await transaction.get(productRef);
+        const itemRef = getItemRef(companyId, item.itemId, item.itemType);
+        const itemSnap = await transaction.get(itemRef);
         
-        if (productSnap.exists() && productSnap.data().stockTracking) {
+        if (itemSnap.exists() && itemSnap.data().stockTracking) {
             const quantity = operation === 'add' ? item.quantity : -item.quantity;
             const stockUpdateField = `stock.${warehouseId}`;
-            transaction.update(productRef, {
+            transaction.update(itemRef, {
                 [stockUpdateField]: increment(quantity)
             });
         }
@@ -105,7 +114,6 @@ export function useWorkOrders() {
     data: workOrders,
     loading,
     error,
-    addItem,
     deleteItem,
   } = useCollection<WorkOrder>("work_orders");
   
@@ -121,22 +129,22 @@ export function useWorkOrders() {
         await runTransaction(db, async (transaction) => {
             const workOrderNumber = await generateWorkOrderNumber(activeCompany.id);
             
-            const sourceMaterialsPromises = formData.sourceMaterials.map(async item => {
-                const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-                const productSnap = await transaction.get(productRef);
-                if (!productSnap.exists()) throw new Error(`Material de origen no encontrado: ${item.productId}`);
-                return { ...item, productName: productSnap.data().name };
-            });
+            const getItemName = async (itemId: string, itemType: 'product' | 'supply') => {
+                const itemRef = getItemRef(activeCompany.id, itemId, itemType);
+                const itemSnap = await transaction.get(itemRef);
+                if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${itemId}`);
+                return itemSnap.data().name;
+            }
 
-            const resultingProductRef = doc(db, `companies/${activeCompany.id}/products`, formData.resultingProduct.productId);
-            const resultingProductSnap = await transaction.get(resultingProductRef);
-            if (!resultingProductSnap.exists()) throw new Error(`Producto resultante no encontrado: ${formData.resultingProduct.productId}`);
+            const sourceMaterials = await Promise.all(formData.sourceMaterials.map(async item => ({
+                ...item,
+                itemName: await getItemName(item.itemId, item.itemType),
+            })));
 
-            const sourceMaterials = await Promise.all(sourceMaterialsPromises);
             const resultingProduct = { 
                 ...formData.resultingProduct,
-                productName: resultingProductSnap.data().name,
-             };
+                itemName: await getItemName(formData.resultingProduct.itemId, formData.resultingProduct.itemType),
+            };
             
             const newWorkOrder: Omit<WorkOrder, 'id'> = {
                 workOrderNumber,
@@ -182,18 +190,13 @@ export function useWorkOrders() {
                 const workOrder = workOrderSnap.data() as WorkOrder;
                 const oldStatus = workOrder.status;
 
-                if (oldStatus === newStatus) return; // No change
+                if (oldStatus === newStatus) return;
 
-                // Logic for stock updates
                 if (oldStatus === 'pending' && newStatus === 'in_process') {
-                    // Decrement source materials
                     await updateStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId, 'subtract');
                 } else if (oldStatus === 'in_process' && newStatus === 'completed') {
-                    // Increment resulting product
-                    await updateStock(transaction, [workOrder.resultingProduct], workOrder.destinationWarehouseId, 'add');
+                    await updateStock(transaction, activeCompany.id, [workOrder.resultingProduct], workOrder.destinationWarehouseId, 'add');
                 } else {
-                    // Add logic for reversal if needed (e.g., cancelling an in_process order)
-                    // For now, we only support forward progression
                     throw new Error(`Transición de estado no válida de ${oldStatus} a ${newStatus}.`);
                 }
 

@@ -20,8 +20,11 @@ import { Loader2, Plus, Trash2 } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { useProducts } from "@/hooks/use-products";
+import { useSupplies } from "@/hooks/use-supplies";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import React from "react";
 
 export const workOrderSchema = z.object({
   description: z.string().min(3, "La descripción es obligatoria."),
@@ -29,11 +32,13 @@ export const workOrderSchema = z.object({
   sourceWarehouseId: z.string().min(1, "El almacén de origen es obligatorio."),
   destinationWarehouseId: z.string().min(1, "El almacén de destino es obligatorio."),
   sourceMaterials: z.array(z.object({
-    productId: z.string().min(1, "Selecciona un producto."),
+    itemId: z.string().min(1, "Selecciona un ítem."),
+    itemType: z.enum(["product", "supply"]),
     quantity: z.coerce.number().min(0.001, "La cantidad debe ser mayor a 0."),
   })).min(1, "Debes añadir al menos un material de origen."),
   resultingProduct: z.object({
-    productId: z.string().min(1, "Selecciona un producto resultante."),
+    itemId: z.string().min(1, "Selecciona un ítem resultante."),
+    itemType: z.enum(["product", "supply"]),
     quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
   }),
   notes: z.string().optional(),
@@ -48,14 +53,15 @@ interface WorkOrderFormProps {
 
 export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
   const { products, loading: loadingProducts } = useProducts();
+  const { supplies, loading: loadingSupplies } = useSupplies();
   const { warehouses, loading: loadingWarehouses } = useWarehouses();
 
   const form = useForm<WorkOrderFormValues>({
     resolver: zodResolver(workOrderSchema),
     defaultValues: {
       date: new Date(),
-      sourceMaterials: [{ productId: "", quantity: 1 }],
-      resultingProduct: { productId: "", quantity: 1 },
+      sourceMaterials: [{ itemId: "", itemType: "supply", quantity: 1 }],
+      resultingProduct: { itemId: "", itemType: "supply", quantity: 1 },
       notes: "",
     },
   });
@@ -64,9 +70,24 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
     control: form.control,
     name: "sourceMaterials",
   });
+  
+  const allItemsOptions: ComboboxOption[] = React.useMemo(() => [
+      ...supplies.map(s => ({ value: s.id, label: `[Insumo] ${s.name}`})),
+      ...products.map(p => ({ value: p.id, label: `[Producto] ${p.name}`})),
+  ], [supplies, products]);
 
-  const productOptions: ComboboxOption[] = products.map(p => ({ value: p.id, label: p.name }));
   const warehouseOptions: ComboboxOption[] = warehouses.map(w => ({ value: w.id, label: w.name }));
+
+  const setItemType = (value: string, index: number, field: 'sourceMaterials' | 'resultingProduct') => {
+      const isSupply = supplies.some(s => s.id === value);
+      const itemType = isSupply ? 'supply' : 'product';
+      if (field === 'resultingProduct') {
+          form.setValue('resultingProduct.itemType', itemType);
+      } else {
+          form.setValue(`sourceMaterials.${index}.itemType`, itemType);
+      }
+  }
+
 
   return (
     <Form {...form}>
@@ -132,17 +153,26 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
         <div className="space-y-4">
             <div>
                 <FormLabel>Materiales de Origen (Salen de Stock)</FormLabel>
-                <FormDescription>Productos que se consumirán en esta orden de trabajo.</FormDescription>
+                <FormDescription>Insumos o productos que se consumirán en esta orden de trabajo.</FormDescription>
             </div>
             {fields.map((field, index) => (
               <div key={field.id} className="grid grid-cols-12 gap-2 items-start">
                 <FormField
                   control={form.control}
-                  name={`sourceMaterials.${index}.productId`}
+                  name={`sourceMaterials.${index}.itemId`}
                   render={({ field: controllerField }) => (
                     <FormItem className="col-span-8">
                       <FormControl>
-                        <Combobox options={productOptions} value={controllerField.value} onChange={controllerField.onChange} placeholder="Seleccionar material..." emptyText={loadingProducts ? "Cargando..." : "No hay productos."} />
+                        <Combobox 
+                            options={allItemsOptions}
+                            value={controllerField.value}
+                            onChange={(val) => {
+                                controllerField.onChange(val);
+                                setItemType(val, index, 'sourceMaterials');
+                            }}
+                            placeholder="Seleccionar material..." 
+                            emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -165,7 +195,7 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
                 </Button>
               </div>
             ))}
-            <Button type="button" variant="outline" size="sm" onClick={() => append({ productId: "", quantity: 1 })}>
+            <Button type="button" variant="outline" size="sm" onClick={() => append({ itemId: "", itemType: "supply", quantity: 1 })}>
               <Plus className="mr-2 h-4 w-4" />
               Añadir Material
             </Button>
@@ -176,16 +206,25 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
         <div className="space-y-2">
             <div>
                 <FormLabel>Producto Resultante (Entra a Stock)</FormLabel>
-                <FormDescription>Producto que se creará y se añadirá al inventario al completar la orden.</FormDescription>
+                <FormDescription>Ítem que se creará y se añadirá al inventario al completar la orden.</FormDescription>
             </div>
             <div className="grid grid-cols-12 gap-2 items-start">
                  <FormField
                   control={form.control}
-                  name="resultingProduct.productId"
+                  name="resultingProduct.itemId"
                   render={({ field }) => (
                     <FormItem className="col-span-8">
                       <FormControl>
-                        <Combobox options={productOptions} value={field.value} onChange={field.onChange} placeholder="Seleccionar producto..." emptyText={loadingProducts ? "Cargando..." : "No hay productos."} />
+                        <Combobox 
+                            options={allItemsOptions}
+                            value={field.value}
+                            onChange={(val) => {
+                                field.onChange(val);
+                                setItemType(val, 0, 'resultingProduct');
+                            }}
+                            placeholder="Seleccionar ítem..."
+                            emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

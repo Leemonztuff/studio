@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useSuppliers } from "@/hooks/use-suppliers";
 import { useProducts } from "@/hooks/use-products";
+import { useSupplies } from "@/hooks/use-supplies";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -28,13 +29,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Purchase } from "@/hooks/use-purchases";
+import React from "react";
 
 export const purchaseSchema = z.object({
   supplierId: z.string().min(1, "Debes seleccionar un proveedor."),
   warehouseId: z.string().min(1, "Debes seleccionar un almacén de destino."),
   date: z.date({ required_error: "La fecha es obligatoria." }),
   items: z.array(z.object({
-    productId: z.string().min(1, "Selecciona un producto."),
+    itemId: z.string().min(1, "Selecciona un ítem."),
+    itemType: z.enum(["product", "supply"]),
     quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
     unitCost: z.coerce.number().min(0, "El costo no puede ser negativo."),
   })).min(1, "La compra debe tener al menos un ítem."),
@@ -52,6 +55,7 @@ interface PurchaseFormProps {
 export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseFormProps) {
   const { suppliers, loading: loadingSuppliers } = useSuppliers();
   const { products, loading: loadingProducts } = useProducts();
+  const { supplies, loading: loadingSupplies } = useSupplies();
   const { warehouses, loading: loadingWarehouses } = useWarehouses();
   
   const form = useForm<PurchaseFormValues>({
@@ -61,7 +65,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
         date: defaultValues.date.toDate(),
     } : {
         date: new Date(),
-        items: [{ productId: "", quantity: 1, unitCost: 0 }],
+        items: [{ itemId: "", itemType: 'supply', quantity: 1, unitCost: 0 }],
         status: "pending",
         warehouseId: warehouses.find(w => w.isDefault)?.id || "",
     },
@@ -73,15 +77,28 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
   });
 
   const supplierOptions: ComboboxOption[] = suppliers.map(supplier => ({ value: supplier.id, label: supplier.name }));
-  const productOptions: ComboboxOption[] = products.filter(p => p.type === 'product').map(product => ({ value: product.id, label: product.name }));
+  
+  const allItemsOptions: ComboboxOption[] = React.useMemo(() => [
+      ...supplies.map(s => ({ value: s.id, label: `[Insumo] ${s.name}`})),
+      ...products.map(p => ({ value: p.id, label: `[Producto] ${p.name}`})),
+  ], [supplies, products]);
+
   const warehouseOptions: ComboboxOption[] = warehouses.map(w => ({ value: w.id, label: w.name }));
 
-  const handleProductChange = (productId: string, index: number) => {
-    const product = products.find(p => p.id === productId);
-    if (product) {
+  const setItemTypeAndCost = (value: string, index: number) => {
+      const supply = supplies.find(s => s.id === value);
+      if (supply) {
+        form.setValue(`items.${index}.itemType`, 'supply');
+        form.setValue(`items.${index}.unitCost`, supply.cost || 0);
+        return;
+      }
+      const product = products.find(p => p.id === value);
+      if (product) {
+        form.setValue(`items.${index}.itemType`, 'product');
         form.setValue(`items.${index}.unitCost`, product.cost || 0);
-    }
+      }
   }
+
 
   return (
     <Form {...form}>
@@ -129,21 +146,21 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
               <div key={field.id} className="grid grid-cols-12 gap-2 items-start p-3 border rounded-md bg-muted/50">
                  <FormField
                     control={form.control}
-                    name={`items.${index}.productId`}
+                    name={`items.${index}.itemId`}
                     render={({ field: controllerField }) => (
                         <FormItem className="col-span-12 md:col-span-6">
-                            <FormLabel className="md:hidden text-xs">Producto</FormLabel>
+                            <FormLabel className="md:hidden text-xs">Ítem</FormLabel>
                             <FormControl>
                                 <Combobox
-                                    options={productOptions}
+                                    options={allItemsOptions}
                                     value={controllerField.value}
                                     onChange={(value) => {
                                         controllerField.onChange(value);
-                                        handleProductChange(value, index);
+                                        setItemTypeAndCost(value, index);
                                     }}
-                                    placeholder="Seleccionar producto..."
-                                    searchPlaceholder="Buscar producto..."
-                                    emptyText={loadingProducts ? "Cargando..." : "No se encontraron productos."}
+                                    placeholder="Seleccionar producto o insumo..."
+                                    searchPlaceholder="Buscar ítem..."
+                                    emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
                                 />
                             </FormControl>
                             <FormMessage />
@@ -194,7 +211,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => append({ productId: "", quantity: 1, unitCost: 0 })}
+            onClick={() => append({ itemId: "", itemType: "supply", quantity: 1, unitCost: 0 })}
             className="mt-2"
           >
             <Plus className="mr-2 h-4 w-4" />

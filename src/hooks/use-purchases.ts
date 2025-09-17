@@ -23,8 +23,9 @@ import { useToast } from "./use-toast";
 import { useCollection } from "./use-collection";
 
 interface PurchaseItem {
-  productId: string;
-  productName: string;
+  itemId: string;
+  itemType: "product" | "supply";
+  itemName: string;
   quantity: number;
   unitCost: number;
 }
@@ -47,7 +48,8 @@ export type PurchaseFormValues = {
   warehouseId: string;
   date: Date;
   items: {
-    productId: string;
+    itemId: string;
+    itemType: "product" | "supply";
     quantity: number;
     unitCost: number;
   }[];
@@ -56,6 +58,11 @@ export type PurchaseFormValues = {
 };
 
 export type PurchaseUpdateInput = Partial<PurchaseFormValues>;
+
+const getItemRef = (companyId: string, itemId: string, itemType: 'product' | 'supply') => {
+    const collectionName = itemType === 'product' ? 'products' : 'supplies';
+    return doc(db, `companies/${companyId}/${collectionName}`, itemId);
+};
 
 export function usePurchases() {
   const { activeCompany } = useCompany();
@@ -75,22 +82,22 @@ export function usePurchases() {
 
   const updateStock = async (
     transactionOrBatch: Transaction | WriteBatch,
-    items: { productId: string; quantity: number }[],
+    items: { itemId: string; itemType: 'product' | 'supply', quantity: number }[],
     warehouseId: string,
     operation: 'add' | 'subtract'
   ) => {
     if (!activeCompany) return;
 
     for (const item of items) {
-        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-        const productSnap = 'get' in transactionOrBatch 
-          ? await transactionOrBatch.get(productRef) 
-          : await getDoc(productRef);
+        const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
+        const itemSnap = 'get' in transactionOrBatch 
+          ? await transactionOrBatch.get(itemRef) 
+          : await getDoc(itemRef);
         
-        if (productSnap.exists() && productSnap.data().stockTracking) {
+        if (itemSnap.exists() && itemSnap.data().stockTracking) {
             const quantity = operation === 'add' ? item.quantity : -item.quantity;
             const stockUpdateField = `stock.${warehouseId}`;
-            transactionOrBatch.update(productRef, {
+            transactionOrBatch.update(itemRef, {
                 [stockUpdateField]: increment(quantity)
             });
         }
@@ -125,15 +132,14 @@ export function usePurchases() {
 
             let total = 0;
             const itemsPromises = purchaseData.items.map(async (item) => {
-              const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-              const productSnap = await getDoc(productRef); // Using getDoc as we are in a map, not ideal for transactions but ok for read
-              if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+              const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
+              const itemSnap = await getDoc(itemRef);
+              if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
 
-              const productData = productSnap.data();
               total += item.quantity * item.unitCost;
               return {
                 ...item,
-                productName: productData.name,
+                itemName: itemSnap.data().name,
               };
             });
 
@@ -200,11 +206,11 @@ export function usePurchases() {
 
           let total = 0;
           const items = purchaseData.items ? await Promise.all(purchaseData.items.map(async (item) => {
-            const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            const productSnap = await getDoc(productRef);
-            if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+            const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
+            const itemSnap = await getDoc(itemRef);
+            if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
             total += item.quantity * item.unitCost;
-            return { ...item, productName: productSnap.data().name };
+            return { ...item, itemName: itemSnap.data().name };
           })) : oldData.items;
 
           if (!purchaseData.items) {
@@ -219,11 +225,9 @@ export function usePurchases() {
             date: purchaseData.date ? Timestamp.fromDate(purchaseData.date) : oldData.date,
           };
 
-          // Revert old stock change if status was 'received' and is changing, or if warehouse changed
           if (oldStatus === 'received') {
              await updateStock(transaction, oldData.items, oldData.warehouseId, 'subtract');
           }
-          // Apply new stock change if status is now 'received'
           if (newStatus === 'received') {
             await updateStock(transaction, items, newWarehouseId, 'add');
           }

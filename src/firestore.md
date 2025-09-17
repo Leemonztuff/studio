@@ -11,6 +11,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - info (colección, con un único doc 'data')
   - clients (colección)
   - products (colección)
+  - supplies (colección) // NUEVO: Insumos
   - suppliers (colección)
   - orders (colección)
   - proforma_invoices (colección)
@@ -22,7 +23,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - expenses (colección)
   - cash_entries (colección)
   - work_orders (colección)
-  - production_batches (colección) // NUEVO
+  - production_batches (colección)
   - covenants (colección)
   - pricelists (colección)
   - warehouses (colección)
@@ -122,9 +123,9 @@ Define los diferentes depósitos o almacenes físicos donde se guarda el inventa
 
 ---
 
-### 2.4. Productos y Servicios (`products`)
+### 2.4. Productos (`products`)
 
-Catálogo de artículos y servicios que ofrece la empresa.
+Catálogo de artículos y servicios que la empresa **vende**.
 
 - **Colección:** `companies/{companyId}/products`
 - **Documento:** `{productId}`
@@ -137,18 +138,16 @@ Catálogo de artículos y servicios que ofrece la empresa.
   "description": "string",
   "type": "string", // "product" | "service"
   "sku": "string", // Código de producto
-  "price": "number", // Precio de venta (general/base)
-  "cost": "number", // Costo de adquisición
-  "taxRate": "number", // Tasa de impuesto (ej: 0.21 para 21%)
+  "price": "number", // Precio de venta
+  "cost": "number", // Costo de producción (puede ser calculado desde la receta)
   "stockTracking": "boolean", // Habilita o deshabilita el control de stock
   "stock": { 
     "{warehouseId_1}": 100,
     "{warehouseId_2}": 50
   },
-  "productClass": "string", // "final_product" | "raw_material" | "hybrid"
-  "composition": [
+  "composition": [ // La "receta" del producto, usa insumos.
       {
-          "productId": "string",
+          "supplyId": "string", // Referencia a un insumo
           "quantity": "number"
       }
   ],
@@ -158,10 +157,39 @@ Catálogo de artículos y servicios que ofrece la empresa.
   "status": "string" // "active" | "archived"
 }
 ```
+- **Campos Clave:**
+ - `composition`: Define los `supplies` (insumos) y las cantidades necesarias para fabricar este producto.
 
 ---
 
-### 2.5. Órdenes de Trabajo (`work_orders`)
+### 2.5. Insumos (`supplies`)
+
+Catálogo de materias primas y componentes que la empresa **compra** para producir.
+
+- **Colección:** `companies/{companyId}/supplies`
+- **Documento:** `{supplyId}`
+
+#### Esquema JSON (`supplies/{supplyId}`)
+```json
+{
+  "name": "string",
+  "description": "string",
+  "sku": "string",
+  "cost": "number", // Costo de compra
+  "stockTracking": "boolean",
+  "stock": { 
+    "{warehouseId_1}": 500,
+    "{warehouseId_2}": 200
+  },
+  "imageUrl": "string",
+  "createdAt": "timestamp",
+  "updatedAt": "timestamp"
+}
+```
+
+---
+
+### 2.6. Órdenes de Trabajo (`work_orders`)
 
 Gestiona el proceso de producción o transformación de inventario.
 
@@ -178,50 +206,24 @@ Gestiona el proceso de producción o transformación de inventario.
     "destinationWarehouseId": "string", // Almacén a donde entra el producto terminado
     "date": "timestamp",
     "completedDate": "timestamp",
-    "sourceMaterials": [
+    "sourceMaterials": [ // Materiales de origen, pueden ser otros productos o insumos
         {
-            "productId": "string",
-            "productName": "string",
+            "itemId": "string", // Puede ser productId o supplyId
+            "itemType": "string", // "product" | "supply"
+            "itemName": "string",
             "quantity": "number"
         }
     ],
-    "resultingProduct": {
-        "productId": "string",
-        "productName": "string",
+    "resultingProduct": { // El producto resultante, puede ser un producto final o un insumo intermedio
+        "itemId": "string",
+        "itemType": "string", 
+        "itemName": "string",
         "quantity": "number"
     },
     "notes": "string",
     "createdAt": "timestamp"
 }
 ```
-- **Campos Clave:**
-  - `status`: Controla el flujo de la orden. Mover a `in_process` descuenta el stock de origen. Mover a `completed` aumenta el stock de destino.
-  - `sourceMaterials`: Lista de productos y cantidades que se consumen.
-  - `resultingProduct`: El producto que se crea.
-
----
-
-### 2.6. Lotes de Producción (`production_batches`) - NUEVO
-
-Representa un grupo de productos que se mueven a través del pipeline de producción.
-
-- **Colección:** `companies/{companyId}/production_batches`
-- **Documento:** `{batchId}`
-
-#### Esquema JSON (`production_batches/{batchId}`)
-```json
-{
-    "batchNumber": "string", // ej: "LOTE-2024-001"
-    "productName": "string", // Producto final que se está fabricando
-    "quantity": "number",
-    "status": "string", // "WAREHOUSE_RAW", "OUT_TO_PRINTING", "WAREHOUSE_PRINTED", "OUT_TO_LAB", "WAREHOUSE_FINISHED"
-    "currentWorkOrderId": "string", // ID de la OT activa para esta etapa
-    "createdAt": "timestamp",
-    "updatedAt": "timestamp"
-}
-```
-- **Campos Clave:**
-  - `status`: Etapa actual del pipeline. Permite visualizar el lote en la columna correcta.
 
 (El resto de las colecciones permanece igual)
 ---
@@ -329,10 +331,11 @@ Registros de las compras a proveedores.
   "date": "timestamp",
   "status": "string", // "pending" | "received" | "cancelled"
   "warehouseId": "string", // Almacén de destino
-  "items": [
+  "items": [ // Ahora puede incluir productos o insumos
     {
-      "productId": "string",
-      "productName": "string",
+      "itemId": "string",
+      "itemType": "string", // "product" | "supply"
+      "itemName": "string",
       "quantity": "number",
       "unitCost": "number"
     }
@@ -396,3 +399,9 @@ Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 12. **Lotes de Producción por Fecha:**
     - **Colección:** `production_batches`
     - **Campos:** `createdAt` (descendente)
+
+13. **Insumos por Nombre:**
+    - **Colección:** `supplies`
+    - **Campos:** `name` (ascendente)
+
+```

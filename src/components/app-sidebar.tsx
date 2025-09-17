@@ -25,7 +25,8 @@ import {
   Store,
   Wallet,
   Factory,
-  Columns3
+  Columns3,
+  FlaskConical
 } from 'lucide-react';
 
 import {
@@ -74,6 +75,7 @@ const catalogGroup = {
     icon: BookCopy,
     items: [
         { href: '/dashboard/products', label: 'Productos', icon: Package },
+        { href: '/dashboard/supplies', label: 'Insumos', icon: FlaskConical },
         { href: '/dashboard/pricelists', label: 'Listas de Precios', icon: ListRestart },
         { href: '/dashboard/covenants', label: 'Convenios', icon: Handshake },
     ]
