@@ -12,17 +12,14 @@ import {
   getDocs,
   runTransaction,
   serverTimestamp,
-  increment,
   where,
-  WriteBatch,
-  Transaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company.tsx";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
-import type { ProductionStatus, ProductionBatchInput } from "./use-production-batches";
-import { receiveStock } from "@/services/inventory-service";
+import type { ProductionBatchInput } from "./use-production-batches";
+import { receiveStock, dispatchStock } from "@/services/inventory-service";
 
 
 interface WorkOrderItem {
@@ -68,30 +65,6 @@ export type WorkOrderFormValues = {
 const getItemRef = (companyId: string, itemId: string, itemType: 'product' | 'supply') => {
     const collectionName = itemType === 'product' ? 'products' : 'supplies';
     return doc(db, `companies/${companyId}/${collectionName}`, itemId);
-};
-
-
-const updateStock = async (
-    transaction: Transaction,
-    companyId: string,
-    items: { itemId: string; itemType: "product" | "supply"; quantity: number }[],
-    warehouseId: string,
-    operation: 'add' | 'subtract'
-  ) => {
-    if (!companyId) return;
-
-    for (const item of items) {
-        const itemRef = getItemRef(companyId, item.itemId, item.itemType);
-        const itemSnap = await transaction.get(itemRef);
-        
-        if (itemSnap.exists() && itemSnap.data().stockTracking) {
-            const quantity = operation === 'add' ? item.quantity : -item.quantity;
-            const stockUpdateField = `stock.${warehouseId}.physical`; // Work orders deal with physical stock
-            transaction.update(itemRef, {
-                [stockUpdateField]: increment(quantity)
-            });
-        }
-    }
 };
 
 const generateWorkOrderNumber = async (companyId: string): Promise<string> => {
@@ -219,18 +192,18 @@ export function useWorkOrders() {
                 }
 
                 if (oldStatus === 'pending' && newStatus === 'in_process') {
-                    await updateStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId, 'subtract');
+                    // Dispatch source materials from stock
+                    await dispatchStock(transaction, activeCompany.id, workOrder.sourceMaterials.map(m => ({ productId: m.itemId, itemType: m.itemType, quantity: m.quantity })), workOrder.sourceWarehouseId);
                 } else if (oldStatus === 'in_process' && newStatus === 'completed') {
-                    // Use the new centralized service to receive stock
+                    // Receive resulting product into stock
                     await receiveStock(transaction, activeCompany.id, [workOrder.resultingProduct], workOrder.destinationWarehouseId);
                 } else {
-                    // Allow cancellation from pending or in_process
                     if (newStatus !== 'cancelled') {
                       throw new Error(`Transición de estado no válida de ${oldStatus} a ${newStatus}.`);
                     }
                     if (oldStatus === 'in_process') {
                         // If cancelled while in process, return the source materials to stock
-                        await updateStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId, 'add');
+                        await receiveStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId);
                     }
                 }
 

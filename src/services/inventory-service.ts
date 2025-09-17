@@ -107,30 +107,32 @@ export async function releaseCommittedStock(
 
 /**
  * Dispatches stock for a list of items from a given warehouse.
- * "Dispatching" means physically decrementing the stock and releasing the commitment.
- * This is the final step in the inventory process for a sale.
+ * "Dispatching" means physically decrementing the stock.
+ * For sales, it also releases the commitment.
  *
  * @param transaction - The Firestore transaction object.
  * @param companyId - The ID of the company.
- * @param items - An array of items to dispatch.
+ * @param items - An array of items to dispatch. Can be products or supplies.
  * @param warehouseId - The warehouse from which stock is being dispatched.
  */
 export async function dispatchStock(
   transaction: Transaction,
   companyId: string,
-  items: { productId: string; quantity: number }[],
+  items: { productId: string; itemType?: 'product' | 'supply'; quantity: number }[],
   warehouseId: string
 ) {
   for (const item of items) {
-    const productRef = getItemRef(companyId, item.productId, 'product');
-    const productSnap = await transaction.get(productRef);
+    // Default to 'product' if itemType is not provided for backward compatibility with sales flow
+    const itemType = item.itemType || 'product';
+    const itemRef = getItemRef(companyId, item.productId, itemType);
+    const itemSnap = await transaction.get(itemRef);
 
-    if (productSnap.exists()) {
-      const productData = productSnap.data() as Product;
+    if (itemSnap.exists()) {
+      const itemData = itemSnap.data() as Product | Supply;
 
-      if (productData.composition && productData.composition.length > 0) {
-        // Product has a recipe, so decrement stock of its components
-        for (const component of productData.composition) {
+      // Handle composite products (only products can have composition)
+      if (itemType === 'product' && 'composition' in itemData && itemData.composition && itemData.composition.length > 0) {
+        for (const component of itemData.composition) {
           const componentRef = getItemRef(companyId, component.supplyId, 'supply');
           const componentSnap = await transaction.get(componentRef);
           if (componentSnap.exists() && (componentSnap.data() as Supply).stockTracking) {
@@ -140,12 +142,22 @@ export async function dispatchStock(
             });
           }
         }
-      } else if (productData.stockTracking) {
-        // Simple product, decrement its own stock
-        transaction.update(productRef, {
-          [`stock.${warehouseId}.physical`]: increment(-item.quantity),
-          [`stock.${warehouseId}.committed`]: increment(-item.quantity) // Also release the commitment
-        });
+        // If it's a composite product being sold, also release its own commitment
+        if (itemData.stockTracking) {
+           transaction.update(itemRef, {
+            [`stock.${warehouseId}.committed`]: increment(-item.quantity)
+          });
+        }
+      } else if (itemData.stockTracking) {
+        // Simple product or supply, decrement its own physical stock
+        const stockUpdate: { [key: string]: any } = {
+          [`stock.${warehouseId}.physical`]: increment(-item.quantity)
+        };
+        // If it's a product being sold, also release the commitment
+        if (itemType === 'product') {
+            stockUpdate[`stock.${warehouseId}.committed`] = increment(-item.quantity);
+        }
+        transaction.update(itemRef, stockUpdate);
       }
     }
   }
