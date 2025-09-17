@@ -154,7 +154,7 @@ export function usePurchases() {
               status: purchaseData.status,
               items,
               total,
-              notes: purchaseData.notes,
+              notes: purchaseData.notes || '',
             };
             
             if (purchaseData.status === 'received') {
@@ -224,6 +224,13 @@ export function usePurchases() {
             total,
             date: purchaseData.date ? Timestamp.fromDate(purchaseData.date) : oldData.date,
           };
+          
+          if (purchaseData.notes === undefined) {
+            updateData.notes = oldData.notes || '';
+          } else {
+            updateData.notes = purchaseData.notes;
+          }
+
 
           if (oldStatus === 'received') {
              await updateStock(transaction, oldData.items, oldData.warehouseId, 'subtract');
