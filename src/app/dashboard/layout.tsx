@@ -3,10 +3,7 @@
 'use client';
 import type { ReactNode } from "react";
 import React from 'react';
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
-import AppSidebar from "@/components/app-sidebar";
-import AppHeader from "@/components/app-header";
-import { CompanyProvider, useCompany } from "@/hooks/use-company";
+import { useCompany, CompanyProvider } from "@/hooks/use-company";
 import { Briefcase, Building, Loader2 } from "lucide-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -16,7 +13,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoggedInLayout } from "@/components/logged-in-layout";
 
 const companySetupSchema = z.object({
