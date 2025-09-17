@@ -1,9 +1,12 @@
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+
+"use client";
+
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { UserPlus, Building, KeyRound } from "lucide-react";
+import { UserPlus, Building, KeyRound, AlertTriangle } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -12,8 +15,45 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useCompany } from "@/hooks/use-company";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+
 
 export default function SettingsPage() {
+  const { resetCompanyData } = useCompany();
+  const [isResetting, setIsResetting] = useState(false);
+  const { toast } = useToast();
+
+  const handleReset = async () => {
+    setIsResetting(true);
+    const { error } = await resetCompanyData();
+    if (error) {
+      toast({
+        title: "Error al resetear",
+        description: "No se pudieron borrar los datos de la empresa.",
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "¡Empresa Reseteada!",
+        description: "Todos los datos transaccionales han sido eliminados.",
+      });
+    }
+    setIsResetting(false);
+  }
+
   return (
     <div className="flex-1 space-y-6">
        <div>
@@ -104,6 +144,39 @@ export default function SettingsPage() {
             <p className="text-sm text-muted-foreground">
                 La gestión de roles se realizará mediante Custom Claims en Firebase. Aquí podrías visualizar los permisos de cada rol.
             </p>
+        </CardContent>
+      </Card>
+
+       <Card className="border-destructive">
+        <CardHeader>
+            <div className="flex items-center gap-3 text-destructive">
+                <AlertTriangle className="h-6 w-6"/>
+                <CardTitle className="font-headline">Zona de Peligro</CardTitle>
+            </div>
+        </CardHeader>
+        <CardContent>
+            <p className="text-sm text-muted-foreground mb-4">
+                Estas acciones son irreversibles. Por favor, asegúrate de que sabes lo que estás haciendo.
+            </p>
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive">Resetear Datos de la Empresa</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Esta acción no se puede deshacer. Se borrarán permanentemente todos los datos de la empresa activa, incluyendo clientes, productos, ventas, compras y cualquier otro registro. Tu usuario y la configuración de la empresa se mantendrán.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleReset} disabled={isResetting}>
+                        {isResetting ? "Reseteando..." : "Sí, entiendo las consecuencias, borrar todo"}
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </CardContent>
       </Card>
     </div>

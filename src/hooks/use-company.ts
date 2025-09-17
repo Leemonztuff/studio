@@ -3,7 +3,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc, collection, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from './use-auth';
 
@@ -25,6 +25,7 @@ interface CompanyContextType {
     needsCompanySetup: boolean;
     setActiveCompany: (companyId: string) => void;
     createCompanyForUser: (companyName: string) => Promise<{error: any}>;
+    resetCompanyData: () => Promise<{error: any}>;
     loading: boolean;
 }
 
@@ -157,8 +158,40 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
     }, [user]);
 
+    const resetCompanyData = useCallback(async () => {
+        if (!activeCompany) return { error: "No active company selected" };
+
+        const collectionsToDelete = [
+            'clients', 'products', 'suppliers', 'carriers', 'covenants', 
+            'pricelists', 'warehouses', 'orders', 'proforma_invoices', 
+            'delivery_notes', 'invoices', 'receipts', 'purchases', 'expenses', 
+            'cash_flow_entries', 'treasury_accounts', 'work_orders', 
+            'production_batches'
+        ];
+
+        try {
+            for (const collectionName of collectionsToDelete) {
+                const collectionRef = collection(db, `companies/${activeCompany.id}/${collectionName}`);
+                const snapshot = await getDocs(collectionRef);
+                const batch = writeBatch(db);
+                snapshot.docs.forEach(doc => {
+                    batch.delete(doc.ref);
+                });
+                await batch.commit();
+                console.log(`Successfully deleted all documents from ${collectionName}.`);
+            }
+             // Reload to reflect changes across the app
+            window.location.reload();
+            return { error: null };
+        } catch (error: any) {
+             console.error("Error resetting company data:", error);
+            return { error };
+        }
+
+    }, [activeCompany]);
+
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, resetCompanyData, loading }}>
             {children}
         </CompanyContext.Provider>
     );
