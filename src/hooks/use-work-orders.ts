@@ -20,6 +20,8 @@ import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
+import type { ProductionStatus, ProductionBatchInput } from "./use-production-batches";
+
 
 interface WorkOrderItem {
   itemId: string;
@@ -146,6 +148,8 @@ export function useWorkOrders() {
                 itemName: await getItemName(formData.resultingProduct.itemId, formData.resultingProduct.itemType),
             };
             
+            const newWorkOrderRef = doc(getWorkOrdersCollection());
+
             const newWorkOrder: Omit<WorkOrder, 'id'> = {
                 workOrderNumber,
                 description: formData.description,
@@ -159,13 +163,23 @@ export function useWorkOrders() {
                 createdAt: serverTimestamp() as Timestamp,
             };
             
-            const newWorkOrderRef = doc(getWorkOrdersCollection());
             transaction.set(newWorkOrderRef, newWorkOrder);
+
+            // Create the corresponding production batch
+            const newBatchRef = doc(collection(db, `companies/${activeCompany.id}/production_batches`));
+            const newBatchData: ProductionBatchInput = {
+                batchNumber: workOrderNumber,
+                productName: resultingProduct.itemName,
+                quantity: resultingProduct.quantity,
+                status: "pending",
+                workOrderId: newWorkOrderRef.id,
+            };
+             transaction.set(newBatchRef, {...newBatchData, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
         });
 
         toast({
             title: "Orden de Trabajo Creada",
-            description: "La nueva orden de trabajo ha sido registrada.",
+            description: "La nueva orden de trabajo y su lote de producción han sido registrados.",
         });
 
       } catch (error: any) {
@@ -191,13 +205,26 @@ export function useWorkOrders() {
                 const oldStatus = workOrder.status;
 
                 if (oldStatus === newStatus) return;
+                
+                // Find the associated production batch
+                const batchesCollectionRef = collection(db, `companies/${activeCompany.id}/production_batches`);
+                const q = query(batchesCollectionRef, where("workOrderId", "==", workOrderId), limit(1));
+                const batchSnapshot = await getDocs(q);
+
+                let batchRef: any = null;
+                if (!batchSnapshot.empty) {
+                    batchRef = batchSnapshot.docs[0].ref;
+                }
 
                 if (oldStatus === 'pending' && newStatus === 'in_process') {
                     await updateStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId, 'subtract');
                 } else if (oldStatus === 'in_process' && newStatus === 'completed') {
                     await updateStock(transaction, activeCompany.id, [workOrder.resultingProduct], workOrder.destinationWarehouseId, 'add');
                 } else {
-                    throw new Error(`Transición de estado no válida de ${oldStatus} a ${newStatus}.`);
+                    // Allow cancellation from pending or in_process
+                    if (newStatus !== 'cancelled') {
+                      throw new Error(`Transición de estado no válida de ${oldStatus} a ${newStatus}.`);
+                    }
                 }
 
                 const updateData: any = { status: newStatus };
@@ -206,6 +233,11 @@ export function useWorkOrders() {
                 }
 
                 transaction.update(workOrderRef, updateData);
+
+                if (batchRef) {
+                  transaction.update(batchRef, { status: newStatus, updatedAt: serverTimestamp() });
+                }
+
             });
             
             toast({

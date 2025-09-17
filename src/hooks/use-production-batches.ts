@@ -1,26 +1,25 @@
 
 "use client";
 
-import { Timestamp } from "firebase/firestore";
+import { Timestamp, where } from "firebase/firestore";
 import { useCollection } from "./use-collection";
 
 export const PRODUCTION_STATUSES = {
-  WAREHOUSE_RAW: "Materia Prima en Depósito",
-  OUT_TO_PRINTING: "Enviado a Serigrafía",
-  WAREHOUSE_PRINTED: "Serigrafiado en Depósito",
-  OUT_TO_LAB: "Enviado a Laboratorio",
-  WAREHOUSE_FINISHED: "Producto Terminado",
+  pending: "Pendiente",
+  in_process: "En Proceso",
+  completed: "Completada",
+  cancelled: "Anulada",
 };
 
 export type ProductionStatus = keyof typeof PRODUCTION_STATUSES;
 
 export interface ProductionBatch {
   id: string;
-  batchNumber: string;
+  batchNumber: string; // Corresponds to workOrderNumber
   productName: string;
   quantity: number;
   status: ProductionStatus;
-  currentWorkOrderId?: string;
+  workOrderId?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

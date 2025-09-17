@@ -2,16 +2,15 @@
 "use client";
 
 import { useProductionBatches, PRODUCTION_STATUSES, ProductionStatus, ProductionBatch } from "@/hooks/use-production-batches";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Package, Truck, Droplet, CheckCircle } from "lucide-react";
+import { Play, Rocket, CheckCircle, Ban } from "lucide-react";
 
 const statusConfig: Record<ProductionStatus, { title: string; icon: React.ElementType }> = {
-  WAREHOUSE_RAW: { title: "Materia Prima", icon: Package },
-  OUT_TO_PRINTING: { title: "En Serigrafía", icon: Truck },
-  WAREHOUSE_PRINTED: { title: "Serigrafiado", icon: Package },
-  OUT_TO_LAB: { title: "En Laboratorio", icon: Droplet },
-  WAREHOUSE_FINISHED: { title: "Terminado", icon: CheckCircle },
+  pending: { title: "Pendiente", icon: Play },
+  in_process: { title: "En Proceso", icon: Rocket },
+  completed: { title: "Completada", icon: CheckCircle },
+  cancelled: { title: "Anulada", icon: Ban },
 };
 
 const ProductionBatchCard = ({ batch }: { batch: ProductionBatch }) => (
@@ -28,14 +27,15 @@ export function ProductionPipeline() {
   const { batches, loading } = useProductionBatches();
 
   const groupedBatches = batches.reduce((acc, batch) => {
-    (acc[batch.status] = acc[batch.status] || []).push(batch);
+    const status = batch.status || 'pending';
+    (acc[status] = acc[status] || []).push(batch);
     return acc;
   }, {} as Record<ProductionStatus, ProductionBatch[]>);
 
   if (loading) {
       return (
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              {Object.keys(PRODUCTION_STATUSES).map(status => (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {Object.keys(statusConfig).map(status => (
                   <div key={status} className="p-2 rounded-lg bg-muted/50">
                       <Skeleton className="h-6 w-3/4 mb-4" />
                       <Skeleton className="h-20 w-full mb-2" />
@@ -47,8 +47,8 @@ export function ProductionPipeline() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-start">
-      {(Object.keys(PRODUCTION_STATUSES) as ProductionStatus[]).map(status => {
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
+      {(Object.keys(statusConfig) as ProductionStatus[]).map(status => {
         const config = statusConfig[status];
         const Icon = config.icon;
         return (
