@@ -6,7 +6,6 @@ import {
   Timestamp,
   doc,
   getDoc,
-  writeBatch,
   increment,
   runTransaction,
   Transaction,
@@ -16,6 +15,8 @@ import {
   orderBy,
   limit,
   getDocs,
+  where,
+  serverTimestamp
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -36,16 +37,19 @@ export interface Purchase {
   supplierId: string;
   supplierName: string;
   warehouseId: string; // Warehouse to receive the stock
+  treasuryAccountId: string; // Account the payment comes from
   date: Timestamp;
   status: "pending" | "received" | "cancelled";
   items: PurchaseItem[];
   total: number;
   notes?: string;
+  createdAt: Timestamp;
 }
 
 export type PurchaseFormValues = {
   supplierId: string;
   warehouseId: string;
+  treasuryAccountId: string;
   date: Date;
   items: {
     itemId: string;
@@ -69,16 +73,15 @@ export function usePurchases() {
   const {
     data: purchases,
     loading,
-    addItem,
-    updateItem,
-    deleteItem,
+    error,
   } = useCollection<Purchase>("purchases");
   const { toast } = useToast();
 
-  const getPurchasesCollection = useCallback(() => {
+   const getCollection = useCallback((collectionName: string) => {
     if (!activeCompany) throw new Error("No active company found");
-    return collection(db, `companies/${activeCompany.id}/purchases`);
+    return collection(db, `companies/${activeCompany.id}/${collectionName}`);
   }, [activeCompany]);
+
 
   const updateStock = async (
     transactionOrBatch: Transaction | WriteBatch,
@@ -105,7 +108,7 @@ export function usePurchases() {
   };
 
   const generatePurchaseNumber = async (): Promise<string> => {
-    const purchasesCollectionRef = getPurchasesCollection();
+    const purchasesCollectionRef = getCollection("purchases");
     const q = query(purchasesCollectionRef, orderBy("purchaseNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
     if (querySnapshot.empty) {
@@ -145,11 +148,14 @@ export function usePurchases() {
 
             const items = await Promise.all(itemsPromises);
 
+            const newPurchaseRef = doc(getCollection("purchases"));
+
             const newPurchase: Omit<Purchase, 'id' | 'createdAt'> = {
               purchaseNumber,
               supplierId: purchaseData.supplierId,
               supplierName,
               warehouseId: purchaseData.warehouseId,
+              treasuryAccountId: purchaseData.treasuryAccountId,
               date: Timestamp.fromDate(purchaseData.date),
               status: purchaseData.status,
               items,
@@ -157,12 +163,32 @@ export function usePurchases() {
               notes: purchaseData.notes || '',
             };
             
+            // 1. Update stock if received
             if (purchaseData.status === 'received') {
               await updateStock(transaction, items, purchaseData.warehouseId, 'add');
             }
             
-            const newPurchaseRef = doc(getPurchasesCollection());
-            transaction.set(newPurchaseRef, { ...newPurchase, createdAt: Timestamp.now() });
+            // 2. Create cash flow entry and update treasury account
+            const cashFlowRef = doc(getCollection("cash_flow_entries"));
+            const accountRef = doc(getCollection("treasury_accounts"), purchaseData.treasuryAccountId);
+            
+            transaction.set(cashFlowRef, {
+                date: Timestamp.fromDate(purchaseData.date),
+                type: "expense",
+                amount: total,
+                treasuryAccountId: purchaseData.treasuryAccountId,
+                description: `Compra N° ${purchaseNumber} a ${supplierName}`,
+                relatedDocumentId: newPurchaseRef.id,
+                relatedDocumentType: "purchase",
+                createdAt: serverTimestamp(),
+            });
+
+            transaction.update(accountRef, {
+                currentBalance: increment(-total)
+            });
+
+            // 3. Create the purchase document
+            transaction.set(newPurchaseRef, { ...newPurchase, createdAt: serverTimestamp() });
         });
 
          toast({
@@ -170,17 +196,17 @@ export function usePurchases() {
           description: "La compra se ha registrado correctamente.",
         });
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error adding purchase: ", error);
         toast({
           title: "Error al crear la compra",
-          description: "Hubo un problema al guardar los datos.",
+          description: error.message || "Hubo un problema al guardar los datos.",
           variant: "destructive",
         });
         throw error;
       }
     },
-    [activeCompany, toast, getPurchasesCollection]
+    [activeCompany, toast, getCollection]
   );
 
   const updatePurchase = useCallback(
@@ -189,7 +215,7 @@ export function usePurchases() {
 
       try {
         await runTransaction(db, async (transaction) => {
-          const purchaseRef = doc(getPurchasesCollection(), purchaseId);
+          const purchaseRef = doc(getCollection("purchases"), purchaseId);
           const purchaseSnap = await transaction.get(purchaseRef);
           if (!purchaseSnap.exists()) throw new Error("Purchase not found.");
 
@@ -197,7 +223,21 @@ export function usePurchases() {
           const oldStatus = oldData.status;
           const newStatus = purchaseData.status || oldStatus;
           const newWarehouseId = purchaseData.warehouseId || oldData.warehouseId;
+          const newTreasuryAccountId = purchaseData.treasuryAccountId || oldData.treasuryAccountId;
 
+          // Revert old transaction
+          if (oldStatus === 'received') {
+             await updateStock(transaction, oldData.items, oldData.warehouseId, 'subtract');
+          }
+          const oldAccountRef = doc(getCollection("treasury_accounts"), oldData.treasuryAccountId);
+          transaction.update(oldAccountRef, { currentBalance: increment(oldData.total) });
+
+          // Find and prepare to update cash flow entry
+          const cashFlowQuery = query(getCollection("cash_flow_entries"), where("relatedDocumentId", "==", purchaseId), limit(1));
+          const cashFlowSnapshot = await getDocs(cashFlowQuery);
+          const cashFlowDoc = cashFlowSnapshot.docs[0];
+
+          // Prepare new data
           const supplierId = purchaseData.supplierId || oldData.supplierId;
           const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, supplierId);
           const supplierSnap = await transaction.get(supplierRef);
@@ -225,18 +265,23 @@ export function usePurchases() {
             date: purchaseData.date ? Timestamp.fromDate(purchaseData.date) : oldData.date,
           };
           
-          if (purchaseData.notes === undefined) {
-            updateData.notes = oldData.notes || '';
-          } else {
-            updateData.notes = purchaseData.notes;
-          }
+          if (purchaseData.notes === undefined) updateData.notes = oldData.notes || '';
+          else updateData.notes = purchaseData.notes;
 
-
-          if (oldStatus === 'received') {
-             await updateStock(transaction, oldData.items, oldData.warehouseId, 'subtract');
-          }
+          // Apply new transaction
           if (newStatus === 'received') {
             await updateStock(transaction, items, newWarehouseId, 'add');
+          }
+          const newAccountRef = doc(getCollection("treasury_accounts"), newTreasuryAccountId);
+          transaction.update(newAccountRef, { currentBalance: increment(-total) });
+
+          if (cashFlowDoc) {
+             transaction.update(cashFlowDoc.ref, {
+                date: updateData.date,
+                amount: total,
+                treasuryAccountId: newTreasuryAccountId,
+                description: `Compra N° ${oldData.purchaseNumber} a ${supplierName}`,
+            });
           }
 
           transaction.update(purchaseRef, updateData);
@@ -247,30 +292,41 @@ export function usePurchases() {
           description: "La compra se ha actualizado correctamente.",
         });
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error updating purchase: ", error);
         toast({
           title: "Error al actualizar",
-          description: "Hubo un problema al modificar la compra.",
+          description: error.message || "Hubo un problema al modificar la compra.",
           variant: "destructive",
         });
         throw error;
       }
     },
-    [activeCompany, toast, getPurchasesCollection]
+    [activeCompany, toast, getCollection]
   );
 
   const deletePurchase = useCallback(
     async (purchaseId: string) => {
+      if (!activeCompany) throw new Error("No active company found");
       try {
         await runTransaction(db, async (transaction) => {
-            const purchaseRef = doc(getPurchasesCollection(), purchaseId);
+            const purchaseRef = doc(getCollection("purchases"), purchaseId);
             const purchaseSnap = await transaction.get(purchaseRef);
             if (!purchaseSnap.exists()) throw new Error("Compra no encontrada.");
 
             const purchase = purchaseSnap.data() as Purchase;
+            
+            // Revert changes
             if (purchase.status === 'received') {
               await updateStock(transaction, purchase.items, purchase.warehouseId, 'subtract');
+            }
+            const accountRef = doc(getCollection("treasury_accounts"), purchase.treasuryAccountId);
+            transaction.update(accountRef, { currentBalance: increment(purchase.total) });
+
+            const cashFlowQuery = query(getCollection("cash_flow_entries"), where("relatedDocumentId", "==", purchaseId), limit(1));
+            const cashFlowSnapshot = await getDocs(cashFlowQuery);
+            if(!cashFlowSnapshot.empty) {
+                transaction.delete(cashFlowSnapshot.docs[0].ref);
             }
 
             transaction.delete(purchaseRef);
@@ -279,18 +335,18 @@ export function usePurchases() {
           title: "Elemento Eliminado",
           description: "La compra ha sido eliminada correctamente.",
         });
-      } catch (error) {
+      } catch (error: any) {
         console.error("Error deleting purchase: ", error);
         toast({
           title: "Error al eliminar",
-          description: "Hubo un problema al eliminar la compra.",
+          description: error.message || "Hubo un problema al eliminar la compra.",
           variant: "destructive",
         });
         throw error;
       }
     },
-    [activeCompany, toast, getPurchasesCollection]
+    [activeCompany, toast, getCollection]
   );
 
-  return { purchases, loading, addPurchase, updatePurchase, deletePurchase };
+  return { purchases, loading, error, addPurchase, updatePurchase, deletePurchase };
 }

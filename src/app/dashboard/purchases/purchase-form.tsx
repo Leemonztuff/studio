@@ -31,10 +31,12 @@ import {
 import { Purchase } from "@/hooks/use-purchases";
 import React from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 
 export const purchaseSchema = z.object({
   supplierId: z.string().min(1, "Debes seleccionar un proveedor."),
   warehouseId: z.string().min(1, "Debes seleccionar un almacén de destino."),
+  treasuryAccountId: z.string().min(1, "Debes seleccionar una cuenta de origen."),
   date: z.date({ required_error: "La fecha es obligatoria." }),
   items: z.array(z.object({
     itemId: z.string().min(1, "Selecciona un ítem."),
@@ -59,6 +61,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
   const { products, loading: loadingProducts } = useProducts();
   const { supplies, loading: loadingSuppliesItems } = useSupplies();
   const { warehouses, addWarehouse, loading: loadingWarehouses } = useWarehouses();
+  const { accounts, loading: loadingAccounts } = useTreasuryAccounts();
   const { toast } = useToast();
   
   const form = useForm<PurchaseFormValues>({
@@ -72,6 +75,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
         items: [{ itemId: "", itemType: 'supply', quantity: 1, unitCost: 0 }],
         status: "pending",
         warehouseId: warehouses.find(w => w.isDefault)?.id || "",
+        treasuryAccountId: accounts.find(a => a.isDefault)?.id || "",
         notes: "",
     },
   });
@@ -89,6 +93,8 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
   ], [supplies, products]);
 
   const warehouseOptions: ComboboxOption[] = warehouses.map(w => ({ value: w.id, label: w.name }));
+  const accountOptions: ComboboxOption[] = accounts.map(acc => ({ value: acc.id, label: acc.name }));
+
 
   const setItemTypeAndCost = (value: string, index: number) => {
       const supply = supplies.find(s => s.id === value);
@@ -244,7 +250,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
           </Button>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
              <FormField
                 control={form.control}
                 name="warehouseId"
@@ -269,27 +275,49 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
             />
             <FormField
                 control={form.control}
-                name="status"
+                name="treasuryAccountId"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Estado</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormLabel>Cuenta de Origen del Pago</FormLabel>
                         <FormControl>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un estado" />
-                        </SelectTrigger>
+                           <Combobox
+                                options={accountOptions}
+                                value={field.value}
+                                onChange={field.onChange}
+                                placeholder="Seleccionar cuenta..."
+                                searchPlaceholder="Buscar cuenta..."
+                                emptyText={loadingAccounts ? "Cargando..." : "No hay cuentas de tesorería."}
+                            />
                         </FormControl>
-                        <SelectContent>
-                        <SelectItem value="pending">Pendiente</SelectItem>
-                        <SelectItem value="received">Recibida</SelectItem>
-                        <SelectItem value="cancelled">Anulada</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <FormMessage />
+                        <FormMessage />
                     </FormItem>
                 )}
             />
         </div>
+        
+        <FormField
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Estado de la Compra</FormLabel>
+                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Selecciona un estado" />
+                    </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                    <SelectItem value="pending">Pendiente de Recibir</SelectItem>
+                    <SelectItem value="received">Recibida</SelectItem>
+                    <SelectItem value="cancelled">Anulada</SelectItem>
+                    </SelectContent>
+                </Select>
+                <FormMessage />
+                </FormItem>
+            )}
+        />
+
 
         <FormField
           control={form.control}
