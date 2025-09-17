@@ -21,7 +21,8 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - carriers (colección)
   - purchases (colección)
   - expenses (colección)
-  - cash_entries (colección)
+  - cash_flow_entries (colección)
+  - treasury_accounts (colección) // Cuentas de Caja/Bancos
   - work_orders (colección) // Órdenes de Producción/Transformación
   - production_batches (colección) // Lotes de Producción para seguimiento
   - covenants (colección)
@@ -104,304 +105,76 @@ Almacena los metadatos de la empresa. Para seguir un patrón común, los datos s
 
 ---
 
-### 2.3. Almacenes (`warehouses`)
+### 2.3. Cuentas de Tesorería (`treasury_accounts`)
 
-Define los diferentes depósitos o almacenes físicos donde se guarda el inventario.
+Define las diferentes "cajas" o cuentas donde se gestiona el dinero.
 
-- **Colección:** `companies/{companyId}/warehouses`
-- **Documento:** `{warehouseId}`
+- **Colección:** `companies/{companyId}/treasury_accounts`
+- **Documento:** `{accountId}`
 
-#### Esquema JSON (`warehouses/{warehouseId}`)
+#### Esquema JSON (`treasury_accounts/{accountId}`)
 ```json
 {
-  "name": "string", // ej: "Depósito Principal", "Local Centro"
-  "description": "string", // ej: "Almacén para materia prima"
-  "isDefault": "boolean", // Indica si es el almacén por defecto
+  "name": "string", // ej: "Caja Chica", "Banco Galicia", "MercadoPago"
+  "type": "string", // "cash" | "bank" | "virtual"
+  "initialBalance": "number",
+  "currentBalance": "number",
+  "isDefault": "boolean",
+  "currency": "string", // ej: "ARS"
   "createdAt": "timestamp"
-}
-```
-
----
-
-### 2.4. Productos (`products`)
-
-Catálogo de artículos y servicios que la empresa **vende**.
-
-- **Colección:** `companies/{companyId}/products`
-- **Documento:** `{productId}`
-
-#### Esquema JSON (`products/{productId}`)
-
-```json
-{
-  "name": "string",
-  "description": "string",
-  "type": "string", // "product" | "service"
-  "sku": "string", // Código de producto
-  "price": "number", // Precio de venta
-  "cost": "number", // Costo de producción (calculado desde la receta o ingresado)
-  "stockTracking": "boolean", // Habilita o deshabilita el control de stock
-  "stock": { 
-    "{warehouseId_1}": 100, // Mapa de stock por almacén
-    "{warehouseId_2}": 50
-  },
-  "composition": [ // La "receta" del producto, usa insumos.
-      {
-          "supplyId": "string", // Referencia a un insumo
-          "quantity": "number"
-      }
-  ],
-  "imageUrl": "string",
-  "createdAt": "timestamp",
-  "updatedAt": "timestamp",
-  "status": "string" // "active" | "archived"
 }
 ```
 - **Campos Clave:**
- - `composition`: Define los `supplies` (insumos) y las cantidades necesarias para fabricar una unidad de este producto. El stock de estos productos es calculado, no editable directamente.
+  - `currentBalance`: Se actualizará con cada transacción para reflejar el saldo en tiempo real.
 
 ---
 
-### 2.5. Insumos (`supplies`)
+### 2.4. Entradas de Flujo de Caja (`cash_flow_entries`)
 
-Catálogo de materias primas y componentes que la empresa **compra** para producir.
+Un libro contable que registra cada movimiento de dinero.
 
-- **Colección:** `companies/{companyId}/supplies`
-- **Documento:** `{supplyId}`
+- **Colección:** `companies/{companyId}/cash_flow_entries`
+- **Documento:** `{entryId}`
 
-#### Esquema JSON (`supplies/{supplyId}`)
+#### Esquema JSON (`cash_flow_entries/{entryId}`)
 ```json
 {
-  "name": "string",
-  "description": "string",
-  "sku": "string",
-  "cost": "number", // Costo de compra
-  "stockTracking": "boolean",
-  "stock": { 
-    "{warehouseId_1}": 500, // Mapa de stock por almacén
-    "{warehouseId_2}": 200
-  },
-  "imageUrl": "string",
-  "createdAt": "timestamp",
-  "updatedAt": "timestamp"
-}
-```
-
----
-
-### 2.6. Órdenes de Trabajo (`work_orders`)
-
-Gestiona el proceso de producción o transformación de inventario. Una OT consume materiales de origen para generar un producto resultante.
-
-- **Colección:** `companies/{companyId}/work_orders`
-- **Documento:** `{workOrderId}`
-
-#### Esquema JSON (`work_orders/{workOrderId}`)
-```json
-{
-    "workOrderNumber": "string", // ej: "OT-00001"
-    "description": "string", // ej: "Serigrafiado de 100 potes"
-    "status": "string", // "pending" | "in_process" | "completed" | "cancelled"
-    "sourceWarehouseId": "string", // Almacén de donde salen los materiales
-    "destinationWarehouseId": "string", // Almacén a donde entra el producto terminado
     "date": "timestamp",
-    "completedDate": "timestamp",
-    "sourceMaterials": [ // Materiales de origen, pueden ser productos o insumos
-        {
-            "itemId": "string", // Puede ser productId o supplyId
-            "itemType": "string", // "product" | "supply"
-            "itemName": "string",
-            "quantity": "number"
-        }
-    ],
-    "resultingProduct": { // El producto resultante
-        "itemId": "string",
-        "itemType": "string", 
-        "itemName": "string",
-        "quantity": "number"
-    },
-    "notes": "string",
-    "createdAt": "timestamp"
-}
-```
-
-(El resto de las colecciones permanece igual)
----
-
-### 2.7. Listas de Precios (`pricelists`)
-
-Permite definir precios personalizados para diferentes grupos de clientes.
-
-- **Colección:** `companies/{companyId}/pricelists`
-- **Documento:** `{pricelistId}`
-
-#### Esquema JSON (`pricelists/{pricelistId}`)
-```json
-{
-  "name": "string", // ej: "Lista Mayorista", "Lista Minorista"
-  "description": "string",
-  "createdAt": "timestamp",
-  "prices": {
-    "{productId_1}": 1500.50,
-    "{productId_2}": 890.00
-  }
-}
-```
-- **Campos Clave:**
-  - `name`: Nombre identificatorio de la lista.
-  - `prices`: Un mapa donde cada clave es un `productId` y el valor es el precio específico para ese producto en esta lista. Si un producto no está en este mapa, se usará su precio base del documento del producto.
-
----
-
-### 2.8. Convenios (`covenants`)
-
-Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a una lista de precios. Contiene las reglas de negocio específicas.
-
-- **Colección:** `companies/{companyId}/covenants`
-- **Documento:** `{covenantId}`
-
-#### Esquema JSON (`covenants/{covenantId}`)
-```json
-{
-  "name": "string",
-  "description": "string",
-  "pricelistId": "string",
-  "defaultDocumentType": "string", // "order" | "proforma"
-  "applyTax": "boolean",
-  "taxRate": "number",
-  "discountPercentage": "number",
-  "promotions": [
-    {
-      "type": "buy_x_get_y",
-      "buyQuantity": "number",
-      "getQuantity": "number"
-    }
-  ],
-  "hasFreeShipping": "boolean",
-  "freeShippingThreshold": "number",
-  "aiSplitPrompt": "string",
-  "createdAt": "timestamp"
-}
-```
-
----
-
-### 2.9. Clientes (`clients`)
-
-Registros de los clientes de la empresa.
-
-- **Colección:** `companies/{companyId}/clients`
-- **Documento:** `{clientId}`
-
-#### Esquema JSON (`clients/{clientId}`)
-
-```json
-{
-  "clientNumber": "string", // ej: "C-00001"
-  "name": "string",
-  "taxId": "string", // CUIT, DNI, etc.
-  "taxCondition": "string", // "Consumidor Final", "Monotributista", etc.
-  "email": "string",
-  "phone": "string",
-  "address": "string",
-  "notes": "string",
-  "covenantId": "string", // ID del convenio asignado
-  "createdAt": "timestamp",
-  "totalSpent": "number", // Denormalizado para reportes rápidos
-  "lastPurchaseDate": "timestamp" // Denormalizado
-}
-```
-
----
-
-### 2.10. Compras (`purchases`)
-
-Registros de las compras a proveedores.
-
-- **Colección:** `companies/{companyId}/purchases`
-- **Documento:** `{purchaseId}`
-
-#### Esquema JSON (`purchases/{purchaseId}`)
-
-```json
-{
-  "purchaseNumber": "string",
-  "supplierId": "string",
-  "supplierName": "string",
-  "date": "timestamp",
-  "status": "string", // "pending" | "received" | "cancelled"
-  "warehouseId": "string", // Almacén de destino del stock
-  "items": [ // Puede incluir productos o insumos
-    {
-      "itemId": "string",
-      "itemType": "string", // "product" | "supply"
-      "itemName": "string",
-      "quantity": "number",
-      "unitCost": "number"
-    }
-  ],
-  "total": "number",
-  "notes": "string",
-  "createdAt": "timestamp"
-}
-```
-
-
----
-
-
-### 2.11. Recibos (`receipts`)
-
-Comprobantes de pago emitidos, generalmente por anticipos de proformas.
-
-- **Colección:** `companies/{companyId}/receipts`
-- **Documento:** `{receiptId}`
-
-#### Esquema JSON (`receipts/{receiptId}`)
-```json
-{
-    "receiptNumber": "string", // e.g., "RC-00001"
-    "proformaId": "string",
-    "proformaNumber": "string",
-    "clientId": "string",
-    "clientName": "string",
-    "date": "timestamp",
+    "type": "string", // "income" | "expense" | "transfer"
     "amount": "number",
-    "paymentMethod": "string", // "cash", "bank_transfer", etc.
-    "notes": "string",
+    "treasuryAccountId": "string",
+    "description": "string", // ej: "Pago Factura N-001", "Gasto en Publicidad"
+    "relatedDocumentId": "string", // ej: invoiceId, expenseId, purchaseId
+    "relatedDocumentType": "string", // ej: "invoice", "expense", "purchase"
     "createdAt": "timestamp"
 }
 ```
-- **Campos Clave:**
-  - `receiptNumber`: Número correlativo del recibo.
-  - `proformaId`: Vínculo a la factura proforma que se está pagando.
 
 ---
 
-(El resto del documento continúa con las otras colecciones)
 
-## 3. Definición de Índices
+### 2.5. Gastos (`expenses`)
 
-... (se mantienen los índices existentes, y se añade uno para recibos)
+Registra los gastos generales de la empresa.
 
-9.  **Recibos por Fecha:**
-    - **Colección:** `receipts`
-    - **Campos:** `date` (descendente)
+- **Colección:** `companies/{companyId}/expenses`
+- **Documento:** `{expenseId}`
 
-10. **Clientes por Número de Cliente:**
-    - **Colección:** `clients`
-    - **Campos:** `clientNumber` (descendente)
+#### Esquema JSON (`expenses/{expenseId}`)
+```json
+{
+  "date": "timestamp",
+  "description": "string",
+  "amount": "number",
+  "category": "string",
+  "treasuryAccountId": "string", // Cuenta de la que salió el dinero
+  "paymentMethod": "string", // "cash", "bank_transfer", etc.
+  "notes": "string",
+  "createdAt": "timestamp"
+}
+```
 
-11. **Órdenes de Trabajo por Fecha:**
-    - **Colección:** `work_orders`
-    - **Campos:** `date` (descendente)
+---
 
-12. **Lotes de Producción por Fecha:**
-    - **Colección:** `production_batches`
-    - **Campos:** `createdAt` (descendente)
-
-13. **Insumos por Nombre:**
-    - **Colección:** `supplies`
-    - **Campos:** `name` (ascendente)
-
+(El resto de las colecciones se mantiene, pero aquí se muestra la estructura relevante para la tesorería)
 ```

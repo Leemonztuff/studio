@@ -26,7 +26,8 @@ import {
   Wallet,
   Factory,
   Columns3,
-  FlaskConical
+  FlaskConical,
+  Landmark,
 } from 'lucide-react';
 
 import {
@@ -59,6 +60,14 @@ const salesGroup = {
     { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
     { href: '/dashboard/receipts', label: 'Recibos', icon: ClipboardCheck },
   ]
+};
+
+const treasuryGroup = {
+    label: 'Tesorería',
+    icon: Landmark,
+    items: [
+        { href: '/dashboard/treasury', label: 'Cuentas y Movimientos', icon: Wallet },
+    ]
 };
 
 const productionGroup = {
@@ -166,6 +175,9 @@ export default function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
+          <SidebarMenuItem>
+            <NavGroup group={treasuryGroup} pathname={pathname} />
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <NavGroup group={salesGroup} pathname={pathname} />
           </SidebarMenuItem>

@@ -25,6 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 
 
 export const expenseSchema = z.object({
@@ -32,6 +34,7 @@ export const expenseSchema = z.object({
   description: z.string().min(3, "La descripción es obligatoria."),
   amount: z.coerce.number().min(0.01, "El monto debe ser mayor a cero."),
   category: z.string().min(1, "La categoría es obligatoria."),
+  treasuryAccountId: z.string().min(1, "Debes seleccionar una cuenta de origen."),
   paymentMethod: z.enum(["cash", "bank_transfer", "credit_card", "other"]),
   notes: z.string().optional(),
 });
@@ -59,6 +62,8 @@ const expenseCategories = [
 
 
 export function ExpenseForm({ onSubmit, defaultValues, isSaving }: ExpenseFormProps) {
+  const { accounts, loading: loadingAccounts } = useTreasuryAccounts();
+
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
     defaultValues: defaultValues ? {
@@ -70,10 +75,17 @@ export function ExpenseForm({ onSubmit, defaultValues, isSaving }: ExpenseFormPr
       description: "",
       amount: 0,
       category: "",
+      treasuryAccountId: accounts.find(acc => acc.isDefault)?.id || "",
       paymentMethod: "cash",
       notes: "",
     },
   });
+
+  const accountOptions: ComboboxOption[] = accounts.map(acc => ({
+    value: acc.id,
+    label: acc.name,
+  }));
+
 
   return (
     <Form {...form}>
@@ -143,24 +155,21 @@ export function ExpenseForm({ onSubmit, defaultValues, isSaving }: ExpenseFormPr
             />
             <FormField
                 control={form.control}
-                name="paymentMethod"
+                name="treasuryAccountId"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Método de Pago</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un método" />
-                        </SelectTrigger>
+                        <FormLabel>Cuenta de Origen</FormLabel>
+                         <FormControl>
+                            <Combobox
+                                options={accountOptions}
+                                value={field.value}
+                                onChange={field.onChange}
+                                placeholder="Seleccionar cuenta..."
+                                searchPlaceholder="Buscar cuenta..."
+                                emptyText={loadingAccounts ? "Cargando..." : "No hay cuentas."}
+                            />
                         </FormControl>
-                        <SelectContent>
-                        <SelectItem value="cash">Efectivo</SelectItem>
-                        <SelectItem value="bank_transfer">Transferencia</SelectItem>
-                        <SelectItem value="credit_card">Tarjeta de Crédito</SelectItem>
-                        <SelectItem value="other">Otro</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <FormMessage />
+                        <FormMessage />
                     </FormItem>
                 )}
             />
