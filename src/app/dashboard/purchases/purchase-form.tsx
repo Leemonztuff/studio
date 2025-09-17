@@ -55,7 +55,7 @@ interface PurchaseFormProps {
 export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseFormProps) {
   const { suppliers, addSupplier, loading: loadingSuppliers } = useSuppliers();
   const { products, loading: loadingProducts } = useProducts();
-  const { supplies, loading: loadingSupplies } = useSupplies();
+  const { supplies, loading: loadingSuppliesItems } = useSupplies();
   const { warehouses, addWarehouse, loading: loadingWarehouses } = useWarehouses();
   const { toast } = useToast();
   
@@ -181,7 +181,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                                     }}
                                     placeholder="Seleccionar producto o insumo..."
                                     searchPlaceholder="Buscar ítem..."
-                                    emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
+                                    emptyText={loadingProducts || loadingSuppliesItems ? "Cargando..." : "No hay ítems."}
                                 />
                             </FormControl>
                             <FormMessage />
@@ -254,7 +254,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                                 onChange={field.onChange}
                                 placeholder="Seleccionar almacén..."
                                 searchPlaceholder="Buscar almacén..."
-                                emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes creados."}
+                                emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes creados. Puedes crear uno."}
                                 onAddNew={handleAddNewWarehouse}
                                 addNewLabel="Añadir almacén"
                             />

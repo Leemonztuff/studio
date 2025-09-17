@@ -61,6 +61,11 @@ export function Combobox({
     }
   }
 
+  // Determine if the "Add New" button should be shown.
+  // It should appear if a search term is entered and doesn't match any option,
+  // or if the options list is empty and the user starts typing.
+  const showAddNew = onAddNew && searchTerm;
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -85,8 +90,8 @@ export function Combobox({
             <CommandEmpty>
                 <div className="text-center text-sm p-4 text-muted-foreground">
                     {emptyText}
-                    {onAddNew && searchTerm && (
-                        <Button variant="link" onClick={handleAddNew} className="text-sm p-1 h-auto">
+                    {showAddNew && (
+                        <Button variant="link" onClick={handleAddNew} className="text-sm p-1 h-auto mt-2">
                             <PlusCircle className="mr-2 h-4 w-4" />
                             {addNewLabel} "{searchTerm}"
                         </Button>
@@ -97,9 +102,9 @@ export function Combobox({
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
-                  onSelect={(currentValue) => {
-                    onChange(currentValue === value ? "" : currentValue)
+                  value={option.label} // Search by label
+                  onSelect={() => {
+                    onChange(option.value === value ? "" : option.value)
                     setOpen(false)
                   }}
                 >
