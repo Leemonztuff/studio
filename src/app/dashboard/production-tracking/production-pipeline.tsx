@@ -2,9 +2,19 @@
 "use client";
 
 import { useProductionBatches, PRODUCTION_STATUSES, ProductionStatus, ProductionBatch } from "@/hooks/use-production-batches";
+import { useWorkOrders } from "@/hooks/use-work-orders";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Play, Rocket, CheckCircle, Ban } from "lucide-react";
+import { Play, Rocket, CheckCircle, Ban, MoreHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 const statusConfig: Record<ProductionStatus, { title: string; icon: React.ElementType }> = {
   pending: { title: "Pendiente", icon: Play },
@@ -13,15 +23,58 @@ const statusConfig: Record<ProductionStatus, { title: string; icon: React.Elemen
   cancelled: { title: "Anulada", icon: Ban },
 };
 
-const ProductionBatchCard = ({ batch }: { batch: ProductionBatch }) => (
-    <Card className="mb-2">
-        <CardContent className="p-3">
-            <p className="font-semibold text-sm">{batch.productName}</p>
-            <p className="text-xs text-muted-foreground">Lote: {batch.batchNumber}</p>
-            <p className="text-sm font-bold mt-1">{batch.quantity} unidades</p>
-        </CardContent>
-    </Card>
-)
+const ProductionBatchCard = ({ batch }: { batch: ProductionBatch }) => {
+    const { updateWorkOrderStatus } = useWorkOrders();
+
+    const handleUpdateStatus = (status: ProductionStatus) => {
+        if (batch.workOrderId) {
+            updateWorkOrderStatus(batch.workOrderId, status);
+        }
+    };
+
+    return (
+        <Card className="mb-2">
+            <CardContent className="p-3">
+                <div className="flex justify-between items-start">
+                    <p className="font-semibold text-sm pr-2">{batch.productName}</p>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 -mt-1 flex-shrink-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                            {batch.status === 'pending' && (
+                                <DropdownMenuItem onClick={() => handleUpdateStatus('in_process')}>
+                                    <Rocket className="mr-2 h-4 w-4" />
+                                    Iniciar Producción
+                                </DropdownMenuItem>
+                            )}
+                            {batch.status === 'in_process' && (
+                                <DropdownMenuItem onClick={() => handleUpdateStatus('completed')}>
+                                    <CheckCircle className="mr-2 h-4 w-4" />
+                                    Marcar como Completada
+                                </DropdownMenuItem>
+                            )}
+                             {batch.status !== 'completed' && batch.status !== 'cancelled' && (
+                                <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleUpdateStatus('cancelled')} className="text-destructive">
+                                    <Ban className="mr-2 h-4 w-4" />
+                                    Anular Orden
+                                </DropdownMenuItem>
+                                </>
+                            )}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <p className="text-xs text-muted-foreground">Lote: {batch.batchNumber}</p>
+                <p className="text-sm font-bold mt-1">{batch.quantity} unidades</p>
+            </CardContent>
+        </Card>
+    );
+};
 
 export function ProductionPipeline() {
   const { batches, loading } = useProductionBatches();
