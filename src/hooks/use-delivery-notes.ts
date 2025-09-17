@@ -166,8 +166,9 @@ export function useDeliveryNotes() {
           const deliveryNoteRef = doc(getDeliveryNotesCollection(), deliveryNoteId);
           const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
           if (!deliveryNoteSnap.exists()) throw new Error("El remito no existe.");
-
-          const oldStatus = deliveryNoteSnap.data().status;
+          
+          const deliveryNoteData = deliveryNoteSnap.data();
+          const oldStatus = deliveryNoteData.status;
           const newStatus = data.status;
 
           let carrierData: DeliveryNote['carrier'] & { name: string } | undefined;
@@ -187,20 +188,14 @@ export function useDeliveryNotes() {
             }
           }
 
-          const productRefsAndQuantities: { productRef: any, quantity: number }[] = [];
+          // Adjust stock only when status changes to 'in_transit' for the first time
           if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
-            const orderRef = doc(db, `companies/${activeCompany.id}/orders`, deliveryNoteSnap.data().orderId);
-            const orderSnap = await transaction.get(orderRef);
-            if (!orderSnap.exists()) throw new Error("La nota de pedido asociada no fue encontrada.");
-
-            const orderItems = orderSnap.data().items as { productId: string, quantity: number, type: string }[];
-
-            for (const item of orderItems) {
-              const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-              const productSnap = await transaction.get(productRef);
-              if (productSnap.exists() && productSnap.data().stockTracking) {
-                productRefsAndQuantities.push({ productRef, quantity: item.quantity });
-              }
+            for (const item of deliveryNoteData.items) {
+               const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+               const productSnap = await transaction.get(productRef);
+               if (productSnap.exists() && productSnap.data().stockTracking) {
+                  transaction.update(productRef, { stock: increment(-item.quantity) });
+               }
             }
           }
 
@@ -214,9 +209,6 @@ export function useDeliveryNotes() {
 
           transaction.update(deliveryNoteRef, updateData);
 
-          for (const { productRef, quantity } of productRefsAndQuantities) {
-            transaction.update(productRef, { stock: increment(-quantity) });
-          }
         });
 
         toast({

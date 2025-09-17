@@ -152,7 +152,7 @@ export function useInvoices() {
         const total = subtotal + taxAmount;
 
         const invoiceNumber = await generateInvoiceNumber();
-        const newInvoice: Omit<Invoice, 'id' | 'createdAt'> = {
+        const newInvoice: Omit<Invoice, 'id'> = {
           invoiceNumber,
           clientId: invoiceData.clientId,
           clientName,
@@ -322,23 +322,30 @@ export function useInvoices() {
         }
 
         const remainingTotal = orderData.total - totalPaidInAdvance;
-        if (remainingTotal <= 0) {
-            throw new Error("El pedido ya ha sido pagado en su totalidad con anticipos.");
+        if (remainingTotal <= 0.01) { // Use a small threshold for floating point comparison
+            // If fully paid, just mark as completed, don't throw error.
+            transaction.update(deliveryNoteRef, { status: 'delivered' });
+            toast({
+                title: "Pedido Completo",
+                description: "El pedido ya ha sido pagado en su totalidad.",
+            });
+            return;
         }
 
-        const remainingSubtotal = remainingTotal / (1 + (orderData.taxAmount / orderData.subtotal));
+        const taxRate = orderData.subtotal > 0 ? orderData.taxAmount / orderData.subtotal : 0;
+        const remainingSubtotal = remainingTotal / (1 + taxRate);
         const remainingTax = remainingTotal - remainingSubtotal;
 
         const invoiceNumber = await generateInvoiceNumber();
         const newInvoiceRef = doc(getInvoicesCollection());
 
-        const itemsWithTypes = await Promise.all(orderData.items.map(async (item: any) => {
+        const itemsWithTypes = await Promise.all((orderData.items || []).map(async (item: any) => {
           const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
           const productSnap = await transaction.get(productRef);
           return { ...item, type: productSnap.data()?.type || 'product' };
         }));
 
-        const newInvoice: Omit<Invoice, 'id' | 'createdAt'> = {
+        const newInvoice: Omit<Invoice, 'id'> = {
           invoiceNumber,
           clientId: orderData.clientId,
           clientName: orderData.clientName,
