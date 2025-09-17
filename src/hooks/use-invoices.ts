@@ -82,7 +82,7 @@ export function useInvoices() {
     return collection(db, `companies/${activeCompany.id}/${collectionName}`);
   }, [activeCompany]);
 
-  const updateStockFromInvoice = async (
+  const updateStockFromInvoice = useCallback(async (
     transactionOrBatch: WriteBatch | Transaction,
     items: InvoiceItem[],
     operation: 'add' | 'subtract'
@@ -100,17 +100,17 @@ export function useInvoices() {
         const quantity = operation === 'add' ? item.quantity : -item.quantity;
         const stockUpdateField = `stock.${defaultWarehouse.id}`;
 
-        if ('get' in transactionOrBatch) {
+        if ('get' in transactionOrBatch) { // It's a Transaction
             const productSnap = await transactionOrBatch.get(productRef);
             if (productSnap.exists() && productSnap.data().stockTracking) {
                 transactionOrBatch.update(productRef, { [stockUpdateField]: increment(quantity) });
             }
-        } else {
+        } else { // It's a WriteBatch
             transactionOrBatch.update(productRef, { [stockUpdateField]: increment(quantity) });
         }
       }
     }
-  };
+  }, [activeCompany, warehouses]);
 
   const generateInvoiceNumber = async (): Promise<string> => {
     const invoicesCollectionRef = getCollection("invoices");
@@ -206,7 +206,7 @@ export function useInvoices() {
         throw error;
       }
     },
-    [activeCompany, toast, warehouses, getCollection, updateStockFromInvoice]
+    [activeCompany, toast, getCollection, updateStockFromInvoice]
   );
 
   const updateInvoice = useCallback(
@@ -220,7 +220,6 @@ export function useInvoices() {
           if (!invoiceSnap.exists()) throw new Error("Factura no encontrada.");
 
           const oldData = invoiceSnap.data() as Invoice;
-          const oldTotal = oldData.total;
           const oldClientId = oldData.clientId;
           const oldStatus = oldData.status;
 
@@ -297,7 +296,7 @@ export function useInvoices() {
         throw error;
       }
     },
-    [getCollection, toast, activeCompany, warehouses, updateStockFromInvoice]
+    [getCollection, toast, activeCompany, updateStockFromInvoice]
   );
   
   const createInvoiceFromDeliveryNote = useCallback(async (deliveryNote: DeliveryNote) => {

@@ -1,3 +1,4 @@
+
 # Modelo de Datos en Firestore para PymeWise
 
 Este documento detalla la estructura de la base de datos NoSQL en Cloud Firestore, diseñada para soportar una arquitectura multi-inquilino (multiempresa) de forma segura y escalable.

@@ -2,7 +2,7 @@
 "use client";
 
 import { Landmark, AlertCircle, Banknote, CreditCard, Smartphone } from "lucide-react";
-import { TreasuryAccount, TreasuryAccountInput } from "@/hooks/use-treasury-accounts";
+import { TreasuryAccount, type TreasuryAccountInput } from "@/hooks/use-treasury-accounts";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import { DashboardPage } from "@/components/dashboard-page";
 import { AccountForm } from "./account-form";
