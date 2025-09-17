@@ -1,5 +1,3 @@
-
-
 'use client';
 import type { ReactNode } from "react";
 import React from 'react';
@@ -13,7 +11,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { LoggedInLayout } from "@/components/logged-in-layout";
+import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import AppSidebar from "@/components/app-sidebar";
+import AppHeader from "@/components/app-header";
 
 const companySetupSchema = z.object({
   companyName: z.string().min(3, { message: "El nombre de la empresa es requerido." }),
@@ -102,9 +102,17 @@ function DashboardShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <LoggedInLayout>
-      {children}
-    </LoggedInLayout>
+    <SidebarProvider>
+      <div className="flex min-h-screen">
+        <AppSidebar />
+        <div className="flex flex-col w-full">
+            <AppHeader />
+            <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+                {children}
+            </main>
+        </div>
+      </div>
+    </SidebarProvider>
   );
 }
 
