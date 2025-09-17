@@ -200,3 +200,5 @@ Eventualmente, la complejidad del negocio (especialmente en contabilidad o anal�
 Estas son estrategias robustas y probadas en la industria para asegurar que "PymeWise" no solo tenga un gran comienzo, sino también un futuro brillante y escalable.
 
 ¿Qué te parece esta hoja de ruta? Podemos empezar a implementar la funcionalidad de **exportar a PDF** el detalle de un producto como un primer paso práctico.
+
+    
