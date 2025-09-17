@@ -21,10 +21,10 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - purchases (colección)
   - expenses (colección)
   - cash_entries (colección)
-  - work_orders (colección)
+  - work_orders (colección) // NUEVO
   - covenants (colección)
   - pricelists (colección)
-  - warehouses (colección) // NUEVO
+  - warehouses (colección)
   - ...
 ```
 
@@ -102,7 +102,7 @@ Almacena los metadatos de la empresa. Para seguir un patrón común, los datos s
 
 ---
 
-### 2.3. Almacenes (`warehouses`) - NUEVO
+### 2.3. Almacenes (`warehouses`)
 
 Define los diferentes depósitos o almacenes físicos donde se guarda el inventario.
 
@@ -140,7 +140,7 @@ Catálogo de artículos y servicios que ofrece la empresa.
   "cost": "number", // Costo de adquisición
   "taxRate": "number", // Tasa de impuesto (ej: 0.21 para 21%)
   "stockTracking": "boolean", // Habilita o deshabilita el control de stock
-  "stock": { // AHORA ES UN MAPA
+  "stock": { 
     "{warehouseId_1}": 100,
     "{warehouseId_2}": 50
   },
@@ -158,12 +158,51 @@ Catálogo de artículos y servicios que ofrece la empresa.
 }
 ```
 
-- **Cambio Clave:**
-    - `stock`: Ya no es un número. Ahora es un mapa donde cada clave es un `warehouseId` y el valor es la cantidad de stock en ese almacén específico.
-
 ---
 
-### 2.5. Listas de Precios (`pricelists`)
+### 2.5. Órdenes de Trabajo (`work_orders`) - NUEVO
+
+Gestiona el proceso de producción o transformación de inventario.
+
+- **Colección:** `companies/{companyId}/work_orders`
+- **Documento:** `{workOrderId}`
+
+#### Esquema JSON (`work_orders/{workOrderId}`)
+```json
+{
+    "workOrderNumber": "string", // ej: "OT-00001"
+    "description": "string", // ej: "Serigrafiado de 100 potes"
+    "status": "string", // "pending" | "in_process" | "completed" | "cancelled"
+    "sourceWarehouseId": "string", // Almacén de donde salen los materiales
+    "destinationWarehouseId": "string", // Almacén a donde entra el producto terminado
+    "date": "timestamp",
+    "completedDate": "timestamp",
+    "sourceMaterials": [
+        {
+            "productId": "string",
+            "productName": "string",
+            "quantity": "number"
+        }
+    ],
+    "resultingProduct": {
+        "productId": "string",
+        "productName": "string",
+        "quantity": "number"
+    },
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+- **Campos Clave:**
+  - `status`: Controla el flujo de la orden. Mover a `in_process` descuenta el stock de origen. Mover a `completed` aumenta el stock de destino.
+  - `sourceMaterials`: Lista de productos y cantidades que se consumen.
+  - `resultingProduct`: El producto que se crea.
+
+
+(El resto de las colecciones permanece igual)
+---
+
+### 2.6. Listas de Precios (`pricelists`)
 
 Permite definir precios personalizados para diferentes grupos de clientes.
 
@@ -188,7 +227,7 @@ Permite definir precios personalizados para diferentes grupos de clientes.
 
 ---
 
-### 2.6. Convenios (`covenants`)
+### 2.7. Convenios (`covenants`)
 
 Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a una lista de precios. Contiene las reglas de negocio específicas.
 
@@ -214,23 +253,14 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
   ],
   "hasFreeShipping": "boolean",
   "freeShippingThreshold": "number",
-  "aiSplitPrompt": "string", // NEW
+  "aiSplitPrompt": "string",
   "createdAt": "timestamp"
 }
 ```
-- **Campos Clave:**
-  - `pricelistId`: Vincula este convenio a una lista de precios específica.
-  - `applyTax`: Si es `false`, las transacciones bajo este convenio no calculan IVA.
-  - `taxRate`: Porcentaje de IVA a aplicar (ej: `0.21`).
-  - `discountPercentage`: Descuento a aplicar sobre el subtotal (ej: `10` para un 10%).
-  - `promotions`: Un array de objetos de promoción.
-  - `hasFreeShipping`: Habilita el envío gratuito.
-  - `freeShippingThreshold`: Cantidad de unidades totales a partir de la cual se activa el envío gratis.
-  - `aiSplitPrompt`: Instrucción de texto por defecto para la IA de división de pedidos.
 
 ---
 
-### 2.7. Clientes (`clients`)
+### 2.8. Clientes (`clients`)
 
 Registros de los clientes de la empresa.
 
@@ -258,7 +288,7 @@ Registros de los clientes de la empresa.
 
 ---
 
-### 2.8. Compras (`purchases`)
+### 2.9. Compras (`purchases`)
 
 Registros de las compras a proveedores.
 
@@ -274,7 +304,7 @@ Registros de las compras a proveedores.
   "supplierName": "string",
   "date": "timestamp",
   "status": "string", // "pending" | "received" | "cancelled"
-  "warehouseId": "string", // NUEVO: Almacén de destino
+  "warehouseId": "string", // Almacén de destino
   "items": [
     {
       "productId": "string",
@@ -288,14 +318,12 @@ Registros de las compras a proveedores.
   "createdAt": "timestamp"
 }
 ```
-- **Cambio Clave:**
-    - `warehouseId`: ID del almacén al que ingresará la mercadería de esta compra.
 
 
 ---
 
 
-### 2.9. Recibos (`receipts`)
+### 2.10. Recibos (`receipts`)
 
 Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 
@@ -336,4 +364,8 @@ Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 10. **Clientes por Número de Cliente:**
     - **Colección:** `clients`
     - **Campos:** `clientNumber` (descendente)
+
+11. **Órdenes de Trabajo por Fecha:**
+    - **Colección:** `work_orders`
+    - **Campos:** `date` (descendente)
 ```

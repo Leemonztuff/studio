@@ -23,7 +23,8 @@ import {
   Contact,
   BookCopy,
   Store,
-  Wallet
+  Wallet,
+  Factory
 } from 'lucide-react';
 
 import {
@@ -56,6 +57,14 @@ const salesGroup = {
     { href: '/dashboard/invoices', label: 'Facturas', icon: Receipt },
     { href: '/dashboard/receipts', label: 'Recibos', icon: ClipboardCheck },
   ]
+};
+
+const productionGroup = {
+    label: 'Producción',
+    icon: Factory,
+    items: [
+        { href: '/dashboard/work-orders', label: 'Órdenes de Trabajo', icon: Factory },
+    ]
 };
 
 const catalogGroup = {
@@ -155,6 +164,9 @@ export default function AppSidebar() {
           ))}
           <SidebarMenuItem>
             <NavGroup group={salesGroup} pathname={pathname} />
+          </SidebarMenuItem>
+           <SidebarMenuItem>
+            <NavGroup group={productionGroup} pathname={pathname} />
           </SidebarMenuItem>
           <SidebarMenuItem>
             <NavGroup group={catalogGroup} pathname={pathname} />
