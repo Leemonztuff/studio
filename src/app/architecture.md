@@ -219,6 +219,46 @@ La clave es una migración gradual, no un "big bang".
     - **Complejidad de Integración:** Si bien es posible sincronizar usuarios entre Firebase y Supabase (ej. con Triggers), añade una capa de complejidad y un punto de fallo potencial. Si solo necesitamos la base de datos, estamos introduciendo un ecosistema completo que compite con el que ya tenemos.
 - **Conclusión:** Supabase es una herramienta increíble, especialmente si se elige desde el inicio del proyecto. Para nuestro caso, donde ya tenemos una fuerte inversión en el ecosistema de Firebase, **Google Cloud SQL ofrece una integración más limpia y coherente a largo plazo.**
 
+### 4.7. Cohesión y Refactorización de la Lógica de Negocio
+
+A medida que una aplicación crece, es crucial mantener una alta cohesión (cada módulo hace una sola cosa bien) y un bajo acoplamiento (los módulos son independientes entre sí).
+
+#### Punto de Dolor Principal: Lógica de Negocio en los Hooks de React
+
+Actualmente, gran parte de la lógica de negocio compleja (ej. afectar el stock, actualizar saldos de clientes, crear movimientos de caja) reside dentro de los hooks de React (`useOrders`, `useInvoices`, etc.).
+
+- **Síntomas:**
+  - Los hooks se vuelven muy grandes y difíciles de leer.
+  - La misma lógica de negocio se puede llegar a repetir o invocar desde distintos hooks (ej. la lógica de stock).
+  - Es difícil probar la lógica de negocio de forma aislada, ya que está atada al ciclo de vida de React.
+  - Los hooks están fuertemente acoplados. `useInvoices` necesita saber detalles de `Orders` para poder facturar, aumentando la complejidad.
+
+#### Solución Propuesta: Creación de una Capa de Servicios
+
+La solución profesional es refactorizar esta lógica a una **capa de servicios** dedicada.
+
+1.  **Crear un Directorio de Servicios (`src/services`):**
+    -   Crearíamos archivos como `orderService.ts`, `invoiceService.ts`, `inventoryService.ts`.
+
+2.  **Centralizar la Lógica de Negocio:**
+    -   Toda la lógica que involucra múltiples colecciones de Firestore (`runTransaction`) se movería a funciones dentro de estos servicios.
+    -   **Ejemplo:** `inventoryService.ts` tendría funciones como `commitStock(transaction, items, warehouseId)` y `releaseCommitedStock(transaction, items, warehouseId)`.
+    -   **Ejemplo:** `orderService.ts` tendría una función `createOrder(orderData)` que internamente llama a `inventoryService.commitStock`.
+
+3.  **Simplificar los Hooks de React:**
+    -   Los hooks (`useOrders`, `useInvoices`) volverían a su propósito principal: obtener datos de Firestore para la UI y llamar a los servicios para ejecutar acciones.
+    -   El código del hook se reduciría drásticamente, volviéndose más legible. Por ejemplo, `addOrder` en `useOrders` simplemente llamaría a `orderService.createOrder(data)`.
+
+- **Ventajas de esta Arquitectura:**
+    - **Alta Cohesión:** Los servicios se encargan de la lógica de negocio, los hooks se encargan de la interacción con la UI.
+    - **Bajo Acoplamiento:** Los hooks ya no necesitan conocerse entre sí. Solo llaman al servicio apropiado.
+    - **Reutilización:** La misma función `inventoryService.commitStock` podría ser llamada desde el `orderService` o desde cualquier otra parte del sistema que necesite comprometer stock, sin duplicar código.
+    - **Facilidad de Pruebas:** Se pueden escribir pruebas unitarias para cada función de servicio de forma aislada.
+    - **Escalabilidad:** Si en el futuro decidimos mover esta lógica a Cloud Functions, el trabajo será mucho más fácil, ya que la lógica ya está centralizada y no está atada a React.
+
+Este refactor es una inversión en la calidad y el futuro del código de "PymeWise".
+
+
 Estas son estrategias robustas y probadas en la industria para asegurar que "PymeWise" no solo tenga un gran comienzo, sino también un futuro brillante y escalable.
 
 ¿Qué te parece esta hoja de ruta? Podemos empezar a implementar la funcionalidad de **exportar a PDF** el detalle de un producto como un primer paso práctico.
