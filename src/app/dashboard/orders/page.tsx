@@ -292,20 +292,20 @@ export default function OrdersPage() {
             <AlertDialogTrigger asChild>
             <button className="relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full text-destructive">
                 <Trash2 className="mr-2 h-4 w-4" />
-                Eliminar
+                Anular
             </button>
             </AlertDialogTrigger>
             <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
                 <AlertDialogDescription>
-                Esta acción no se puede deshacer. Esto eliminará permanentemente la nota de pedido.
+                Esta acción no se puede deshacer. Se anulará la nota de pedido y se liberará el stock comprometido.
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={() => handleDelete(order.id)} className="bg-destructive hover:bg-destructive/90">
-                Sí, eliminar
+                <AlertDialogAction onClick={() => updateOrder(order.id, { ...order, status: 'cancelled' })} className="bg-destructive hover:bg-destructive/90">
+                Sí, anular
                 </AlertDialogAction>
             </AlertDialogFooter>
             </AlertDialogContent>

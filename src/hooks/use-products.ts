@@ -53,6 +53,15 @@ export function useProducts() {
       if (dataToSave.cost === undefined || isNaN(dataToSave.cost)) dataToSave.cost = null;
       if (!dataToSave.stockTracking) {
         dataToSave.stock = {}; // Clear stock if not tracking
+      } else {
+        // Initialize stock with physical and committed
+        const initialStock: Record<string, { physical: number; committed: number }> = {};
+        if (dataToSave.stock) {
+          for (const whId in dataToSave.stock) {
+            initialStock[whId] = { physical: Number(dataToSave.stock[whId]) || 0, committed: 0 };
+          }
+        }
+        dataToSave.stock = initialStock;
       }
       
       await addItem({
@@ -69,8 +78,22 @@ export function useProducts() {
       if (dataToUpdate.cost === undefined || isNaN(dataToUpdate.cost)) {
         dataToUpdate.cost = null; // Use null to remove the field in Firestore
       }
-      if (!dataToUpdate.stockTracking) {
+      if (productData.stockTracking === false) {
         dataToUpdate.stock = {};
+      } else if (productData.stock) {
+        // Ensure format is correct when updating
+        const updatedStock: Record<string, { physical: number; committed: number }> = {};
+        for (const whId in productData.stock) {
+           const currentVal = productData.stock[whId];
+           if (typeof currentVal === 'number') {
+             // This might happen from old data, let's keep committed value if it exists.
+             const oldStockEntry = products.find(p => p.id === productId)?.stock?.[whId];
+             updatedStock[whId] = { physical: currentVal, committed: oldStockEntry?.committed || 0 };
+           } else {
+             updatedStock[whId] = { physical: currentVal.physical || 0, committed: currentVal.committed || 0 };
+           }
+        }
+        dataToUpdate.stock = updatedStock;
       }
       
       await updateItem(productId, {
@@ -78,7 +101,7 @@ export function useProducts() {
         updatedAt: serverTimestamp(),
       });
     },
-    [updateItem]
+    [updateItem, products]
   );
 
   return { products, loading, error, addProduct, updateProduct, deleteProduct };

@@ -45,7 +45,10 @@ export const productSchema = z.object({
   imageUrl: z.string().url({ message: "Debe ser una URL válida." }).optional().or(z.literal('')),
   
   stockTracking: z.boolean().default(false),
-  stock: z.record(z.coerce.number().min(0, "El stock no puede ser negativo.")).optional(),
+  stock: z.record(z.object({
+    physical: z.coerce.number().min(0, "El stock no puede ser negativo."),
+    committed: z.coerce.number().min(0).default(0),
+  })).optional(),
   
   composition: z.array(z.object({
     supplyId: z.string().min(1, "Debe seleccionar un insumo."),
@@ -211,7 +214,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                   />
                   {watchStockTracking && (
                       <div className="pt-4">
-                        <h4 className="font-medium mb-2 text-sm">Stock por Almacén</h4>
+                        <h4 className="font-medium mb-2 text-sm">Stock Físico por Almacén</h4>
                         <ScrollArea className="h-48 w-full rounded-md border p-4">
                           {loadingWarehouses ? <p>Cargando almacenes...</p> : 
                             warehouses.length > 0 ? (
@@ -220,7 +223,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                                       <FormField
                                           key={warehouse.id}
                                           control={form.control}
-                                          name={`stock.${warehouse.id}`}
+                                          name={`stock.${warehouse.id}.physical`}
                                           render={({ field }) => (
                                               <FormItem className="grid grid-cols-2 items-center gap-4">
                                                   <FormLabel>{warehouse.name}</FormLabel>

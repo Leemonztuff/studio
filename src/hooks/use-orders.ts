@@ -18,7 +18,7 @@ import {
   increment,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCompany } from "@/hooks/use-company";
+import { useCompany } from "@/hooks/use-company.tsx";
 import { useToast } from "./use-toast";
 import { useCollection } from "./use-collection";
 import { Product } from "./use-products";
@@ -43,8 +43,9 @@ export interface Order {
   taxAmount: number;
   total: number;
   notes?: string;
-  proformaIds?: string[]; // Can now have multiple proformas (advances)
+  proformaIds?: string[];
   relatedDeliveryNoteId?: string;
+  relatedInvoiceId?: string; // NEW
   origin?: 'dashboard' | 'portal';
 }
 
@@ -106,7 +107,7 @@ export function useOrders() {
           if (!clientSnap.exists()) throw new Error("Cliente no encontrado.");
           const clientName = clientSnap.data().name;
 
-          // 2. Process items and check stock
+          // 2. Process items and commit stock
           let subtotal = 0;
           const itemsWithData = [];
 
@@ -117,26 +118,23 @@ export function useOrders() {
             
             const productData = productSnap.data() as Product;
 
-            // Stock validation
+            // Stock commitment logic
             if (productData.stockTracking) {
-              const stock = productData.stock || {};
-              const warehouseIds = Object.keys(stock);
-              if (warehouseIds.length === 0) throw new Error(`El producto ${productData.name} no tiene stock configurado en ningún almacén.`);
-              
-              // Find first warehouse with enough stock
-              const warehouseIdWithStock = warehouseIds.find(whId => {
-                const s = stock[whId];
-                return (s.physical - s.committed) >= item.quantity;
-              });
-
-              if (!warehouseIdWithStock) {
-                throw new Error(`Stock insuficiente para ${productData.name}.`);
-              }
-              
-              // Commit stock in that warehouse
-              transaction.update(productRef, {
-                [`stock.${warehouseIdWithStock}.committed`]: increment(item.quantity)
-              });
+                // Find a warehouse with enough available stock
+                const stock = productData.stock || {};
+                const availableWarehouseId = Object.keys(stock).find(whId => {
+                    const s = stock[whId];
+                    return (s.physical - s.committed) >= item.quantity;
+                });
+                
+                if (!availableWarehouseId) {
+                    throw new Error(`Stock insuficiente para ${productData.name}.`);
+                }
+                
+                // Commit stock in that warehouse
+                transaction.update(productRef, {
+                    [`stock.${availableWarehouseId}.committed`]: increment(item.quantity)
+                });
             }
 
             subtotal += item.quantity * item.unitPrice;
@@ -214,8 +212,9 @@ export function useOrders() {
                 const productData = productSnap.data() as Product;
                 if (productData.stockTracking) {
                   const stock = productData.stock || {};
-                  // Heuristic: Release from the warehouse with the highest commitment
-                  const warehouseToRelease = Object.keys(stock).reduce((a, b) => stock[a].committed > stock[b].committed ? a : b, Object.keys(stock)[0]);
+                  // Heuristic: Release from the warehouse with the highest commitment.
+                  // A more robust system might track which warehouse the stock was committed from.
+                  const warehouseToRelease = Object.keys(stock).find(whId => stock[whId].committed > 0);
                   
                   if (warehouseToRelease) {
                     transaction.update(productRef, {
