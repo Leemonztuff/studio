@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useCallback } from "react";
@@ -22,6 +23,7 @@ import { useCompany } from "@/hooks/use-company.tsx";
 import { useToast } from "./use-toast";
 import { useCollection } from "./use-collection";
 import { Product } from "./use-products";
+import { commitStock, releaseCommittedStock } from "@/services/inventory-service";
 
 interface OrderItem {
   productId: string;
@@ -47,6 +49,7 @@ export interface Order {
   relatedDeliveryNoteId?: string;
   relatedInvoiceId?: string; // NEW
   origin?: 'dashboard' | 'portal';
+  warehouseId?: string; // Where stock was committed
 }
 
 export type OrderFormValues = {
@@ -107,48 +110,28 @@ export function useOrders() {
           if (!clientSnap.exists()) throw new Error("Cliente no encontrado.");
           const clientName = clientSnap.data().name;
 
-          // 2. Process items and commit stock
+          // 2. Process items and get product info
           let subtotal = 0;
           const itemsWithData = [];
-
           for (const item of orderData.items) {
-            const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-            const productSnap = await transaction.get(productRef);
-            if (!productSnap.exists()) throw new Error(`Producto no encontrado: ${item.productId}`);
-            
-            const productData = productSnap.data() as Product;
-
-            // Stock commitment logic
-            if (productData.stockTracking) {
-                // Find a warehouse with enough available stock
-                const stock = productData.stock || {};
-                const availableWarehouseId = Object.keys(stock).find(whId => {
-                    const s = stock[whId];
-                    return (s.physical - s.committed) >= item.quantity;
-                });
-                
-                if (!availableWarehouseId) {
-                    throw new Error(`Stock insuficiente para ${productData.name}.`);
-                }
-                
-                // Commit stock in that warehouse
-                transaction.update(productRef, {
-                    [`stock.${availableWarehouseId}.committed`]: increment(item.quantity)
-                });
-            }
-
-            subtotal += item.quantity * item.unitPrice;
-            itemsWithData.push({
-              ...item,
-              productName: productData.name,
-            });
+             const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+             const productSnap = await transaction.get(productRef); // Read products inside transaction
+             if (!productSnap.exists()) throw new Error(`Producto no encontrado: ${item.productId}`);
+             subtotal += item.quantity * item.unitPrice;
+             itemsWithData.push({
+               ...item,
+               productName: productSnap.data().name,
+             });
           }
 
-          // 3. Calculate totals
+          // 3. Commit stock using the centralized service
+          const warehouseId = await commitStock(transaction, activeCompany.id, orderData.items);
+
+          // 4. Calculate totals
           const taxAmount = subtotal * 0.21;
           const total = subtotal + taxAmount;
 
-          // 4. Create the order document
+          // 5. Create the order document
           const orderNumber = await generateOrderNumber(activeCompany.id);
           const newOrderRef = doc(getOrdersCollection());
           const newOrder: Omit<Order, 'id' | 'createdAt'> = {
@@ -164,6 +147,7 @@ export function useOrders() {
             notes: orderData.notes || "",
             origin: 'dashboard',
             proformaIds: [],
+            warehouseId, // Store which warehouse has the committed stock
             ...(orderData.validUntil && { validUntil: Timestamp.fromDate(orderData.validUntil) }),
           };
           
@@ -204,26 +188,8 @@ export function useOrders() {
           const newStatus = (orderData as any).status || oldOrderData.status;
 
           // Logic to release committed stock if order is cancelled
-          if (newStatus === 'cancelled' && oldOrderData.status !== 'cancelled') {
-            for (const item of oldOrderData.items) {
-              const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-              const productSnap = await transaction.get(productRef);
-              if (productSnap.exists()) {
-                const productData = productSnap.data() as Product;
-                if (productData.stockTracking) {
-                  const stock = productData.stock || {};
-                  // Heuristic: Release from the warehouse with the highest commitment.
-                  // A more robust system might track which warehouse the stock was committed from.
-                  const warehouseToRelease = Object.keys(stock).find(whId => stock[whId].committed > 0);
-                  
-                  if (warehouseToRelease) {
-                    transaction.update(productRef, {
-                      [`stock.${warehouseToRelease}.committed`]: increment(-item.quantity)
-                    });
-                  }
-                }
-              }
-            }
+          if (newStatus === 'cancelled' && oldOrderData.status !== 'cancelled' && oldOrderData.warehouseId) {
+             await releaseCommittedStock(transaction, activeCompany.id, oldOrderData.items, oldOrderData.warehouseId);
           }
           
           // NOTE: This function does not handle item changes for now. 

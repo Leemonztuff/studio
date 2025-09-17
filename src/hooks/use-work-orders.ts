@@ -18,10 +18,11 @@ import {
   Transaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCompany } from "@/hooks/use-company";
+import { useCompany } from "@/hooks/use-company.tsx";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 import type { ProductionStatus, ProductionBatchInput } from "./use-production-batches";
+import { receiveStock } from "@/services/inventory-service";
 
 
 interface WorkOrderItem {
@@ -85,7 +86,7 @@ const updateStock = async (
         
         if (itemSnap.exists() && itemSnap.data().stockTracking) {
             const quantity = operation === 'add' ? item.quantity : -item.quantity;
-            const stockUpdateField = `stock.${warehouseId}`;
+            const stockUpdateField = `stock.${warehouseId}.physical`; // Work orders deal with physical stock
             transaction.update(itemRef, {
                 [stockUpdateField]: increment(quantity)
             });
@@ -220,11 +221,16 @@ export function useWorkOrders() {
                 if (oldStatus === 'pending' && newStatus === 'in_process') {
                     await updateStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId, 'subtract');
                 } else if (oldStatus === 'in_process' && newStatus === 'completed') {
-                    await updateStock(transaction, activeCompany.id, [workOrder.resultingProduct], workOrder.destinationWarehouseId, 'add');
+                    // Use the new centralized service to receive stock
+                    await receiveStock(transaction, activeCompany.id, [workOrder.resultingProduct], workOrder.destinationWarehouseId);
                 } else {
                     // Allow cancellation from pending or in_process
                     if (newStatus !== 'cancelled') {
                       throw new Error(`Transición de estado no válida de ${oldStatus} a ${newStatus}.`);
+                    }
+                    if (oldStatus === 'in_process') {
+                        // If cancelled while in process, return the source materials to stock
+                        await updateStock(transaction, activeCompany.id, workOrder.sourceMaterials, workOrder.sourceWarehouseId, 'add');
                     }
                 }
 

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useCallback } from "react";
@@ -19,9 +20,10 @@ import {
   serverTimestamp
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCompany } from "@/hooks/use-company";
+import { useCompany } from "@/hooks/use-company.tsx";
 import { useToast } from "./use-toast";
 import { useCollection } from "./use-collection";
+import { receiveStock } from "@/services/inventory-service";
 
 interface PurchaseItem {
   itemId: string;
@@ -83,30 +85,6 @@ export function usePurchases() {
   }, [activeCompany]);
 
 
-  const updateStock = async (
-    transaction: Transaction,
-    companyId: string,
-    items: { itemId: string; itemType: 'product' | 'supply', quantity: number }[],
-    warehouseId: string,
-    operation: 'add' | 'subtract'
-  ) => {
-    if (!companyId) return;
-
-    for (const item of items) {
-        const itemRef = getItemRef(companyId, item.itemId, item.itemType);
-        
-        const itemSnap = await transaction.get(itemRef);
-        
-        if (itemSnap.exists() && itemSnap.data().stockTracking) {
-            const quantity = operation === 'add' ? item.quantity : -item.quantity;
-            const stockUpdateField = `stock.${warehouseId}`;
-            transaction.update(itemRef, {
-                [stockUpdateField]: increment(quantity)
-            });
-        }
-    }
-  };
-
   const generatePurchaseNumber = async (): Promise<string> => {
     const purchasesCollectionRef = getCollection("purchases");
     const q = query(purchasesCollectionRef, orderBy("purchaseNumber", "desc"), limit(1));
@@ -166,7 +144,7 @@ export function usePurchases() {
             
             // 1. Update stock if received
             if (purchaseData.status === 'received') {
-              await updateStock(transaction, activeCompany.id, items, purchaseData.warehouseId, 'add');
+              await receiveStock(transaction, activeCompany.id, items, purchaseData.warehouseId);
             }
             
             // 2. Create cash flow entry and update treasury account
@@ -228,7 +206,9 @@ export function usePurchases() {
 
           // Revert old transaction
           if (oldStatus === 'received') {
-             await updateStock(transaction, activeCompany.id, oldData.items, oldData.warehouseId, 'subtract');
+             // Create a "subtract" operation for receiveStock by passing negative quantity
+             const itemsToSubtract = oldData.items.map(i => ({...i, quantity: -i.quantity}));
+             await receiveStock(transaction, activeCompany.id, itemsToSubtract, oldData.warehouseId);
           }
           const oldAccountRef = doc(getCollection("treasury_accounts"), oldData.treasuryAccountId);
           transaction.update(oldAccountRef, { currentBalance: increment(oldData.total) });
@@ -273,7 +253,7 @@ export function usePurchases() {
 
           // Apply new transaction
           if (newStatus === 'received') {
-            await updateStock(transaction, activeCompany.id, items, newWarehouseId, 'add');
+            await receiveStock(transaction, activeCompany.id, items, newWarehouseId);
           }
           const newAccountRef = doc(getCollection("treasury_accounts"), newTreasuryAccountId);
           transaction.update(newAccountRef, { currentBalance: increment(-total) });
@@ -321,7 +301,8 @@ export function usePurchases() {
             
             // Revert changes
             if (purchase.status === 'received') {
-              await updateStock(transaction, activeCompany.id, purchase.items, purchase.warehouseId, 'subtract');
+              const itemsToSubtract = purchase.items.map(i => ({...i, quantity: -i.quantity}));
+              await receiveStock(transaction, activeCompany.id, itemsToSubtract, purchase.warehouseId);
             }
             const accountRef = doc(getCollection("treasury_accounts"), purchase.treasuryAccountId);
             transaction.update(accountRef, { currentBalance: increment(purchase.total) });

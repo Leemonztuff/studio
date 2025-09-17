@@ -17,12 +17,13 @@ import {
   query,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCompany } from "@/hooks/use-company";
+import { useCompany } from "@/hooks/use-company.tsx";
 import { useToast } from "./use-toast";
 import { Order } from "./use-orders";
 import { useCollection } from "./use-collection";
 import { Product } from "./use-products";
 import { Supply } from "./use-supplies";
+import { dispatchStock } from "@/services/inventory-service";
 
 export interface DeliveryNote {
   id: string;
@@ -197,34 +198,8 @@ export function useDeliveryNotes() {
             if (!warehouseId) {
                 throw new Error("No se especificó un almacén de origen para este remito. No se puede descontar el stock.");
             }
-            for (const item of deliveryNoteData.items) {
-              const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-              const productSnap = await transaction.get(productRef);
-              if (productSnap.exists()) {
-                const productData = productSnap.data() as Product;
-                
-                // For composite products, decrement components' stock
-                if (productData.composition && productData.composition.length > 0) {
-                  for (const component of productData.composition) {
-                    // We assume components are supplies for now. A more robust system might need to check products too.
-                    const componentRef = doc(db, `companies/${activeCompany.id}/supplies`, component.supplyId);
-                    const componentSnap = await transaction.get(componentRef);
-                    if (componentSnap.exists() && (componentSnap.data() as Supply).stockTracking) {
-                      const quantityToDecrement = component.quantity * item.quantity;
-                      transaction.update(componentRef, { 
-                        [`stock.${warehouseId}`]: increment(-quantityToDecrement),
-                      });
-                    }
-                  }
-                } else if (productData.stockTracking) {
-                   // For simple products, decrement its own stock
-                   const stockField = `stock.${warehouseId}.physical`;
-                   transaction.update(productRef, { 
-                     [stockField]: increment(-item.quantity)
-                   });
-                }
-              }
-            }
+            // Use the new centralized service to dispatch stock
+            await dispatchStock(transaction, activeCompany.id, deliveryNoteData.items, warehouseId);
           }
 
           const updateData: any = {
