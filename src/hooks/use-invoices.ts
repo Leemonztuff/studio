@@ -24,7 +24,7 @@ import { useToast } from "./use-toast";
 import type { DeliveryNote } from "./use-delivery-notes";
 import type { Order } from "./use-orders";
 import { useCollection } from "./use-collection";
-import { useWarehouses } from "./use-warehouses";
+import { createInvoiceFromDeliveryNote as createInvoiceFromDeliveryNoteService, createInvoiceFromOrder as createInvoiceFromOrderService } from "@/services/invoice-service";
 
 interface InvoiceItem {
   productId: string;
@@ -264,52 +264,11 @@ export function useInvoices() {
   const createInvoiceFromDeliveryNote = useCallback(async (deliveryNote: DeliveryNote) => {
     if (!activeCompany) throw new Error("No active company found");
     try {
-        await runTransaction(db, async (transaction) => {
-            const deliveryNoteRef = doc(db, `companies/${activeCompany.id}/delivery_notes`, deliveryNote.id);
-            const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
-            if (!deliveryNoteSnap.exists() || deliveryNoteSnap.data().relatedInvoiceId) {
-                throw new Error("El remito ya ha sido facturado.");
-            }
-            
-            const subtotal = deliveryNote.items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0);
-            const taxAmount = subtotal * 0.21;
-            const total = subtotal + taxAmount;
-
-            const invoiceNumber = await generateInvoiceNumber();
-            const newInvoiceRef = doc(getCollection("invoices"));
-            
-            const clientRef = doc(getCollection("clients"), deliveryNote.clientId);
-
-            const itemsWithTypes = await Promise.all(deliveryNote.items.map(async item => {
-                const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-                const productSnap = await getDoc(productRef); // Using getDoc is fine here as we are not modifying the product
-                return { ...item, type: productSnap.exists() ? productSnap.data().type : 'product' };
-            }));
-
-            const newInvoice: Omit<Invoice, 'id'|'createdAt'> = {
-                invoiceNumber,
-                clientId: deliveryNote.clientId,
-                clientName: deliveryNote.clientName,
-                date: serverTimestamp() as Timestamp,
-                status: 'pending',
-                items: itemsWithTypes,
-                subtotal,
-                taxAmount,
-                total,
-                totalPaid: 0,
-                pendingAmount: total,
-                deliveryNoteId: deliveryNote.id,
-            };
-            
-            transaction.set(newInvoiceRef, { ...newInvoice, createdAt: serverTimestamp() });
-            transaction.update(deliveryNoteRef, { relatedInvoiceId: newInvoiceRef.id });
-            transaction.update(clientRef, { balance: increment(-total) });
-        });
-         toast({
+        await createInvoiceFromDeliveryNoteService(activeCompany.id, deliveryNote);
+        toast({
           title: "Factura Generada",
           description: `Se creó una factura a partir del remito ${deliveryNote.deliveryNoteNumber}.`,
         });
-
     } catch(e: any) {
          toast({
           title: "Error al Facturar",
@@ -318,7 +277,7 @@ export function useInvoices() {
         });
         throw e;
     }
-  }, [activeCompany, getCollection, toast]);
+  }, [activeCompany, toast]);
 
   const getInvoice = useCallback(async (invoiceId: string): Promise<Invoice | null> => {
     if (!activeCompany) return null;
@@ -338,52 +297,7 @@ export function useInvoices() {
   const createInvoiceFromOrder = useCallback(async (order: Order) => {
     if (!activeCompany) throw new Error("No active company found");
     try {
-      // --- 1. Perform all reads outside the transaction ---
-      const invoiceNumber = await generateInvoiceNumber();
-      
-      const itemsWithTypes = await Promise.all(order.items.map(async item => {
-        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-        const productSnap = await getDoc(productRef);
-        return { ...item, type: productSnap.exists() ? (productSnap.data().type as 'product' | 'service') : 'product' };
-      }));
-
-      // --- 2. Execute the transaction with writes only (and minimal reads) ---
-      await runTransaction(db, async (transaction) => {
-        const orderRef = doc(db, `companies/${activeCompany.id}/orders`, order.id);
-        const orderSnap = await transaction.get(orderRef);
-
-        if (!orderSnap.exists() || orderSnap.data().status !== 'pending') {
-          throw new Error("La nota de pedido ya no está disponible o ya ha sido procesada.");
-        }
-        if (orderSnap.data().relatedInvoiceId || orderSnap.data().relatedDeliveryNoteId) {
-          throw new Error("La nota de pedido ya tiene una factura o remito asociado.");
-        }
-
-        const { clientId, clientName, total, subtotal, taxAmount } = order;
-        const newInvoiceRef = doc(getCollection("invoices"));
-        const clientRef = doc(getCollection("clients"), clientId);
-
-        const newInvoice: Omit<Invoice, 'id' | 'createdAt'> = {
-          invoiceNumber,
-          clientId,
-          clientName,
-          date: serverTimestamp() as Timestamp,
-          status: 'pending',
-          items: itemsWithTypes,
-          subtotal,
-          taxAmount,
-          total,
-          totalPaid: 0,
-          pendingAmount: total,
-          orderId: order.id,
-        };
-
-        // --- All writes at the end ---
-        transaction.set(newInvoiceRef, { ...newInvoice, createdAt: serverTimestamp() });
-        transaction.update(orderRef, { status: 'completed', relatedInvoiceId: newInvoiceRef.id });
-        transaction.update(clientRef, { balance: increment(-total) });
-      });
-
+      await createInvoiceFromOrderService(activeCompany.id, order);
       toast({
         title: "Factura Generada Directamente",
         description: `Se creó una factura desde la nota de pedido ${order.orderNumber}.`,
@@ -397,7 +311,7 @@ export function useInvoices() {
       });
       throw e;
     }
-  }, [activeCompany, getCollection, toast]);
+  }, [activeCompany, toast]);
 
   return { invoices, loading, error, addInvoice, updateInvoice, createInvoiceFromDeliveryNote, getInvoice, createInvoiceFromOrder };
 }
