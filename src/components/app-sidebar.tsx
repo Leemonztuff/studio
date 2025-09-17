@@ -24,7 +24,8 @@ import {
   BookCopy,
   Store,
   Wallet,
-  Factory
+  Factory,
+  Columns3
 } from 'lucide-react';
 
 import {
@@ -64,6 +65,7 @@ const productionGroup = {
     icon: Factory,
     items: [
         { href: '/dashboard/work-orders', label: 'Órdenes de Trabajo', icon: Factory },
+        { href: '/dashboard/production-tracking', label: 'Seguimiento', icon: Columns3 },
     ]
 };
 

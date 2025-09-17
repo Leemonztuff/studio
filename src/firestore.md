@@ -21,7 +21,8 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - purchases (colección)
   - expenses (colección)
   - cash_entries (colección)
-  - work_orders (colección) // NUEVO
+  - work_orders (colección)
+  - production_batches (colección) // NUEVO
   - covenants (colección)
   - pricelists (colección)
   - warehouses (colección)
@@ -160,7 +161,7 @@ Catálogo de artículos y servicios que ofrece la empresa.
 
 ---
 
-### 2.5. Órdenes de Trabajo (`work_orders`) - NUEVO
+### 2.5. Órdenes de Trabajo (`work_orders`)
 
 Gestiona el proceso de producción o transformación de inventario.
 
@@ -198,11 +199,34 @@ Gestiona el proceso de producción o transformación de inventario.
   - `sourceMaterials`: Lista de productos y cantidades que se consumen.
   - `resultingProduct`: El producto que se crea.
 
+---
+
+### 2.6. Lotes de Producción (`production_batches`) - NUEVO
+
+Representa un grupo de productos que se mueven a través del pipeline de producción.
+
+- **Colección:** `companies/{companyId}/production_batches`
+- **Documento:** `{batchId}`
+
+#### Esquema JSON (`production_batches/{batchId}`)
+```json
+{
+    "batchNumber": "string", // ej: "LOTE-2024-001"
+    "productName": "string", // Producto final que se está fabricando
+    "quantity": "number",
+    "status": "string", // "WAREHOUSE_RAW", "OUT_TO_PRINTING", "WAREHOUSE_PRINTED", "OUT_TO_LAB", "WAREHOUSE_FINISHED"
+    "currentWorkOrderId": "string", // ID de la OT activa para esta etapa
+    "createdAt": "timestamp",
+    "updatedAt": "timestamp"
+}
+```
+- **Campos Clave:**
+  - `status`: Etapa actual del pipeline. Permite visualizar el lote en la columna correcta.
 
 (El resto de las colecciones permanece igual)
 ---
 
-### 2.6. Listas de Precios (`pricelists`)
+### 2.7. Listas de Precios (`pricelists`)
 
 Permite definir precios personalizados para diferentes grupos de clientes.
 
@@ -227,7 +251,7 @@ Permite definir precios personalizados para diferentes grupos de clientes.
 
 ---
 
-### 2.7. Convenios (`covenants`)
+### 2.8. Convenios (`covenants`)
 
 Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a una lista de precios. Contiene las reglas de negocio específicas.
 
@@ -260,7 +284,7 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
 
 ---
 
-### 2.8. Clientes (`clients`)
+### 2.9. Clientes (`clients`)
 
 Registros de los clientes de la empresa.
 
@@ -288,7 +312,7 @@ Registros de los clientes de la empresa.
 
 ---
 
-### 2.9. Compras (`purchases`)
+### 2.10. Compras (`purchases`)
 
 Registros de las compras a proveedores.
 
@@ -323,7 +347,7 @@ Registros de las compras a proveedores.
 ---
 
 
-### 2.10. Recibos (`receipts`)
+### 2.11. Recibos (`receipts`)
 
 Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 
@@ -368,4 +392,7 @@ Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 11. **Órdenes de Trabajo por Fecha:**
     - **Colección:** `work_orders`
     - **Campos:** `date` (descendente)
-```
+
+12. **Lotes de Producción por Fecha:**
+    - **Colección:** `production_batches`
+    - **Campos:** `createdAt` (descendente)
