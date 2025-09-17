@@ -24,6 +24,8 @@ import { useCompany } from "@/hooks/use-company.tsx";
 import { useToast } from "./use-toast";
 import { useCollection } from "./use-collection";
 import { receiveStock } from "@/services/inventory-service";
+import { createPurchase } from "@/services/purchase-service";
+
 
 interface PurchaseItem {
   itemId: string;
@@ -84,97 +86,16 @@ export function usePurchases() {
     return collection(db, `companies/${activeCompany.id}/${collectionName}`);
   }, [activeCompany]);
 
-
-  const generatePurchaseNumber = async (): Promise<string> => {
-    const purchasesCollectionRef = getCollection("purchases");
-    const q = query(purchasesCollectionRef, orderBy("purchaseNumber", "desc"), limit(1));
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return "COM-001";
-    }
-    const lastNumber = querySnapshot.docs[0].data().purchaseNumber;
-    const lastNum = parseInt(lastNumber.split("-")[1]);
-    const newNum = (lastNum + 1).toString().padStart(3, '0');
-    return `COM-${newNum}`;
-  };
-
   const addPurchase = useCallback(
     async (purchaseData: PurchaseFormValues) => {
       if (!activeCompany) throw new Error("No active company found");
 
       try {
-        await runTransaction(db, async (transaction) => {
-            const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, purchaseData.supplierId);
-            const supplierSnap = await transaction.get(supplierRef);
-            if (!supplierSnap.exists()) throw new Error("Supplier not found");
-
-            const supplierName = supplierSnap.data().name;
-            const purchaseNumber = await generatePurchaseNumber();
-
-            let total = 0;
-            const itemsPromises = purchaseData.items.map(async (item) => {
-              const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
-              // Use transaction.get within a transaction
-              const itemSnap = await transaction.get(itemRef);
-              if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
-
-              total += item.quantity * item.unitCost;
-              return {
-                ...item,
-                itemName: itemSnap.data().name,
-              };
-            });
-
-            const items = await Promise.all(itemsPromises);
-
-            const newPurchaseRef = doc(getCollection("purchases"));
-
-            const newPurchase: Omit<Purchase, 'id' | 'createdAt'> = {
-              purchaseNumber,
-              supplierId: purchaseData.supplierId,
-              supplierName,
-              warehouseId: purchaseData.warehouseId,
-              treasuryAccountId: purchaseData.treasuryAccountId,
-              date: Timestamp.fromDate(purchaseData.date),
-              status: purchaseData.status,
-              items,
-              total,
-              notes: purchaseData.notes || '',
-            };
-            
-            // 1. Update stock if received
-            if (purchaseData.status === 'received') {
-              await receiveStock(transaction, activeCompany.id, items, purchaseData.warehouseId);
-            }
-            
-            // 2. Create cash flow entry and update treasury account
-            const cashFlowRef = doc(getCollection("cash_flow_entries"));
-            const accountRef = doc(getCollection("treasury_accounts"), purchaseData.treasuryAccountId);
-            
-            transaction.set(cashFlowRef, {
-                date: Timestamp.fromDate(purchaseData.date),
-                type: "expense",
-                amount: total,
-                treasuryAccountId: purchaseData.treasuryAccountId,
-                description: `Compra N° ${purchaseNumber} a ${supplierName}`,
-                relatedDocumentId: newPurchaseRef.id,
-                relatedDocumentType: "purchase",
-                createdAt: serverTimestamp(),
-            });
-
-            transaction.update(accountRef, {
-                currentBalance: increment(-total)
-            });
-
-            // 3. Create the purchase document
-            transaction.set(newPurchaseRef, { ...newPurchase, createdAt: serverTimestamp() });
-        });
-
-         toast({
+        await createPurchase(activeCompany.id, purchaseData);
+        toast({
           title: "¡Éxito!",
           description: "La compra se ha registrado correctamente.",
         });
-
       } catch (error: any) {
         console.error("Error adding purchase: ", error);
         toast({
@@ -185,7 +106,7 @@ export function usePurchases() {
         throw error;
       }
     },
-    [activeCompany, toast, getCollection]
+    [activeCompany, toast]
   );
 
   const updatePurchase = useCallback(
