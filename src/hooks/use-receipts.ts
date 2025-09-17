@@ -186,4 +186,7 @@ export function useReceipts() {
       console.error(e);
       return null;
     }
-  
+  }, [activeCompany, getCollection]);
+
+  return { receipts, loading, error, createReceipt, getReceipt };
+}

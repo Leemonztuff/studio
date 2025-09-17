@@ -84,7 +84,7 @@ export function usePurchases() {
 
 
   const updateStock = async (
-    transactionOrBatch: Transaction | WriteBatch,
+    transaction: Transaction,
     companyId: string,
     items: { itemId: string; itemType: 'product' | 'supply', quantity: number }[],
     warehouseId: string,
@@ -95,14 +95,12 @@ export function usePurchases() {
     for (const item of items) {
         const itemRef = getItemRef(companyId, item.itemId, item.itemType);
         
-        const itemSnap = 'get' in transactionOrBatch 
-          ? await transactionOrBatch.get(itemRef) 
-          : await getDoc(itemRef);
+        const itemSnap = await transaction.get(itemRef);
         
         if (itemSnap.exists() && itemSnap.data().stockTracking) {
             const quantity = operation === 'add' ? item.quantity : -item.quantity;
             const stockUpdateField = `stock.${warehouseId}`;
-            transactionOrBatch.update(itemRef, {
+            transaction.update(itemRef, {
                 [stockUpdateField]: increment(quantity)
             });
         }
@@ -138,8 +136,8 @@ export function usePurchases() {
             let total = 0;
             const itemsPromises = purchaseData.items.map(async (item) => {
               const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
-              // Use getDoc because we are in a transaction and might not need to re-read if not modifying
-              const itemSnap = await getDoc(itemRef);
+              // Use transaction.get within a transaction
+              const itemSnap = await transaction.get(itemRef);
               if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
 
               total += item.quantity * item.unitCost;
@@ -237,8 +235,8 @@ export function usePurchases() {
 
           // Find and prepare to update cash flow entry
           const cashFlowQuery = query(getCollection("cash_flow_entries"), where("relatedDocumentId", "==", purchaseId), limit(1));
-          const cashFlowSnapshot = await getDocs(cashFlowQuery);
-          const cashFlowDoc = cashFlowSnapshot.docs[0];
+          const cashFlowDocs = await getDocs(cashFlowQuery);
+          const cashFlowDoc = cashFlowDocs.docs[0];
 
           // Prepare new data
           const supplierId = purchaseData.supplierId || oldData.supplierId;
@@ -247,19 +245,21 @@ export function usePurchases() {
           if (!supplierSnap.exists()) throw new Error("Supplier not found");
           const supplierName = supplierSnap.data().name;
 
-          let total = 0;
-          const items = purchaseData.items ? await Promise.all(purchaseData.items.map(async (item) => {
-            const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
-            const itemSnap = await getDoc(itemRef);
-            if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
-            total += item.quantity * item.unitCost;
-            return { ...item, itemName: itemSnap.data().name };
-          })) : oldData.items;
+          let total = oldData.total;
+          let items: PurchaseItem[] = oldData.items;
 
-          if (!purchaseData.items) {
-            total = oldData.total;
+          if(purchaseData.items) {
+            total = 0;
+            const itemsPromises = purchaseData.items.map(async (item) => {
+                const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
+                const itemSnap = await transaction.get(itemRef);
+                if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
+                total += item.quantity * item.unitCost;
+                return { ...item, itemName: itemSnap.data().name };
+            });
+            items = await Promise.all(itemsPromises);
           }
-
+          
           const updateData: any = {
             ...purchaseData,
             supplierName,

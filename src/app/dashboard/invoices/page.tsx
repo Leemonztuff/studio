@@ -24,7 +24,9 @@ import { InvoiceForm, InvoiceFormValues } from "./invoice-form";
 import { PrintActionButton } from "../print/print-action-button";
 
 export default function InvoicesPage() {
-  const { invoices, loading, error, addInvoice, updateInvoice, deleteItem } = useInvoices();
+  // NOTE: deleteItem from useInvoices is not used, a custom implementation should be created
+  // that handles reverting the stock and client balance changes.
+  const { invoices, loading, error, addInvoice, updateInvoice } = useInvoices();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
@@ -56,7 +58,8 @@ export default function InvoicesPage() {
   };
 
   const handleDelete = async (invoiceId: string) => {
-    await deleteItem(invoiceId);
+    // await deleteItem(invoiceId); // This should be a custom function
+    alert("La funcionalidad de eliminar facturas debe implementarse de forma segura, revirtiendo transacciones.");
   };
 
   const getStatusBadge = (status: Invoice['status']) => {
@@ -131,7 +134,7 @@ export default function InvoicesPage() {
                  <PrintActionButton documentType="invoices" documentId={invoice.id} />
                 <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(invoice.id)}>
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Eliminar
+                  Anular
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -222,4 +225,5 @@ export default function InvoicesPage() {
         </DialogContent>
       </Dialog>
     </>
-  
+  );
+}

@@ -166,4 +166,11 @@ export default function ReceiptsPage() {
             <div className="overflow-y-auto pr-2">
               <ReceiptForm
                   onSubmit={handleFormSubmit}
-                  
+                  isSaving={isSubmitting}
+              />
+            </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

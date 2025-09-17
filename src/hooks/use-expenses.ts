@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { Timestamp, serverTimestamp, runTransaction, doc, collection, increment, query, where, getDocs } from "firebase/firestore";
+import { Timestamp, serverTimestamp, runTransaction, doc, collection, increment, query, where, getDocs, limit } from "firebase/firestore";
 import { useCollection } from "./use-collection";
 import { db } from "@/lib/firebase";
 import { useCompany } from "./use-company";
@@ -38,9 +38,6 @@ export function useExpenses() {
   const {
     data: expenses,
     loading,
-    addItem,
-    updateItem,
-    deleteItem,
   } = useCollection<Expense>("expenses");
 
   const getCollection = useCallback((collectionName: string) => {

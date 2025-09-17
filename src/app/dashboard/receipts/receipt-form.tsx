@@ -27,6 +27,7 @@ import { useClients } from "@/hooks/use-clients";
 import { useInvoices, Invoice } from "@/hooks/use-invoices";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { format } from "date-fns";
 
 
 export const receiptSchema = z.object({
@@ -80,7 +81,7 @@ export function ReceiptForm({ onSubmit, isSaving }: ReceiptFormProps) {
     if (selectedClientId) {
       const clientInvoices = invoices.filter(inv => inv.clientId === selectedClientId && inv.status !== 'paid' && inv.status !== 'cancelled');
       setPendingInvoices(clientInvoices);
-      form.reset({ ...form.getValues(), imputations: [], amount: 0 }); // Reset imputations when client changes
+      form.reset({ ...form.getValues(), imputations: [], amount: 0, clientId: selectedClientId, date: new Date() });
     } else {
       setPendingInvoices([]);
     }
@@ -264,4 +265,8 @@ export function ReceiptForm({ onSubmit, isSaving }: ReceiptFormProps) {
         <Button type="submit" disabled={isSaving} className="w-full">
           {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {isSaving ? "Guardando Cobro..." : "Guardar Cobro y Generar Recibo"}
-        </
+        </Button>
+      </form>
+    </Form>
+  );
+}

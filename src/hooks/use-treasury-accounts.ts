@@ -33,7 +33,6 @@ export function useTreasuryAccounts() {
     data: accounts,
     loading,
     addItem: baseAddItem,
-    updateItem: baseUpdateItem,
     deleteItem: deleteAccount,
   } = useCollection<TreasuryAccount>("treasury_accounts");
 
@@ -71,7 +70,7 @@ export function useTreasuryAccounts() {
       transaction.update(accountRef, updateData);
     });
 
-  }, [activeCompany, baseUpdateItem]);
+  }, [activeCompany]);
 
   return { accounts, loading, addAccount, updateAccount, deleteAccount };
 }
