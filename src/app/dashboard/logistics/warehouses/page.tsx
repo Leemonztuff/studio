@@ -7,16 +7,20 @@ import { useWarehouses, type Warehouse as WarehouseType } from "@/hooks/use-ware
 import { WarehouseForm, WarehouseFormValues } from "./warehouse-form";
 import { DashboardPage } from "@/components/dashboard-page";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 export default function WarehousesPage() {
   const { warehouses, loading, error, addWarehouse, updateWarehouse, deleteWarehouse } = useWarehouses();
 
   const warehouseColumns = [
     { header: "Nombre", accessor: (w: WarehouseType) => (
-      <div className="flex items-center gap-2">
-        <span>{w.name}</span>
-        {w.isDefault && <Badge variant="outline">Default</Badge>}
-      </div>
+      <Button variant="link" asChild className="p-0 h-auto">
+        <Link href={`/dashboard/logistics/warehouses/${w.id}`} className="flex items-center gap-2">
+          <span>{w.name}</span>
+          {w.isDefault && <Badge variant="outline">Default</Badge>}
+        </Link>
+      </Button>
     )},
     { header: "Descripción", accessor: (w: WarehouseType) => w.description || '-', hiddenOnMobile: true },
     { header: "Creado el", accessor: (w: WarehouseType) => w.createdAt ? format(w.createdAt.toDate(), 'dd/MM/yyyy') : '-', hiddenOnMobile: true },
