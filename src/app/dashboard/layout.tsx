@@ -103,7 +103,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col w-full">
             <AppHeader />
