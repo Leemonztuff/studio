@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useNotifications, Notification } from "@/hooks/use-notifications";
+import { useNotifications, Notification } from "@/hooks/use-notifications.tsx";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BellOff, BellRing, Check } from "lucide-react";

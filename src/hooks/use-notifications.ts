@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, query, orderBy, onSnapshot, limit, Timestamp, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, limit, Timestamp, writeBatch, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useCompany } from './use-company';
 import { useToast } from './use-toast';
@@ -45,7 +45,7 @@ export function useNotifications() {
             // Logic to only show toast for new notifications, not on initial load
             if (!isFirstLoad) {
                 const oldNotifications = new Set(notifications.map(n => n.id));
-                const newNotification = fetchedNotifications.find(n => !oldNotifications.has(n.id));
+                const newNotification = fetchedNotifications.find(n => !oldNotifications.has(n.id) && !n.read);
 
                 if (newNotification) {
                     toast({

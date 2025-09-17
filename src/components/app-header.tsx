@@ -1,3 +1,4 @@
+
 'use client';
 import Link from "next/link";
 import React from 'react';
@@ -25,7 +26,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
@@ -37,7 +37,7 @@ import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompany } from "@/hooks/use-company";
 import { Skeleton } from "./ui/skeleton";
-import { useNotifications } from "@/hooks/use-notifications";
+import { useNotifications } from "@/hooks/use-notifications.tsx";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { formatDistanceToNow } from "date-fns";
 import { es } from 'date-fns/locale';

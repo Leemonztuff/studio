@@ -1,3 +1,4 @@
+
 'use client';
 import type { ReactNode } from "react";
 import React from 'react';
@@ -14,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
 import AppHeader from "@/components/app-header";
-import { useNotifications } from "@/hooks/use-notifications";
+import { useNotifications } from "@/hooks/use-notifications.tsx";
 
 const companySetupSchema = z.object({
   companyName: z.string().min(3, { message: "El nombre de la empresa es requerido." }),
