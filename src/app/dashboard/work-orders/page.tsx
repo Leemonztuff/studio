@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Factory, MoreHorizontal, Pencil, Trash2, Rocket, AlertCircle, Play, CheckCircle2, Ban, PlusCircle } from "lucide-react";
+import { Factory, MoreHorizontal, Pencil, Trash2, Rocket, AlertCircle, Play, CheckCircle2, Ban } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +23,7 @@ export default function WorkOrdersPage() {
 
   const handleFormSubmit = async (values: WorkOrderFormValues) => {
     await addWorkOrder(values);
+    return true;
   };
   
   const handleUpdateStatus = async (id: string, status: WorkOrder['status']) => {
@@ -105,15 +106,6 @@ export default function WorkOrdersPage() {
         title: "No hay órdenes de trabajo.",
         description: "Crea tu primera orden para gestionar la producción y transformación de inventario.",
       }}
-    >
-       <Button size="sm" className="h-8 gap-1" onClick={() => {}}>
-            <PlusCircle className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                Añadir Orden
-            </span>
-        </Button>
-    </DashboardPage>
+    />
   );
 }
-
-    
