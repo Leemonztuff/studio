@@ -1,4 +1,3 @@
-
 "use client";
 
 import { z } from "zod";
@@ -94,7 +93,7 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
     const isProduct = /producto|kit|final/i.test(itemName);
     try {
         if (isProduct) {
-            await addProduct({ name: itemName, type: 'product', price: 0, stockTracking: true });
+            await addProduct({ name: itemName, type: 'product', price: 0, stockTracking: true, composition: [], status: 'active' });
         } else {
             await addSupply({ name: itemName, stockTracking: true });
         }
@@ -314,5 +313,3 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
     </Form>
   );
 }
-
-    
