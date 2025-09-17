@@ -79,6 +79,22 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
         notes: "",
     },
   });
+  
+  // Effect to set default values once data is loaded
+  React.useEffect(() => {
+    if (!defaultValues && !loadingWarehouses && !loadingAccounts) {
+      form.reset({
+        date: new Date(),
+        items: [{ itemId: "", itemType: 'supply', quantity: 1, unitCost: 0 }],
+        status: "pending",
+        warehouseId: warehouses.find(w => w.isDefault)?.id || "",
+        treasuryAccountId: accounts.find(a => a.isDefault)?.id || "",
+        notes: "",
+        supplierId: "",
+      });
+    }
+  }, [loadingWarehouses, loadingAccounts, warehouses, accounts, form, defaultValues]);
+
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
@@ -342,3 +358,5 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
     </Form>
   );
 }
+
+    
