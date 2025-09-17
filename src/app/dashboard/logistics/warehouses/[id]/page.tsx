@@ -98,67 +98,69 @@ export default function WarehouseDetailPage() {
   }
 
   return (
-    <div className="flex-1 space-y-4">
-        <div className="flex items-center gap-4">
-             <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => router.back()}>
-                <ArrowLeft className="h-4 w-4" />
-                <span className="sr-only">Volver</span>
-            </Button>
-            <h1 className="text-lg font-semibold md:text-2xl font-headline">
-                Inventario de: {warehouse.name}
-            </h1>
-        </div>
-        <Card>
-            <CardHeader>
-                <CardTitle>Stock Actual</CardTitle>
-                <CardDescription>
-                    Lista de todos los productos e insumos disponibles en este almacén.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                 <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="w-[64px] hidden md:table-cell"></TableHead>
-                            <TableHead>Nombre del Ítem</TableHead>
-                            <TableHead>Tipo</TableHead>
-                            <TableHead className="text-right">Cantidad</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {stockItems.length > 0 ? (
-                            stockItems.map(item => (
-                                <TableRow key={item.id}>
-                                    <TableCell className="hidden md:table-cell">
-                                        <Image
-                                            alt={item.name}
-                                            className="aspect-square rounded-md object-cover"
-                                            height="40"
-                                            src={item.imageUrl || `https://picsum.photos/seed/${item.id}/40/40`}
-                                            width="40"
-                                        />
-                                    </TableCell>
-                                    <TableCell className="font-medium">{item.name}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={item.type === 'product' ? 'secondary' : 'outline'}>
-                                            {item.type === 'product' ? 'Producto' : 'Insumo'}
-                                        </badge>
-                                    </TableCell>
-                                    <TableCell className="text-right font-mono">{item.quantity}</TableCell>
-                                </TableRow>
-                            ))
-                        ) : (
+    <>
+        <div className="flex-1 space-y-4">
+            <div className="flex items-center gap-4">
+                <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => router.back()}>
+                    <ArrowLeft className="h-4 w-4" />
+                    <span className="sr-only">Volver</span>
+                </Button>
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">
+                    Inventario de: {warehouse.name}
+                </h1>
+            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Stock Actual</CardTitle>
+                    <CardDescription>
+                        Lista de todos los productos e insumos disponibles en este almacén.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
                             <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">
-                                    <Inbox className="mx-auto h-8 w-8 text-muted-foreground" />
-                                    <p className="mt-2 text-muted-foreground">Este almacén está vacío.</p>
-                                </TableCell>
+                                <TableHead className="w-[64px] hidden md:table-cell"></TableHead>
+                                <TableHead>Nombre del Ítem</TableHead>
+                                <TableHead>Tipo</TableHead>
+                                <TableHead className="text-right">Cantidad</TableHead>
                             </TableRow>
-                        )}
-                    </TableBody>
-                 </Table>
-            </CardContent>
-        </Card>
-    </div>
+                        </TableHeader>
+                        <TableBody>
+                            {stockItems.length > 0 ? (
+                                stockItems.map(item => (
+                                    <TableRow key={item.id}>
+                                        <TableCell className="hidden md:table-cell">
+                                            <Image
+                                                alt={item.name}
+                                                className="aspect-square rounded-md object-cover"
+                                                height="40"
+                                                src={item.imageUrl || `https://picsum.photos/seed/${item.id}/40/40`}
+                                                width="40"
+                                            />
+                                        </TableCell>
+                                        <TableCell className="font-medium">{item.name}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={item.type === 'product' ? 'secondary' : 'outline'}>
+                                                {item.type === 'product' ? 'Producto' : 'Insumo'}
+                                            </badge>
+                                        </TableCell>
+                                        <TableCell className="text-right font-mono">{item.quantity}</TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">
+                                        <Inbox className="mx-auto h-8 w-8 text-muted-foreground" />
+                                        <p className="mt-2 text-muted-foreground">Este almacén está vacío.</p>
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </div>
+    </>
   )
 }
