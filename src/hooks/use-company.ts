@@ -162,7 +162,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         if (!activeCompany) return { error: "No active company selected" };
 
         const collectionsToDelete = [
-            'clients', 'products', 'suppliers', 'carriers', 'covenants', 
+            'clients', 'products', 'supplies', 'suppliers', 'carriers', 'covenants', 
             'pricelists', 'warehouses', 'orders', 'proforma_invoices', 
             'delivery_notes', 'invoices', 'receipts', 'purchases', 'expenses', 
             'cash_flow_entries', 'treasury_accounts', 'work_orders', 
