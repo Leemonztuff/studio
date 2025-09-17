@@ -17,6 +17,7 @@ import {
   addDoc,
   query,
   increment,
+  deleteDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company.tsx";
@@ -86,9 +87,8 @@ export function useOrders() {
   const {
     data: orders,
     loading,
-    addItem,
+    addItem: baseAddItem,
     updateItem,
-    deleteItem: deleteOrder,
   } = useCollection<Order>("orders");
   const { toast } = useToast();
 
@@ -265,6 +265,39 @@ export function useOrders() {
       return null;
     }
   }, [getOrdersCollection]);
+  
+  const deleteOrder = useCallback(async (orderId: string) => {
+    if (!activeCompany) throw new Error("No active company found");
+    try {
+        await runTransaction(db, async (transaction) => {
+            const orderRef = doc(getOrdersCollection(), orderId);
+            const orderSnap = await transaction.get(orderRef);
+            if (!orderSnap.exists()) {
+                throw new Error("La nota de pedido no existe o ya fue eliminada.");
+            }
+            const orderData = orderSnap.data() as Order;
+
+            // Only release stock if the order was in a state where stock was committed
+            if (orderData.status === 'pending' && orderData.warehouseId) {
+                await releaseCommittedStock(transaction, activeCompany.id, orderData.items, orderData.warehouseId);
+            }
+
+            // Finally, delete the order document
+            transaction.delete(orderRef);
+        });
+         toast({
+          title: "Pedido Eliminado",
+          description: "El pedido y el stock comprometido han sido revertidos.",
+        });
+    } catch (error: any) {
+         toast({
+          title: "Error al eliminar el pedido",
+          description: error.message,
+          variant: "destructive",
+        });
+    }
+  }, [getOrdersCollection, activeCompany, toast]);
+
 
   return { orders, loading, addOrder, updateOrder, deleteOrder, getOrder };
 }
