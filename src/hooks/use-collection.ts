@@ -15,6 +15,7 @@ import {
   DocumentData,
   WithFieldValue,
   UpdateData,
+  orderBy,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -25,7 +26,10 @@ export interface DocumentWithId extends DocumentData {
   createdAt: Timestamp;
 }
 
-export function useCollection<T extends DocumentWithId>(collectionName: string) {
+export function useCollection<T extends DocumentWithId>(
+  collectionName: string,
+  orderByField: string = "createdAt"
+) {
   const { activeCompany } = useCompany();
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,16 +50,22 @@ export function useCollection<T extends DocumentWithId>(collectionName: string) 
     }
 
     setLoading(true);
-    const collectionRef = collection(db, `companies/${activeCompany.id}/${collectionName}`);
-    const q = query(collectionRef);
+    const collectionRef = collection(
+      db,
+      `companies/${activeCompany.id}/${collectionName}`
+    );
+    const q = query(collectionRef, orderBy(orderByField, "desc"));
 
     const unsubscribe = onSnapshot(
       q,
       (querySnapshot) => {
-        const data = querySnapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        } as T));
+        const data = querySnapshot.docs.map(
+          (doc) =>
+            ({
+              id: doc.id,
+              ...doc.data(),
+            } as T)
+        );
         setData(data);
         setLoading(false);
       },
@@ -71,7 +81,7 @@ export function useCollection<T extends DocumentWithId>(collectionName: string) 
     );
 
     return () => unsubscribe();
-  }, [activeCompany, collectionName, toast]);
+  }, [activeCompany, collectionName, toast, orderByField]);
 
   const addItem = useCallback(
     async (itemData: WithFieldValue<Omit<T, "id" | "createdAt">>) => {

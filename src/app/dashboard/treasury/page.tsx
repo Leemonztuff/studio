@@ -7,8 +7,8 @@ import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import { DashboardPage } from "@/components/dashboard-page";
 import { AccountForm } from "./account-form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CashFlowList } from "./cash-flow-list";
 
 export default function TreasuryPage() {
   const { accounts, loading, error, addAccount, updateAccount, deleteAccount } = useTreasuryAccounts();
@@ -76,19 +76,7 @@ export default function TreasuryPage() {
                 />
             </TabsContent>
             <TabsContent value="cash-flow">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="font-headline">Flujo de Caja</CardTitle>
-                        <CardDescription>
-                            Aquí verás un registro detallado de todos los ingresos y egresos de tu negocio.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <div className="h-48 flex items-center justify-center">
-                            <p className="text-muted-foreground">Próximamente...</p>
-                        </div>
-                    </CardContent>
-                </Card>
+                <CashFlowList />
             </TabsContent>
         </Tabs>
     </div>
