@@ -230,7 +230,7 @@ export default function LoginPage() {
       </div>
       <div className="hidden bg-muted lg:block">
         <div className="flex flex-col items-center justify-center h-full w-full bg-primary/10 text-primary-foreground" style={{backgroundColor: 'hsl(var(--primary))'}}>
-            <Briefcase className="h-24 w-24" />
+            <Image src="/briefcase.svg" alt="Logo de PymeWise" width={96} height={96} />
             <h1 className="text-5xl font-bold font-headline mt-4">PymeWise</h1>
             <p className="mt-2 text-lg text-primary-foreground/80">Gestión empresarial inteligente</p>
         </div>
