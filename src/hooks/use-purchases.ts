@@ -85,14 +85,16 @@ export function usePurchases() {
 
   const updateStock = async (
     transactionOrBatch: Transaction | WriteBatch,
+    companyId: string,
     items: { itemId: string; itemType: 'product' | 'supply', quantity: number }[],
     warehouseId: string,
     operation: 'add' | 'subtract'
   ) => {
-    if (!activeCompany) return;
+    if (!companyId) return;
 
     for (const item of items) {
-        const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
+        const itemRef = getItemRef(companyId, item.itemId, item.itemType);
+        
         const itemSnap = 'get' in transactionOrBatch 
           ? await transactionOrBatch.get(itemRef) 
           : await getDoc(itemRef);
@@ -136,6 +138,7 @@ export function usePurchases() {
             let total = 0;
             const itemsPromises = purchaseData.items.map(async (item) => {
               const itemRef = getItemRef(activeCompany.id, item.itemId, item.itemType);
+              // Use getDoc because we are in a transaction and might not need to re-read if not modifying
               const itemSnap = await getDoc(itemRef);
               if (!itemSnap.exists()) throw new Error(`Ítem no encontrado: ${item.itemId}`);
 
@@ -165,7 +168,7 @@ export function usePurchases() {
             
             // 1. Update stock if received
             if (purchaseData.status === 'received') {
-              await updateStock(transaction, items, purchaseData.warehouseId, 'add');
+              await updateStock(transaction, activeCompany.id, items, purchaseData.warehouseId, 'add');
             }
             
             // 2. Create cash flow entry and update treasury account
@@ -227,7 +230,7 @@ export function usePurchases() {
 
           // Revert old transaction
           if (oldStatus === 'received') {
-             await updateStock(transaction, oldData.items, oldData.warehouseId, 'subtract');
+             await updateStock(transaction, activeCompany.id, oldData.items, oldData.warehouseId, 'subtract');
           }
           const oldAccountRef = doc(getCollection("treasury_accounts"), oldData.treasuryAccountId);
           transaction.update(oldAccountRef, { currentBalance: increment(oldData.total) });
@@ -270,7 +273,7 @@ export function usePurchases() {
 
           // Apply new transaction
           if (newStatus === 'received') {
-            await updateStock(transaction, items, newWarehouseId, 'add');
+            await updateStock(transaction, activeCompany.id, items, newWarehouseId, 'add');
           }
           const newAccountRef = doc(getCollection("treasury_accounts"), newTreasuryAccountId);
           transaction.update(newAccountRef, { currentBalance: increment(-total) });
@@ -318,7 +321,7 @@ export function usePurchases() {
             
             // Revert changes
             if (purchase.status === 'received') {
-              await updateStock(transaction, purchase.items, purchase.warehouseId, 'subtract');
+              await updateStock(transaction, activeCompany.id, purchase.items, purchase.warehouseId, 'subtract');
             }
             const accountRef = doc(getCollection("treasury_accounts"), purchase.treasuryAccountId);
             transaction.update(accountRef, { currentBalance: increment(purchase.total) });
