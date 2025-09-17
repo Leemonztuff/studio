@@ -216,31 +216,30 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                   </p>
                 ) : (
                     <div className="space-y-2">
-                        {watchItems.filter(item => item.quantity > 0).map(item => (
-                             <div key={item.productId} className="flex justify-between items-center text-sm">
-                                <span>{item.quantity} x {item.productName}</span>
-                                <span className="font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</span>
-                            </div>
-                        ))}
+                        {watchItems.filter(item => item.quantity > 0).map(item => {
+                            const freebies = orderSummary.freeItemsByProduct[item.productId] || 0;
+                            return (
+                                <div key={item.productId} className="flex justify-between items-center text-sm">
+                                    <div className="flex items-center gap-2">
+                                        <span>{item.quantity} x {item.productName}</span>
+                                        {freebies > 0 && (
+                                            <span className="text-emerald-600 font-semibold text-xs flex items-center gap-1">
+                                                <Gift className="h-3 w-3"/> +{freebies} de regalo
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span className="font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</span>
+                                </div>
+                            )
+                        })}
                     </div>
                 )}
 
-                {orderSummary.appliedPromotions.length > 0 && (
+                {orderSummary.appliedPromotions.some(p => p.type === 'free_shipping') && (
                   <>
                     <Separator />
-                    <div className="space-y-2">
-                      <h4 className="text-sm font-semibold flex items-center gap-2">
-                        <Gift className="h-4 w-4 text-primary" />
-                        Promociones Aplicadas
-                      </h4>
-                      {orderSummary.appliedPromotions.map((promo, index) => (
-                        <div key={index} className="flex justify-between items-center text-sm text-emerald-600">
-                          <span>✨ {promo.description}</span>
-                          {promo.freeItems && (
-                            <span className="font-semibold">¡Recibes {promo.freeItems.quantity} unid. extra!</span>
-                          )}
-                        </div>
-                      ))}
+                    <div className="flex justify-between items-center text-sm text-emerald-600 font-medium">
+                      <span>✨ ¡Envío Gratis!</span>
                     </div>
                   </>
                 )}
