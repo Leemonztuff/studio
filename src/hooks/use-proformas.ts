@@ -18,7 +18,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCompany } from "@/hooks/use-company";
+import { useCompany } from "@/hooks/use-company.tsx";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 import { Order } from "./use-orders";
@@ -177,4 +177,5 @@ export function useProformas() {
     [activeCompany, getProformasCollection]
   );
 
-  return { proformas, loading, error, create
+  return { proformas, loading, error, createAdvanceProformaFromOrder, getProforma, deleteProforma, updateProformaStatus };
+}
