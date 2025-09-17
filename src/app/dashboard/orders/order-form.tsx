@@ -22,6 +22,7 @@ import { useProducts } from "@/hooks/use-products";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Order } from "@/hooks/use-orders";
+import { useToast } from "@/hooks/use-toast";
 
 export const orderSchema = z.object({
   clientId: z.string().min(1, "Debes seleccionar un cliente."),
@@ -44,8 +45,9 @@ interface OrderFormProps {
 }
 
 export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps) {
-  const { clients, loading: loadingClients } = useClients();
-  const { products, loading: loadingProducts } = useProducts();
+  const { clients, addClient, loading: loadingClients } = useClients();
+  const { products, addProduct, loading: loadingProducts } = useProducts();
+  const { toast } = useToast();
 
   const form = useForm<OrderFormValues>({
     resolver: zodResolver(orderSchema),
@@ -80,6 +82,24 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
     }
   }
 
+  const handleAddNewClient = async (clientName: string) => {
+    try {
+      await addClient({ name: clientName });
+      toast({title: "Cliente creado", description: `Se ha añadido a: ${clientName}`});
+    } catch(e) {
+       toast({ title: "Error", description: "No se pudo crear el cliente.", variant: "destructive"});
+    }
+  }
+  
+  const handleAddNewProduct = async (productName: string) => {
+     try {
+      await addProduct({ name: productName, type: 'product', price: 0, stockTracking: false, composition: [], status: 'active' });
+      toast({title: "Producto creado", description: `Se ha añadido: ${productName}`});
+    } catch(e) {
+       toast({ title: "Error", description: "No se pudo crear el producto.", variant: "destructive"});
+    }
+  }
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -98,6 +118,8 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
                                 placeholder="Seleccionar cliente..."
                                 searchPlaceholder="Buscar cliente..."
                                 emptyText={loadingClients ? "Cargando..." : "No se encontraron clientes."}
+                                onAddNew={handleAddNewClient}
+                                addNewLabel="Añadir cliente"
                             />
                         </FormControl>
                         <FormMessage />
@@ -141,6 +163,8 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
                                     placeholder="Seleccionar producto..."
                                     searchPlaceholder="Buscar producto..."
                                     emptyText={loadingProducts ? "Cargando..." : "No se encontraron productos."}
+                                    onAddNew={handleAddNewProduct}
+                                    addNewLabel="Añadir producto"
                                 />
                             </FormControl>
                              <FormMessage />

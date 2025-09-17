@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, ChevronsUpDown } from "lucide-react"
+import { Check, ChevronsUpDown, PlusCircle } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -31,6 +31,8 @@ interface ComboboxProps {
   placeholder?: string;
   searchPlaceholder?: string;
   emptyText?: string;
+  onAddNew?: (newEntityName: string) => void;
+  addNewLabel?: string;
 }
 
 export function Combobox({ 
@@ -39,14 +41,25 @@ export function Combobox({
   onChange, 
   placeholder = "Select option...",
   searchPlaceholder = "Search...",
-  emptyText = "No options found."
+  emptyText = "No options found.",
+  onAddNew,
+  addNewLabel = "Añadir nuevo",
 }: ComboboxProps) {
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(false);
+  const [searchTerm, setSearchTerm] = React.useState("");
 
   const selectedOption = React.useMemo(() => 
     options.find((option) => option.value === value),
     [options, value]
   );
+  
+  const handleAddNew = () => {
+    if (onAddNew && searchTerm) {
+      onAddNew(searchTerm);
+      setSearchTerm("");
+      setOpen(false);
+    }
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -63,9 +76,23 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput 
+            placeholder={searchPlaceholder} 
+            value={searchTerm}
+            onValueChange={setSearchTerm}
+          />
           <CommandList>
-            <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandEmpty>
+                <div className="text-center text-sm p-4 text-muted-foreground">
+                    {emptyText}
+                    {onAddNew && searchTerm && (
+                        <Button variant="link" onClick={handleAddNew} className="text-sm p-1 h-auto">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            {addNewLabel} "{searchTerm}"
+                        </Button>
+                    )}
+                </div>
+            </CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem

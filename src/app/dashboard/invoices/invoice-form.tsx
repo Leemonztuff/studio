@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Invoice } from "@/hooks/use-invoices";
+import { useToast } from "@/hooks/use-toast";
 
 
 export const invoiceSchema = z.object({
@@ -50,8 +51,9 @@ interface InvoiceFormProps {
 }
 
 export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormProps) {
-  const { clients, loading: loadingClients } = useClients();
-  const { products, loading: loadingProducts } = useProducts();
+  const { clients, addClient, loading: loadingClients } = useClients();
+  const { products, addProduct, loading: loadingProducts } = useProducts();
+  const { toast } = useToast();
   
   const form = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
@@ -83,6 +85,24 @@ export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormPr
     }
   }
 
+  const handleAddNewClient = async (clientName: string) => {
+    try {
+      await addClient({ name: clientName });
+      toast({title: "Cliente creado", description: `Se ha añadido a: ${clientName}`});
+    } catch(e) {
+       toast({ title: "Error", description: "No se pudo crear el cliente.", variant: "destructive"});
+    }
+  }
+  
+  const handleAddNewProduct = async (productName: string) => {
+     try {
+      await addProduct({ name: productName, type: 'product', price: 0, stockTracking: false, composition: [], status: 'active' });
+      toast({title: "Producto creado", description: `Se ha añadido: ${productName}`});
+    } catch(e) {
+       toast({ title: "Error", description: "No se pudo crear el producto.", variant: "destructive"});
+    }
+  }
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -101,6 +121,8 @@ export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormPr
                                 placeholder="Seleccionar cliente..."
                                 searchPlaceholder="Buscar cliente..."
                                 emptyText={loadingClients ? "Cargando..." : "No se encontraron clientes."}
+                                onAddNew={handleAddNewClient}
+                                addNewLabel="Añadir cliente"
                             />
                         </FormControl>
                         <FormMessage />
@@ -144,6 +166,8 @@ export function InvoiceForm({ onSubmit, defaultValues, isSaving }: InvoiceFormPr
                                     placeholder="Seleccionar producto..."
                                     searchPlaceholder="Buscar producto..."
                                     emptyText={loadingProducts ? "Cargando..." : "No se encontraron productos."}
+                                    onAddNew={handleAddNewProduct}
+                                    addNewLabel="Añadir producto"
                                 />
                             </FormControl>
                             <FormMessage />

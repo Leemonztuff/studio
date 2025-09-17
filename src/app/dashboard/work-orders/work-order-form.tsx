@@ -24,6 +24,7 @@ import { useSupplies } from "@/hooks/use-supplies";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { Separator } from "@/components/ui/separator";
 import React from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export const workOrderSchema = z.object({
   description: z.string().min(3, "La descripción es obligatoria."),
@@ -51,9 +52,10 @@ interface WorkOrderFormProps {
 }
 
 export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
-  const { products, loading: loadingProducts } = useProducts();
-  const { supplies, loading: loadingSupplies } = useSupplies();
-  const { warehouses, loading: loadingWarehouses } = useWarehouses();
+  const { products, addProduct, loading: loadingProducts } = useProducts();
+  const { supplies, addSupply, loading: loadingSupplies } = useSupplies();
+  const { warehouses, addWarehouse, loading: loadingWarehouses } = useWarehouses();
+  const { toast } = useToast();
 
   const form = useForm<WorkOrderFormValues>({
     resolver: zodResolver(workOrderSchema),
@@ -87,6 +89,30 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
       }
   }
 
+  const handleAddNewItem = async (itemName: string) => {
+    // A simple heuristic: if the name includes common "product" words, create a product.
+    const isProduct = /producto|kit|final/i.test(itemName);
+    try {
+        if (isProduct) {
+            await addProduct({ name: itemName, type: 'product', price: 0, stockTracking: true });
+        } else {
+            await addSupply({ name: itemName, stockTracking: true });
+        }
+        toast({ title: `Se ha creado el ${isProduct ? 'producto' : 'insumo'}: ${itemName}`});
+    } catch (e) {
+        toast({ title: "Error al crear", description: "No se pudo crear el nuevo ítem.", variant: "destructive"});
+    }
+  }
+  
+  const handleAddNewWarehouse = async (warehouseName: string) => {
+    try {
+        await addWarehouse({ name: warehouseName, isDefault: false });
+        toast({ title: "Almacén creado", description: `Se ha añadido el almacén: ${warehouseName}`});
+    } catch (e) {
+        toast({ title: "Error", description: "No se pudo crear el nuevo almacén.", variant: "destructive"});
+    }
+  }
+
 
   return (
     <Form {...form}>
@@ -113,7 +139,15 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
               <FormItem>
                 <FormLabel>Almacén de Origen</FormLabel>
                 <FormControl>
-                  <Combobox options={warehouseOptions} value={field.value} onChange={field.onChange} placeholder="Seleccionar..." emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes."} />
+                  <Combobox 
+                    options={warehouseOptions} 
+                    value={field.value} 
+                    onChange={field.onChange} 
+                    placeholder="Seleccionar..." 
+                    emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes."}
+                    onAddNew={handleAddNewWarehouse}
+                    addNewLabel="Añadir almacén"
+                   />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -126,7 +160,15 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
               <FormItem>
                 <FormLabel>Almacén de Destino</FormLabel>
                 <FormControl>
-                   <Combobox options={warehouseOptions} value={field.value} onChange={field.onChange} placeholder="Seleccionar..." emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes."} />
+                   <Combobox 
+                    options={warehouseOptions} 
+                    value={field.value} 
+                    onChange={field.onChange} 
+                    placeholder="Seleccionar..." 
+                    emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes."}
+                    onAddNew={handleAddNewWarehouse}
+                    addNewLabel="Añadir almacén"
+                   />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -170,8 +212,10 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
                                 setItemType(val, index, 'sourceMaterials');
                             }}
                             placeholder="Seleccionar material..." 
-                            searchPlaceholder="Buscar..."
+                            searchPlaceholder="Buscar ítem..."
                             emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
+                            onAddNew={handleAddNewItem}
+                            addNewLabel="Añadir ítem"
                         />
                       </FormControl>
                       <FormMessage />
@@ -223,8 +267,10 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
                                 setItemType(val, 0, 'resultingProduct');
                             }}
                             placeholder="Seleccionar ítem..."
-                            searchPlaceholder="Buscar..."
+                            searchPlaceholder="Buscar ítem..."
                             emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
+                            onAddNew={handleAddNewItem}
+                            addNewLabel="Añadir ítem"
                         />
                       </FormControl>
                       <FormMessage />

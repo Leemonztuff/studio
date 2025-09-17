@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Purchase } from "@/hooks/use-purchases";
 import React from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export const purchaseSchema = z.object({
   supplierId: z.string().min(1, "Debes seleccionar un proveedor."),
@@ -53,10 +54,11 @@ interface PurchaseFormProps {
 }
 
 export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseFormProps) {
-  const { suppliers, loading: loadingSuppliers } = useSuppliers();
+  const { suppliers, addSupplier, loading: loadingSuppliers } = useSuppliers();
   const { products, loading: loadingProducts } = useProducts();
   const { supplies, loading: loadingSupplies } = useSupplies();
-  const { warehouses, loading: loadingWarehouses } = useWarehouses();
+  const { warehouses, addWarehouse, loading: loadingWarehouses } = useWarehouses();
+  const { toast } = useToast();
   
   const form = useForm<PurchaseFormValues>({
     resolver: zodResolver(purchaseSchema),
@@ -99,6 +101,24 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
       }
   }
 
+  const handleAddNewSupplier = async (supplierName: string) => {
+    try {
+        await addSupplier({ name: supplierName });
+        toast({ title: "Proveedor creado", description: `Se ha añadido a: ${supplierName}`});
+    } catch (e) {
+        toast({ title: "Error", description: "No se pudo crear el proveedor.", variant: "destructive"});
+    }
+  }
+  
+  const handleAddNewWarehouse = async (warehouseName: string) => {
+    try {
+        await addWarehouse({ name: warehouseName, isDefault: false });
+        toast({ title: "Almacén creado", description: `Se ha añadido el almacén: ${warehouseName}`});
+    } catch (e) {
+        toast({ title: "Error", description: "No se pudo crear el nuevo almacén.", variant: "destructive"});
+    }
+  }
+
 
   return (
     <Form {...form}>
@@ -118,6 +138,8 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                                 placeholder="Seleccionar proveedor..."
                                 searchPlaceholder="Buscar proveedor..."
                                 emptyText={loadingSuppliers ? "Cargando..." : "No se encontraron proveedores."}
+                                onAddNew={handleAddNewSupplier}
+                                addNewLabel="Añadir proveedor"
                             />
                         </FormControl>
                         <FormMessage />
@@ -234,6 +256,8 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                                 placeholder="Seleccionar almacén..."
                                 searchPlaceholder="Buscar almacén..."
                                 emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes creados."}
+                                onAddNew={handleAddNewWarehouse}
+                                addNewLabel="Añadir almacén"
                             />
                         </FormControl>
                         <FormMessage />
