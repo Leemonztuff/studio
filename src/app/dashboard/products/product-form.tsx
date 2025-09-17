@@ -2,7 +2,7 @@
 "use client";
 
 import { z } from "zod";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,8 +24,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Product } from "@/hooks/use-products";
-import { Loader2 } from "lucide-react";
+import { Product, useProducts } from "@/hooks/use-products";
+import { Loader2, Plus, Trash2, BookDashed } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Combobox, ComboboxOption } from "@/components/ui/combobox";
+
 
 export const productSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
@@ -35,17 +38,25 @@ export const productSchema = z.object({
   }),
   price: z.coerce.number().min(0, { message: "El precio debe ser un número positivo." }),
   cost: z.coerce.number().optional(),
-  stockTracking: z.boolean().default(false),
-  stock: z.coerce.number().optional(),
   status: z.enum(["active", "archived"]).default("active"),
   imageUrl: z.string().url({ message: "Debe ser una URL válida." }).optional().or(z.literal('')),
+  
+  stockTracking: z.boolean().default(false),
+  stock: z.coerce.number().optional(),
+  
+  productClass: z.enum(["final_product", "raw_material", "hybrid"]).default("final_product"),
+  composition: z.array(z.object({
+    productId: z.string().min(1, "Debe seleccionar un producto."),
+    quantity: z.coerce.number().min(0.001, "La cantidad debe ser mayor a 0."),
+  })).optional(),
+
 }).refine(data => {
-    if (data.type === 'product' && data.stockTracking && (data.stock === undefined || data.stock === null)) {
+    if (data.type === 'product' && data.stockTracking && data.productClass !== 'final_product' && (data.stock === undefined || data.stock === null)) {
         return false;
     }
     return true;
 }, {
-    message: "El stock es obligatorio para productos con seguimiento.",
+    message: "El stock es obligatorio para materias primas o productos híbridos con seguimiento.",
     path: ["stock"],
 });
 
@@ -58,6 +69,8 @@ interface ProductFormProps {
 }
 
 export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormProps) {
+  const { products: allProducts, loading: loadingProducts } = useProducts();
+
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
     defaultValues: {
@@ -66,15 +79,31 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
       type: defaultValues?.type || "product",
       price: defaultValues?.price || 0,
       cost: defaultValues?.cost ?? undefined,
-      stockTracking: defaultValues?.stockTracking || false,
-      stock: defaultValues?.stock ?? undefined,
       status: defaultValues?.status || "active",
       imageUrl: defaultValues?.imageUrl || "",
+      stockTracking: defaultValues?.stockTracking || false,
+      stock: defaultValues?.stock ?? undefined,
+      productClass: defaultValues?.productClass || "final_product",
+      composition: defaultValues?.composition || [],
     },
   });
 
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "composition",
+  });
+
   const watchType = form.watch("type");
+  const watchProductClass = form.watch("productClass");
   const watchStockTracking = form.watch("stockTracking");
+  
+  const componentOptions: ComboboxOption[] = React.useMemo(() => 
+    allProducts
+      .filter(p => p.id !== defaultValues?.id && (p.productClass === 'raw_material' || p.productClass === 'hybrid'))
+      .map(p => ({ value: p.id, label: p.name })),
+    [allProducts, defaultValues]
+  );
+
 
   return (
     <Form {...form}>
@@ -86,7 +115,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
             <FormItem>
               <FormLabel>Nombre del Producto/Servicio</FormLabel>
               <FormControl>
-                <Input placeholder="Ej: Crema Hidratante" {...field} />
+                <Input placeholder="Ej: Crema Hidratante o Kit Facial Completo" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -130,6 +159,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                 <FormControl>
                   <Input type="number" step="0.01" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
                 </FormControl>
+                 <FormDescription>El costo se calcula automáticamente para productos compuestos.</FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -149,7 +179,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="product">Producto</SelectItem>
+                  <SelectItem value="product">Producto Físico</SelectItem>
                   <SelectItem value="service">Servicio</SelectItem>
                 </SelectContent>
               </Select>
@@ -157,8 +187,33 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
             </FormItem>
           )}
         />
-
+        
         {watchType === "product" && (
+            <>
+            <FormField
+                control={form.control}
+                name="productClass"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Clase de Producto</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Selecciona una clase" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="final_product">Producto Final (Receta)</SelectItem>
+                        <SelectItem value="raw_material">Materia Prima</SelectItem>
+                        <SelectItem value="hybrid">Híbrido (se vende y se usa en recetas)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                     <FormDescription>Define si este producto es un componente, un producto terminado, o ambos.</FormDescription>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+
             <div className="p-4 border rounded-md space-y-4 bg-muted/50">
                 <FormField
                     control={form.control}
@@ -180,7 +235,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                         </FormItem>
                     )}
                 />
-                {watchStockTracking && (
+                {(watchStockTracking && watchProductClass !== 'final_product') && (
                     <FormField
                         control={form.control}
                         name="stock"
@@ -190,12 +245,75 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                             <FormControl>
                             <Input type="number" placeholder="0" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
                             </FormControl>
+                             <FormDescription>El stock de Productos Finales es calculado, no editable.</FormDescription>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
                 )}
             </div>
+
+            {watchProductClass === 'final_product' && (
+                 <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                            <BookDashed />
+                            Receta / Composición del Producto
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {fields.map((field, index) => (
+                            <div key={field.id} className="grid grid-cols-12 gap-2 items-start">
+                                <FormField
+                                    control={form.control}
+                                    name={`composition.${index}.productId`}
+                                    render={({ field }) => (
+                                        <FormItem className="col-span-8">
+                                            <FormControl>
+                                                <Combobox
+                                                    options={componentOptions}
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    placeholder="Seleccionar componente..."
+                                                    searchPlaceholder="Buscar materia prima..."
+                                                    emptyText={loadingProducts ? "Cargando..." : "No hay materias primas."}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name={`composition.${index}.quantity`}
+                                    render={({ field }) => (
+                                        <FormItem className="col-span-3">
+                                            <FormControl>
+                                                <Input type="number" placeholder="Cant." {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <Button type="button" variant="destructive" size="icon" className="col-span-1" onClick={() => remove(index)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        ))}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => append({ productId: "", quantity: 1 })}
+                        >
+                            <Plus className="mr-2 h-4 w-4" />
+                            Añadir Componente
+                        </Button>
+                    </CardContent>
+                </Card>
+            )}
+
+            </>
         )}
 
         <FormField

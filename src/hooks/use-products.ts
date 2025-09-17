@@ -6,6 +6,11 @@ import { Timestamp, serverTimestamp } from "firebase/firestore";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 
+export interface ProductCompositionItem {
+  productId: string;
+  quantity: number;
+}
+
 // Interface for Product data coming from Firestore
 export interface Product {
   id: string;
@@ -18,6 +23,8 @@ export interface Product {
   stockTracking: boolean;
   imageUrl?: string;
   status: "active" | "archived";
+  productClass: "final_product" | "raw_material" | "hybrid";
+  composition: ProductCompositionItem[];
   createdAt: Timestamp;
   updatedAt?: Timestamp;
 }

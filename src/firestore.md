@@ -121,6 +121,13 @@ Catálogo de artículos y servicios que ofrece la empresa.
   "taxRate": "number", // Tasa de impuesto (ej: 0.21 para 21%)
   "stock": "number", // Solo aplica si type es "product"
   "stockTracking": "boolean", // Habilita o deshabilita el control de stock
+  "productClass": "string", // "final_product" | "raw_material" | "hybrid"
+  "composition": [
+      {
+          "productId": "string",
+          "quantity": "number"
+      }
+  ],
   "imageUrl": "string",
   "createdAt": "timestamp",
   "updatedAt": "timestamp",
@@ -128,7 +135,12 @@ Catálogo de artículos y servicios que ofrece la empresa.
 }
 ```
 
-- **Optimización:** El campo `type` para filtrar rápidamente entre productos y servicios. `status` para archivado lógico. El campo `price` aquí actúa como el precio base o "de lista".
+- **Optimización:** 
+    - `type` para filtrar rápidamente entre productos y servicios. 
+    - `status` para archivado lógico. 
+    - `price` actúa como el precio base.
+    - `productClass` define si es un producto final, materia prima o ambos.
+    - `composition` (receta) define los componentes y sus cantidades para fabricar este producto.
 
 ---
 

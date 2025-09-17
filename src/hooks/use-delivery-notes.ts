@@ -21,6 +21,7 @@ import { useCompany } from "@/hooks/use-company";
 import { useToast } from "./use-toast";
 import { Order } from "./use-orders";
 import { useCollection } from "./use-collection";
+import { Product } from "./use-products";
 
 export interface DeliveryNote {
   id: string;
@@ -167,7 +168,7 @@ export function useDeliveryNotes() {
           const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
           if (!deliveryNoteSnap.exists()) throw new Error("El remito no existe.");
           
-          const deliveryNoteData = deliveryNoteSnap.data();
+          const deliveryNoteData = deliveryNoteSnap.data() as DeliveryNote;
           const oldStatus = deliveryNoteData.status;
           const newStatus = data.status;
 
@@ -191,11 +192,27 @@ export function useDeliveryNotes() {
           // Adjust stock only when status changes to 'in_transit' for the first time
           if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
             for (const item of deliveryNoteData.items) {
-               const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-               const productSnap = await transaction.get(productRef);
-               if (productSnap.exists() && productSnap.data().stockTracking) {
+              const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+              const productSnap = await transaction.get(productRef);
+              if (productSnap.exists()) {
+                const productData = productSnap.data() as Product;
+                
+                // If it's a composite product, decrement components' stock
+                if (productData.productClass === 'final_product' && productData.composition && productData.composition.length > 0) {
+                  for (const component of productData.composition) {
+                    const componentRef = doc(db, `companies/${activeCompany.id}/products`, component.productId);
+                    const componentSnap = await transaction.get(componentRef);
+                    if (componentSnap.exists() && componentSnap.data().stockTracking) {
+                      const quantityToDecrement = component.quantity * item.quantity;
+                      transaction.update(componentRef, { stock: increment(-quantityToDecrement) });
+                    }
+                  }
+                }
+                // If it's a simple product or hybrid, decrement its own stock
+                else if (productData.stockTracking) {
                   transaction.update(productRef, { stock: increment(-item.quantity) });
-               }
+                }
+              }
             }
           }
 
