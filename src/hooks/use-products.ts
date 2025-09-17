@@ -19,7 +19,7 @@ export interface Product {
   type: "product" | "service";
   price: number;
   cost?: number;
-  stock?: number;
+  stock?: Record<string, number>; // Maps warehouseId to quantity
   stockTracking: boolean;
   imageUrl?: string;
   status: "active" | "archived";
@@ -49,7 +49,9 @@ export function useProducts() {
       const dataToSave: any = { ...productData };
       // Firestore doesn't accept `undefined`. Convert to `null` or remove the key.
       if (dataToSave.cost === undefined || isNaN(dataToSave.cost)) dataToSave.cost = null;
-      if (dataToSave.stock === undefined || isNaN(dataToSave.stock)) dataToSave.stock = null;
+      if (!dataToSave.stockTracking) {
+        dataToSave.stock = {}; // Clear stock if not tracking
+      }
       
       await addItem({
         ...dataToSave,
@@ -65,8 +67,8 @@ export function useProducts() {
       if (dataToUpdate.cost === undefined || isNaN(dataToUpdate.cost)) {
         dataToUpdate.cost = null; // Use null to remove the field in Firestore
       }
-      if (dataToUpdate.stock === undefined || isNaN(dataToUpdate.stock)) {
-        dataToUpdate.stock = null;
+      if (!dataToUpdate.stockTracking) {
+        dataToUpdate.stock = {};
       }
       
       await updateItem(productId, {

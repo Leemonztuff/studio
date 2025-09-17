@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useSuppliers } from "@/hooks/use-suppliers";
 import { useProducts } from "@/hooks/use-products";
+import { useWarehouses } from "@/hooks/use-warehouses";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -30,6 +31,7 @@ import { Purchase } from "@/hooks/use-purchases";
 
 export const purchaseSchema = z.object({
   supplierId: z.string().min(1, "Debes seleccionar un proveedor."),
+  warehouseId: z.string().min(1, "Debes seleccionar un almacén de destino."),
   date: z.date({ required_error: "La fecha es obligatoria." }),
   items: z.array(z.object({
     productId: z.string().min(1, "Selecciona un producto."),
@@ -50,18 +52,18 @@ interface PurchaseFormProps {
 export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseFormProps) {
   const { suppliers, loading: loadingSuppliers } = useSuppliers();
   const { products, loading: loadingProducts } = useProducts();
+  const { warehouses, loading: loadingWarehouses } = useWarehouses();
   
   const form = useForm<PurchaseFormValues>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: defaultValues ? {
-        supplierId: defaultValues.supplierId,
+        ...defaultValues,
         date: defaultValues.date.toDate(),
-        items: defaultValues.items,
-        status: defaultValues.status,
     } : {
         date: new Date(),
         items: [{ productId: "", quantity: 1, unitCost: 0 }],
         status: "pending",
+        warehouseId: warehouses.find(w => w.isDefault)?.id || "",
     },
   });
 
@@ -72,6 +74,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
 
   const supplierOptions: ComboboxOption[] = suppliers.map(supplier => ({ value: supplier.id, label: supplier.name }));
   const productOptions: ComboboxOption[] = products.filter(p => p.type === 'product').map(product => ({ value: product.id, label: product.name }));
+  const warehouseOptions: ComboboxOption[] = warehouses.map(w => ({ value: w.id, label: w.name }));
 
   const handleProductChange = (productId: string, index: number) => {
     const product = products.find(p => p.id === productId);
@@ -199,28 +202,50 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
           </Button>
         </div>
 
-        <FormField
-            control={form.control}
-            name="status"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>Estado</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                    <SelectTrigger>
-                        <SelectValue placeholder="Selecciona un estado" />
-                    </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                    <SelectItem value="pending">Pendiente</SelectItem>
-                    <SelectItem value="received">Recibida</SelectItem>
-                    <SelectItem value="cancelled">Anulada</SelectItem>
-                    </SelectContent>
-                </Select>
-                <FormMessage />
-                </FormItem>
-            )}
-        />
+        <div className="grid grid-cols-2 gap-4">
+             <FormField
+                control={form.control}
+                name="warehouseId"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Almacén de Destino</FormLabel>
+                        <FormControl>
+                           <Combobox
+                                options={warehouseOptions}
+                                value={field.value}
+                                onChange={field.onChange}
+                                placeholder="Seleccionar almacén..."
+                                searchPlaceholder="Buscar almacén..."
+                                emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes creados."}
+                            />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Estado</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Selecciona un estado" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        <SelectItem value="pending">Pendiente</SelectItem>
+                        <SelectItem value="received">Recibida</SelectItem>
+                        <SelectItem value="cancelled">Anulada</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

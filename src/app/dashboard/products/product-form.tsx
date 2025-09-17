@@ -25,9 +25,12 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Product, useProducts } from "@/hooks/use-products";
-import { Loader2, Plus, Trash2, BookDashed } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { useWarehouses } from "@/hooks/use-warehouses"; // NEW
+import { Loader2, Plus, Trash2, BookDashed, Warehouse as WarehouseIcon } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import React from 'react';
 
 
 export const productSchema = z.object({
@@ -42,7 +45,7 @@ export const productSchema = z.object({
   imageUrl: z.string().url({ message: "Debe ser una URL válida." }).optional().or(z.literal('')),
   
   stockTracking: z.boolean().default(false),
-  stock: z.coerce.number().optional(),
+  stock: z.record(z.coerce.number().min(0, "El stock no puede ser negativo.")).optional(),
   
   productClass: z.enum(["final_product", "raw_material", "hybrid"]).default("final_product"),
   composition: z.array(z.object({
@@ -50,14 +53,6 @@ export const productSchema = z.object({
     quantity: z.coerce.number().min(0.001, "La cantidad debe ser mayor a 0."),
   })).optional(),
 
-}).refine(data => {
-    if (data.type === 'product' && data.stockTracking && data.productClass !== 'final_product' && (data.stock === undefined || data.stock === null)) {
-        return false;
-    }
-    return true;
-}, {
-    message: "El stock es obligatorio para materias primas o productos híbridos con seguimiento.",
-    path: ["stock"],
 });
 
 export type ProductFormValues = z.infer<typeof productSchema>;
@@ -70,6 +65,7 @@ interface ProductFormProps {
 
 export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormProps) {
   const { products: allProducts, loading: loadingProducts } = useProducts();
+  const { warehouses, loading: loadingWarehouses } = useWarehouses(); // NEW
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -82,7 +78,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
       status: defaultValues?.status || "active",
       imageUrl: defaultValues?.imageUrl || "",
       stockTracking: defaultValues?.stockTracking || false,
-      stock: defaultValues?.stock ?? undefined,
+      stock: defaultValues?.stock || {},
       productClass: defaultValues?.productClass || "final_product",
       composition: defaultValues?.composition || [],
     },
@@ -214,44 +210,75 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                 )}
             />
 
-            <div className="p-4 border rounded-md space-y-4 bg-muted/50">
-                <FormField
-                    control={form.control}
-                    name="stockTracking"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg">
-                            <div className="space-y-0.5">
-                                <FormLabel>Controlar Stock</FormLabel>
-                                <FormDescription>
-                                    Activa para gestionar el inventario de este producto.
-                                </FormDescription>
-                            </div>
-                            <FormControl>
-                                <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                />
-                            </FormControl>
-                        </FormItem>
-                    )}
-                />
-                {(watchStockTracking && watchProductClass !== 'final_product') && (
-                    <FormField
-                        control={form.control}
-                        name="stock"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Unidades en Stock</FormLabel>
-                            <FormControl>
-                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.valueAsNumber)} />
-                            </FormControl>
-                             <FormDescription>El stock de Productos Finales es calculado, no editable.</FormDescription>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                )}
-            </div>
+            <Card className="bg-muted/50">
+              <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <WarehouseIcon />
+                    Gestión de Inventario
+                  </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                  <FormField
+                      control={form.control}
+                      name="stockTracking"
+                      render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                              <div className="space-y-0.5">
+                                  <FormLabel>Controlar Stock</FormLabel>
+                                  <FormDescription>
+                                      Activa para gestionar el inventario de este producto.
+                                  </FormDescription>
+                              </div>
+                              <FormControl>
+                                  <Switch
+                                  checked={field.value}
+                                  onCheckedChange={field.onChange}
+                                  />
+                              </FormControl>
+                          </FormItem>
+                      )}
+                  />
+                  {(watchStockTracking && watchProductClass !== 'final_product') && (
+                      <div className="pt-4">
+                        <h4 className="font-medium mb-2 text-sm">Stock por Almacén</h4>
+                        <ScrollArea className="h-48 w-full rounded-md border p-4">
+                          {loadingWarehouses ? <p>Cargando almacenes...</p> : 
+                            warehouses.length > 0 ? (
+                                <div className="space-y-4">
+                                  {warehouses.map(warehouse => (
+                                      <FormField
+                                          key={warehouse.id}
+                                          control={form.control}
+                                          name={`stock.${warehouse.id}`}
+                                          render={({ field }) => (
+                                              <FormItem className="grid grid-cols-2 items-center gap-4">
+                                                  <FormLabel>{warehouse.name}</FormLabel>
+                                                  <FormControl>
+                                                      <Input
+                                                          type="number"
+                                                          placeholder="0"
+                                                          {...field}
+                                                          value={field.value ?? ''}
+                                                          onChange={e => field.onChange(e.target.valueAsNumber)}
+                                                      />
+                                                  </FormControl>
+                                              </FormItem>
+                                          )}
+                                      />
+                                  ))}
+                                </div>
+                            ) : (
+                              <p className="text-sm text-muted-foreground text-center">No hay almacenes creados. Ve a Logística -> Almacenes para crear uno.</p>
+                            )
+                          }
+                        </ScrollArea>
+                      </div>
+                  )}
+                  {watchStockTracking && watchProductClass === 'final_product' && (
+                    <p className="text-sm text-muted-foreground pt-2">El stock de Productos Finales es calculado automáticamente en base al stock de sus componentes y no se puede editar directamente.</p>
+                  )}
+              </CardContent>
+            </Card>
 
             {watchProductClass === 'final_product' && (
                  <Card>

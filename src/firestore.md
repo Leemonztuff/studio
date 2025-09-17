@@ -24,6 +24,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - work_orders (colección)
   - covenants (colección)
   - pricelists (colección)
+  - warehouses (colección) // NUEVO
   - ...
 ```
 
@@ -101,7 +102,26 @@ Almacena los metadatos de la empresa. Para seguir un patrón común, los datos s
 
 ---
 
-### 2.3. Productos y Servicios (`products`)
+### 2.3. Almacenes (`warehouses`) - NUEVO
+
+Define los diferentes depósitos o almacenes físicos donde se guarda el inventario.
+
+- **Colección:** `companies/{companyId}/warehouses`
+- **Documento:** `{warehouseId}`
+
+#### Esquema JSON (`warehouses/{warehouseId}`)
+```json
+{
+  "name": "string", // ej: "Depósito Principal", "Local Centro"
+  "description": "string", // ej: "Almacén para materia prima"
+  "isDefault": "boolean", // Indica si es el almacén por defecto
+  "createdAt": "timestamp"
+}
+```
+
+---
+
+### 2.4. Productos y Servicios (`products`)
 
 Catálogo de artículos y servicios que ofrece la empresa.
 
@@ -119,8 +139,11 @@ Catálogo de artículos y servicios que ofrece la empresa.
   "price": "number", // Precio de venta (general/base)
   "cost": "number", // Costo de adquisición
   "taxRate": "number", // Tasa de impuesto (ej: 0.21 para 21%)
-  "stock": "number", // Solo aplica si type es "product"
   "stockTracking": "boolean", // Habilita o deshabilita el control de stock
+  "stock": { // AHORA ES UN MAPA
+    "{warehouseId_1}": 100,
+    "{warehouseId_2}": 50
+  },
   "productClass": "string", // "final_product" | "raw_material" | "hybrid"
   "composition": [
       {
@@ -135,16 +158,12 @@ Catálogo de artículos y servicios que ofrece la empresa.
 }
 ```
 
-- **Optimización:** 
-    - `type` para filtrar rápidamente entre productos y servicios. 
-    - `status` para archivado lógico. 
-    - `price` actúa como el precio base.
-    - `productClass` define si es un producto final, materia prima o ambos.
-    - `composition` (receta) define los componentes y sus cantidades para fabricar este producto.
+- **Cambio Clave:**
+    - `stock`: Ya no es un número. Ahora es un mapa donde cada clave es un `warehouseId` y el valor es la cantidad de stock en ese almacén específico.
 
 ---
 
-### 2.4. Listas de Precios (`pricelists`)
+### 2.5. Listas de Precios (`pricelists`)
 
 Permite definir precios personalizados para diferentes grupos de clientes.
 
@@ -169,7 +188,7 @@ Permite definir precios personalizados para diferentes grupos de clientes.
 
 ---
 
-### 2.5. Convenios (`covenants`)
+### 2.6. Convenios (`covenants`)
 
 Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a una lista de precios. Contiene las reglas de negocio específicas.
 
@@ -211,7 +230,7 @@ Acuerdos comerciales que se asignan a los clientes y que pueden estar ligados a 
 
 ---
 
-### 2.6. Clientes (`clients`)
+### 2.7. Clientes (`clients`)
 
 Registros de los clientes de la empresa.
 
@@ -239,7 +258,44 @@ Registros de los clientes de la empresa.
 
 ---
 
-### 2.7. Recibos (`receipts`)
+### 2.8. Compras (`purchases`)
+
+Registros de las compras a proveedores.
+
+- **Colección:** `companies/{companyId}/purchases`
+- **Documento:** `{purchaseId}`
+
+#### Esquema JSON (`purchases/{purchaseId}`)
+
+```json
+{
+  "purchaseNumber": "string",
+  "supplierId": "string",
+  "supplierName": "string",
+  "date": "timestamp",
+  "status": "string", // "pending" | "received" | "cancelled"
+  "warehouseId": "string", // NUEVO: Almacén de destino
+  "items": [
+    {
+      "productId": "string",
+      "productName": "string",
+      "quantity": "number",
+      "unitCost": "number"
+    }
+  ],
+  "total": "number",
+  "notes": "string",
+  "createdAt": "timestamp"
+}
+```
+- **Cambio Clave:**
+    - `warehouseId`: ID del almacén al que ingresará la mercadería de esta compra.
+
+
+---
+
+
+### 2.9. Recibos (`receipts`)
 
 Comprobantes de pago emitidos, generalmente por anticipos de proformas.
 

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback } from "react";
@@ -33,6 +34,7 @@ export interface Purchase {
   purchaseNumber: string;
   supplierId: string;
   supplierName: string;
+  warehouseId: string; // Warehouse to receive the stock
   date: Timestamp;
   status: "pending" | "received" | "cancelled";
   items: PurchaseItem[];
@@ -42,6 +44,7 @@ export interface Purchase {
 
 export type PurchaseFormValues = {
   supplierId: string;
+  warehouseId: string;
   date: Date;
   items: {
     productId: string;
@@ -73,27 +76,25 @@ export function usePurchases() {
   const updateStock = async (
     transactionOrBatch: Transaction | WriteBatch,
     items: { productId: string; quantity: number }[],
+    warehouseId: string,
     operation: 'add' | 'subtract'
   ) => {
     if (!activeCompany) return;
 
-    const productRefs = items.map(item =>
-      doc(db, `companies/${activeCompany.id}/products`, item.productId)
-    );
-
-    const productSnaps = 'get' in transactionOrBatch
-      ? await Promise.all(productRefs.map(ref => transactionOrBatch.get(ref)))
-      : await Promise.all(productRefs.map(ref => getDoc(ref)));
-
-    productSnaps.forEach((productSnap, index) => {
-      if (productSnap.exists() && productSnap.data().stockTracking) {
-        const item = items[index];
-        const quantity = operation === 'add' ? item.quantity : -item.quantity;
-        transactionOrBatch.update(productSnap.ref, {
-          stock: increment(quantity),
-        });
-      }
-    });
+    for (const item of items) {
+        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+        const productSnap = 'get' in transactionOrBatch 
+          ? await transactionOrBatch.get(productRef) 
+          : await getDoc(productRef);
+        
+        if (productSnap.exists() && productSnap.data().stockTracking) {
+            const quantity = operation === 'add' ? item.quantity : -item.quantity;
+            const stockUpdateField = `stock.${warehouseId}`;
+            transactionOrBatch.update(productRef, {
+                [stockUpdateField]: increment(quantity)
+            });
+        }
+    }
   };
 
   const generatePurchaseNumber = async (): Promise<string> => {
@@ -114,46 +115,54 @@ export function usePurchases() {
       if (!activeCompany) throw new Error("No active company found");
 
       try {
-        const batch = writeBatch(db);
-        const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, purchaseData.supplierId);
-        const supplierSnap = await getDoc(supplierRef);
-        if (!supplierSnap.exists()) throw new Error("Supplier not found");
+        await runTransaction(db, async (transaction) => {
+            const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, purchaseData.supplierId);
+            const supplierSnap = await transaction.get(supplierRef);
+            if (!supplierSnap.exists()) throw new Error("Supplier not found");
 
-        const supplierName = supplierSnap.data().name;
-        const purchaseNumber = await generatePurchaseNumber();
+            const supplierName = supplierSnap.data().name;
+            const purchaseNumber = await generatePurchaseNumber();
 
-        let total = 0;
-        const itemsPromises = purchaseData.items.map(async (item) => {
-          const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-          const productSnap = await getDoc(productRef);
-          if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
+            let total = 0;
+            const itemsPromises = purchaseData.items.map(async (item) => {
+              const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
+              const productSnap = await getDoc(productRef); // Using getDoc as we are in a map, not ideal for transactions but ok for read
+              if (!productSnap.exists()) throw new Error(`Product ${item.productId} not found`);
 
-          const productData = productSnap.data();
-          total += item.quantity * item.unitCost;
-          return {
-            ...item,
-            productName: productData.name,
-          };
+              const productData = productSnap.data();
+              total += item.quantity * item.unitCost;
+              return {
+                ...item,
+                productName: productData.name,
+              };
+            });
+
+            const items = await Promise.all(itemsPromises);
+
+            const newPurchase: Omit<Purchase, 'id' | 'createdAt'> = {
+              purchaseNumber,
+              supplierId: purchaseData.supplierId,
+              supplierName,
+              warehouseId: purchaseData.warehouseId,
+              date: Timestamp.fromDate(purchaseData.date),
+              status: purchaseData.status,
+              items,
+              total,
+              notes: purchaseData.notes,
+            };
+            
+            if (purchaseData.status === 'received') {
+              await updateStock(transaction, items, purchaseData.warehouseId, 'add');
+            }
+            
+            const newPurchaseRef = doc(getPurchasesCollection());
+            transaction.set(newPurchaseRef, { ...newPurchase, createdAt: Timestamp.now() });
         });
 
-        const items = await Promise.all(itemsPromises);
-
-        const newPurchase: Omit<Purchase, 'id' | 'createdAt'> = {
-          purchaseNumber,
-          supplierId: purchaseData.supplierId,
-          supplierName,
-          date: Timestamp.fromDate(purchaseData.date),
-          status: purchaseData.status,
-          items,
-          total,
-          notes: purchaseData.notes,
-        };
-        
-        if (purchaseData.status === 'received') {
-          await updateStock(batch, items, 'add');
-        }
-        
-        await addItem(newPurchase as any); // useCollection will add createdAt
+         toast({
+          title: "¡Éxito!",
+          description: "La compra se ha registrado correctamente.",
+        });
 
       } catch (error) {
         console.error("Error adding purchase: ", error);
@@ -165,7 +174,7 @@ export function usePurchases() {
         throw error;
       }
     },
-    [addItem, activeCompany, toast]
+    [activeCompany, toast, getPurchasesCollection]
   );
 
   const updatePurchase = useCallback(
@@ -181,6 +190,7 @@ export function usePurchases() {
           const oldData = purchaseSnap.data() as Purchase;
           const oldStatus = oldData.status;
           const newStatus = purchaseData.status || oldStatus;
+          const newWarehouseId = purchaseData.warehouseId || oldData.warehouseId;
 
           const supplierId = purchaseData.supplierId || oldData.supplierId;
           const supplierRef = doc(db, `companies/${activeCompany.id}/suppliers`, supplierId);
@@ -209,13 +219,21 @@ export function usePurchases() {
             date: purchaseData.date ? Timestamp.fromDate(purchaseData.date) : oldData.date,
           };
 
-          if (oldStatus !== 'received' && newStatus === 'received') {
-            await updateStock(transaction, items, 'add');
-          } else if (oldStatus === 'received' && newStatus !== 'received') {
-            await updateStock(transaction, oldData.items, 'subtract');
+          // Revert old stock change if status was 'received' and is changing, or if warehouse changed
+          if (oldStatus === 'received') {
+             await updateStock(transaction, oldData.items, oldData.warehouseId, 'subtract');
+          }
+          // Apply new stock change if status is now 'received'
+          if (newStatus === 'received') {
+            await updateStock(transaction, items, newWarehouseId, 'add');
           }
 
-          await updateItem(purchaseId, updateData);
+          transaction.update(purchaseRef, updateData);
+        });
+
+        toast({
+          title: "¡Éxito!",
+          description: "La compra se ha actualizado correctamente.",
         });
 
       } catch (error) {
@@ -228,25 +246,28 @@ export function usePurchases() {
         throw error;
       }
     },
-    [updateItem, activeCompany, toast, getPurchasesCollection]
+    [activeCompany, toast, getPurchasesCollection]
   );
 
   const deletePurchase = useCallback(
     async (purchaseId: string) => {
       try {
-        const batch = writeBatch(db);
-        const purchaseRef = doc(getPurchasesCollection(), purchaseId);
-        const purchaseSnap = await getDoc(purchaseRef);
-        if (!purchaseSnap.exists()) throw new Error("Compra no encontrada.");
+        await runTransaction(db, async (transaction) => {
+            const purchaseRef = doc(getPurchasesCollection(), purchaseId);
+            const purchaseSnap = await transaction.get(purchaseRef);
+            if (!purchaseSnap.exists()) throw new Error("Compra no encontrada.");
 
-        const purchase = purchaseSnap.data() as Purchase;
-        if (purchase.status === 'received') {
-          await updateStock(batch, purchase.items, 'subtract');
-        }
+            const purchase = purchaseSnap.data() as Purchase;
+            if (purchase.status === 'received') {
+              await updateStock(transaction, purchase.items, purchase.warehouseId, 'subtract');
+            }
 
-        await deleteItem(purchaseId);
-        await batch.commit();
-
+            transaction.delete(purchaseRef);
+        });
+        toast({
+          title: "Elemento Eliminado",
+          description: "La compra ha sido eliminada correctamente.",
+        });
       } catch (error) {
         console.error("Error deleting purchase: ", error);
         toast({
@@ -257,7 +278,7 @@ export function usePurchases() {
         throw error;
       }
     },
-    [deleteItem, activeCompany, toast, getPurchasesCollection]
+    [activeCompany, toast, getPurchasesCollection]
   );
 
   return { purchases, loading, addPurchase, updatePurchase, deletePurchase };
