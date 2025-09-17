@@ -1,5 +1,3 @@
-
-
 # Arquitectura de la Aplicación "PymeWise"
 
 Este documento describe la arquitectura global, las dependencias principales y el mapa modular de la aplicación SaaS "PymeWise".
@@ -13,7 +11,7 @@ La aplicación sigue una arquitectura moderna basada en Jamstack y servicios en 
 - **Framework**: Next.js 15 con App Router. Se aprovecha el renderizado en el servidor (SSR) y la generación de sitios estáticos (SSG) para un rendimiento óptimo y buen SEO.
 - **Componentes**: React Server Components por defecto para reducir el JavaScript enviado al cliente. Los componentes interactivos usarán el decorador `"use client";`.
 - **UI**: `shadcn/ui` sobre Tailwind CSS. Se utilizará un sistema de diseño consistente basado en componentes reutilizables y un fichero de tema (`globals.css`) para una personalización sencilla.
-- **Estado Global**: Se gestionará a través de React Context y hooks para estados simples (como la sesión del usuario). Para estados más complejos, se podría evaluar `zustand` en el futuro.
+- **Estado Global**: Se gestionará a través de React Context y hooks para estados simples (como la sesión del usuario).
 
 ### Backend (Lógica de Negocio y Datos)
 
@@ -21,7 +19,7 @@ La aplicación sigue una arquitectura moderna basada en Jamstack y servicios en 
   - **Autenticación**: Firebase Authentication gestionará el registro, inicio de sesión y los roles de usuario a través de Custom Claims.
   - **Base de Datos**: Cloud Firestore en modo nativo. Se usará para toda la persistencia de datos, con una estructura multi-empresa.
   - **Almacenamiento**: Firebase Storage para guardar ficheros como logos de empresa, facturas en PDF o imágenes de productos.
-  - **Lógica Avanzada**: Genkit se usará para todas las funcionalidades de IA, como la generación de reportes o análisis predictivos. Lógica crítica de negocio (ej. contabilidad, facturación) se ejecutará en Cloud Functions for Firebase para mayor seguridad y rendimiento.
+  - **Lógica Avanzada**: Genkit se usará para funcionalidades de IA. La lógica crítica de negocio se centraliza en una **capa de servicios** (`src/services`) que opera sobre Firestore de forma transaccional.
 
 ### Base de Datos (Firestore)
 
@@ -140,11 +138,8 @@ La integración con AFIP es compleja y sensible. La mejor estrategia es delegar 
 ### 4.2. Exportación de Datos (PDF/Excel)
 
 - **PDF (Comprobantes, Reportes):**
-  - **Estrategia:** Generación en el servidor para mayor consistencia y control.
-  - **Implementación:** Crear una Cloud Function que use **Puppeteer** (un navegador sin cabeza) para "imprimir" una página HTML con el diseño de la factura a un fichero PDF.
-    1.  Diseñar una ruta privada en Next.js con el template de la factura (`/print/invoice/{saleId}`).
-    2.  La Cloud Function (`generarPdfVenta`) recibe el `saleId`, se autentica en esa ruta y guarda el PDF resultante en Firebase Storage.
-    3.  Se guarda el enlace al PDF en el documento de la venta.
+  - **Estrategia:** Generación en el cliente mediante rutas de impresión dedicadas.
+  - **Implementación:** Se han creado rutas específicas (`/print/...`) que renderizan plantillas HTML/CSS de los documentos. Al acceder a ellas, se invoca `window.print()`, permitiendo al usuario guardar el documento como PDF con un diseño profesional. Esta estrategia ya está **implementada**.
 
 - **Excel (Listados, Reportes):**
   - **Estrategia:** Generación en el cliente para reportes pequeños, y en el servidor para grandes volúmenes.
@@ -161,13 +156,11 @@ La integración con AFIP es compleja y sensible. La mejor estrategia es delegar 
 
 ### 4.4. Notificaciones en Tiempo Real
 
-Firebase es ideal para esto.
-
-- **Estrategia:** Usar los listeners de Firestore en el frontend y Cloud Functions en el backend.
-- **Implementación:**
-  - **Ejemplo (Presupuesto Aprobado):** Cuando un cliente aprueba un presupuesto desde su portal, una Cloud Function se dispara.
-  - Esta función puede crear un documento en una colección `companies/{companyId}/notifications`.
-  - El frontend del usuario (vendedor/admin) tendrá un listener de `onSnapshot` en esa colección, mostrando una notificación (`Toast`) en tiempo real cuando llega un nuevo documento.
+- **Estrategia:** Usar los listeners de Firestore en el frontend para notificaciones en tiempo real.
+- **Implementación (Realizada):**
+  - Cuando se realiza una acción importante (ej. un cliente crea un pedido desde su portal), se crea un documento en la colección `companies/{companyId}/notifications`.
+  - Un hook global (`useNotifications`) está suscrito a esta colección.
+  - Al detectar un nuevo documento, el hook dispara una notificación "toast" y actualiza un panel de notificaciones en la cabecera de la aplicación, informando al usuario en tiempo real.
 
 ### 4.5. Backup y Restauración
 
@@ -196,69 +189,35 @@ La clave es una migración gradual, no un "big bang".
     -   A medida que se necesite, más lógica de negocio se puede mover de Cloud Functions a las API Routes de Next.js.
     -   Otros módulos pueden ser migrados a PostgreSQL si sus requerimientos de consulta se vuelven muy complejos.
 
-#### 4.6.2. Opción A: Google Cloud SQL (Recomendado)
+### 4.7. Arquitectura de Servicios y Cohesión del Sistema (Implementado)
 
-- **Descripción:** Es el servicio de bases de datos relacionales totalmente gestionado de Google Cloud. Ofrece PostgreSQL, MySQL y SQL Server.
-- **Ventajas:**
-    - **Integración Nativa:** Se integra perfectamente con el resto de nuestro ecosistema (Firebase Auth, Cloud Functions, App Hosting). La gestión de permisos (IAM) es centralizada y segura.
-    - **Facturación Unificada:** Todo se factura bajo la misma cuenta de Google Cloud.
-    - **Seguridad y Conectividad:** La conexión desde Next.js (en App Hosting) o Cloud Functions a Cloud SQL es segura y optimizada, utilizando conectores internos o el Cloud SQL Auth Proxy sin necesidad de exponer la base de datos a internet.
-- **Implementación:**
-    - Se provisiona una instancia de PostgreSQL en Cloud SQL.
-    - La aplicación Next.js se conecta usando las credenciales de servicio adecuadas a través de una conexión segura.
-    - El ORM (Prisma) se configura para apuntar a la instancia de Cloud SQL.
+Una de las mejoras arquitectónicas más importantes realizadas fue la refactorización de la lógica de negocio, que originalmente residía en los hooks de React, hacia una capa de servicios dedicada y cohesiva.
 
-#### 4.6.3. Opción B: Supabase (Alternativa viable)
+#### Estado Anterior (Problema de Cohesión)
 
-- **Descripción:** Supabase es una plataforma open-source que se posiciona como una alternativa a Firebase, proveyendo una base de datos PostgreSQL, autenticación, almacenamiento y APIs auto-generadas.
-- **Ventajas:**
-    - **Excelente DX:** La experiencia de desarrollo es fantástica. Empezar es muy rápido.
-    - **APIs automáticas:** Genera automáticamente una API RESTful y GraphQL sobre tu esquema de base de datos, lo que puede acelerar el desarrollo.
-- **Contras:**
-    - **Ecosistema Separado:** Introduce un segundo proveedor de backend. Esto implica gestionar dos sistemas de autenticación (Firebase Auth y Supabase Auth), dos sistemas de facturación y dos conjuntos de reglas de seguridad.
-    - **Complejidad de Integración:** Si bien es posible sincronizar usuarios entre Firebase y Supabase (ej. con Triggers), añade una capa de complejidad y un punto de fallo potencial. Si solo necesitamos la base de datos, estamos introduciendo un ecosistema completo que compite con el que ya tenemos.
-- **Conclusión:** Supabase es una herramienta increíble, especialmente si se elige desde el inicio del proyecto. Para nuestro caso, donde ya tenemos una fuerte inversión en el ecosistema de Firebase, **Google Cloud SQL ofrece una integración más limpia y coherente a largo plazo.**
+Inicialmente, los hooks de React (`useOrders`, `useInvoices`, `usePurchases`, etc.) contenían lógica de negocio compleja, como la gestión de transacciones de Firestore que afectaban a múltiples colecciones (stock, saldos de clientes, tesorería, etc.). Esto generaba un bajo nivel de cohesión y un alto acoplamiento, dificultando la lectura, las pruebas y el mantenimiento del código.
 
-### 4.7. Cohesión y Refactorización de la Lógica de Negocio
+#### Arquitectura Actual: La Capa de Servicios
 
-A medida que una aplicación crece, es crucial mantener una alta cohesión (cada módulo hace una sola cosa bien) y un bajo acoplamiento (los módulos son independientes entre sí).
+La solución implementada fue la creación de un directorio `src/services` que centraliza toda la lógica de negocio.
 
-#### Punto de Dolor Principal: Lógica de Negocio en los Hooks de React
+1.  **Directorio de Servicios (`src/services`):**
+    -   Se crearon archivos de servicio para cada flujo de negocio principal: `inventory-service.ts`, `invoice-service.ts`, `purchase-service.ts`, `receipt-service.ts`, y `work-order-service.ts`.
 
-Actualmente, gran parte de la lógica de negocio compleja (ej. afectar el stock, actualizar saldos de clientes, crear movimientos de caja) reside dentro de los hooks de React (`useOrders`, `useInvoices`, etc.).
+2.  **Centralización de la Lógica de Negocio:**
+    -   Toda la lógica que involucra transacciones de Firestore (`runTransaction`) y la orquestación entre diferentes colecciones fue movida a funciones dentro de estos servicios.
+    -   **Ejemplo:** `inventory-service.ts` se ha convertido en la única fuente de verdad para todas las operaciones de stock (`commitStock`, `releaseStock`, `dispatchStock`, `receiveStock`).
+    -   **Ejemplo:** `invoice-service.ts` contiene la lógica para crear facturas a partir de remitos o notas de pedido, gestionando la actualización del saldo del cliente en la misma transacción.
 
-- **Síntomas:**
-  - Los hooks se vuelven muy grandes y difíciles de leer.
-  - La misma lógica de negocio se puede llegar a repetir o invocar desde distintos hooks (ej. la lógica de stock).
-  - Es difícil probar la lógica de negocio de forma aislada, ya que está atada al ciclo de vida de React.
-  - Los hooks están fuertemente acoplados. `useInvoices` necesita saber detalles de `Orders` para poder facturar, aumentando la complejidad.
+3.  **Simplificación de los Hooks de React:**
+    -   Los hooks (`useOrders`, `useInvoices`, etc.) han sido refactorizados para volver a su propósito original: obtener datos de Firestore para la UI y actuar como un simple puente hacia la capa de servicios para ejecutar acciones.
+    -   Por ejemplo, la función `addOrder` en el hook `useOrders` ahora simplemente llama a la función correspondiente en el `orderService` (que aún no se ha creado, pero sigue el patrón), en lugar de contener la lógica transaccional.
 
-#### Solución Propuesta: Creación de una Capa de Servicios
+- **Ventajas Obtenidas con esta Arquitectura:**
+    - **Alta Cohesión:** Los servicios se encargan de la lógica de negocio; los hooks se encargan de la interacción con la UI y el estado local.
+    - **Bajo Acoplamiento:** Los hooks ya no necesitan conocer los detalles de implementación de otros módulos. Solo llaman al servicio apropiado.
+    - **Reutilización:** La misma función `inventoryService.dispatchStock` es llamada desde el servicio de órdenes de trabajo y desde el servicio de remitos, garantizando consistencia sin duplicar código.
+    - **Facilidad de Pruebas:** Es posible escribir pruebas unitarias para cada función de servicio de forma aislada, sin depender del ciclo de vida de React.
+    - **Escalabilidad:** Si en el futuro decidimos mover esta lógica a Cloud Functions, el trabajo será mucho más fácil, ya que la lógica ya está centralizada y no está atada a la capa de presentación.
 
-La solución profesional es refactorizar esta lógica a una **capa de servicios** dedicada.
-
-1.  **Crear un Directorio de Servicios (`src/services`):**
-    -   Crearíamos archivos como `orderService.ts`, `invoiceService.ts`, `inventoryService.ts`.
-
-2.  **Centralizar la Lógica de Negocio:**
-    -   Toda la lógica que involucra múltiples colecciones de Firestore (`runTransaction`) se movería a funciones dentro de estos servicios.
-    -   **Ejemplo:** `inventoryService.ts` tendría funciones como `commitStock(transaction, items, warehouseId)` y `releaseCommitedStock(transaction, items, warehouseId)`.
-    -   **Ejemplo:** `orderService.ts` tendría una función `createOrder(orderData)` que internamente llama a `inventoryService.commitStock`.
-
-3.  **Simplificar los Hooks de React:**
-    -   Los hooks (`useOrders`, `useInvoices`) volverían a su propósito principal: obtener datos de Firestore para la UI y llamar a los servicios para ejecutar acciones.
-    -   El código del hook se reduciría drásticamente, volviéndose más legible. Por ejemplo, `addOrder` en `useOrders` simplemente llamaría a `orderService.createOrder(data)`.
-
-- **Ventajas de esta Arquitectura:**
-    - **Alta Cohesión:** Los servicios se encargan de la lógica de negocio, los hooks se encargan de la interacción con la UI.
-    - **Bajo Acoplamiento:** Los hooks ya no necesitan conocerse entre sí. Solo llaman al servicio apropiado.
-    - **Reutilización:** La misma función `inventoryService.commitStock` podría ser llamada desde el `orderService` o desde cualquier otra parte del sistema que necesite comprometer stock, sin duplicar código.
-    - **Facilidad de Pruebas:** Se pueden escribir pruebas unitarias para cada función de servicio de forma aislada.
-    - **Escalabilidad:** Si en el futuro decidimos mover esta lógica a Cloud Functions, el trabajo será mucho más fácil, ya que la lógica ya está centralizada y no está atada a React.
-
-Este refactor es una inversión en la calidad y el futuro del código de "PymeWise".
-
-
-Estas son estrategias robustas y probadas en la industria para asegurar que "PymeWise" no solo tenga un gran comienzo, sino también un futuro brillante y escalable.
-
-¿Qué te parece esta hoja de ruta? Podemos empezar a implementar la funcionalidad de **exportar a PDF** el detalle de un producto como un primer paso práctico.
+Esta refactorización ha sido una inversión clave en la calidad y el futuro del código de "PymeWise".

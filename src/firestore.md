@@ -1,4 +1,3 @@
-
 # Modelo de Datos en Firestore para PymeWise
 
 Este documento detalla la estructura de la base de datos NoSQL en Cloud Firestore, diseñada para soportar una arquitectura multi-inquilino (multiempresa) de forma segura y escalable.
@@ -29,7 +28,8 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - covenants (colección)
   - pricelists (colección)
   - warehouses (colección)
-  - ...
+  - notifications (colección)
+  - inventory_adjustments (colección)
 ```
 
 Además, existirá una colección a nivel raíz para los usuarios de la plataforma:
@@ -40,7 +40,7 @@ Además, existirá una colección a nivel raíz para los usuarios de la platafor
 
 ---
 
-## 2. Colecciones y Documentos
+## 2. Colecciones y Documentos Detallados
 
 ### 2.1. `users`
 
@@ -67,7 +67,7 @@ Almacena la información de cada usuario registrado en la plataforma, independie
 
 - **Campos Clave:**
   - `uid`: Identificador único del usuario, el mismo que en Firebase Auth.
-  - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa (`admin`, `accountant`, `salesperson`, `operator`). Esto es fundamental para las reglas de seguridad y para saber qué empresas mostrarle a cada usuario.
+  - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa.
 
 ---
 
@@ -82,7 +82,7 @@ Dentro de cada `companyId`, tendremos un documento de información y las colecci
 
 #### Colección de Información (`companies/{companyId}/info`)
 
-Almacena los metadatos de la empresa. Para seguir un patrón común, los datos se guardan en un único documento llamado `data` dentro de esta colección.
+Almacena los metadatos de la empresa.
 
 - **Documento:** `companies/{companyId}/info/data`
 
@@ -106,103 +106,123 @@ Almacena los metadatos de la empresa. Para seguir un patrón común, los datos s
 
 ---
 
-### 2.3. Cuentas de Tesorería (`treasury_accounts`)
+### 2.3. Productos (`products`)
 
-Define las diferentes "cajas" o cuentas donde se gestiona el dinero.
+- **Colección:** `companies/{companyId}/products`
+- **Documento:** `{productId}`
 
-- **Colección:** `companies/{companyId}/treasury_accounts`
-- **Documento:** `{accountId}`
-
-#### Esquema JSON (`treasury_accounts/{accountId}`)
+#### Esquema JSON
 ```json
 {
-  "name": "string", // ej: "Caja Chica", "Banco Galicia", "MercadoPago"
-  "type": "string", // "cash" | "bank" | "virtual"
-  "initialBalance": "number",
-  "currentBalance": "number",
-  "isDefault": "boolean",
-  "currency": "string", // ej: "ARS"
+  "name": "string",
+  "description": "string",
+  "type": "string", // "product" | "service"
+  "price": "number",
+  "cost": "number",
+  "status": "string", // "active" | "archived"
+  "imageUrl": "string",
+  "stockTracking": "boolean",
+  "stock": {
+    "{warehouseId_1}": {
+      "physical": "number",
+      "committed": "number"
+    }
+  },
+  "composition": [
+    {
+      "supplyId": "string",
+      "quantity": "number"
+    }
+  ],
   "createdAt": "timestamp"
 }
 ```
+
 - **Campos Clave:**
-  - `currentBalance`: Se actualizará con cada transacción para reflejar el saldo en tiempo real.
+  - `stock`: Mapa que asocia un `warehouseId` con el stock físico (`physical`) y comprometido (`committed`) en esa ubicación.
 
 ---
 
-### 2.4. Entradas de Flujo de Caja (`cash_flow_entries`)
+### 2.4. Insumos (`supplies`)
 
-Un libro contable que registra cada movimiento de dinero.
+- **Colección:** `companies/{companyId}/supplies`
+- **Documento:** `{supplyId}`
 
-- **Colección:** `companies/{companyId}/cash_flow_entries`
-- **Documento:** `{entryId}`
-
-#### Esquema JSON (`cash_flow_entries/{entryId}`)
+#### Esquema JSON
 ```json
 {
-    "date": "timestamp",
-    "type": "string", // "income" | "expense" | "transfer"
-    "amount": "number",
-    "treasuryAccountId": "string",
-    "description": "string", // ej: "Pago Factura N-001", "Gasto en Publicidad"
-    "relatedDocumentId": "string", // ej: invoiceId, expenseId, purchaseId
-    "relatedDocumentType": "string", // ej: "invoice", "expense", "purchase"
+    "name": "string",
+    "description": "string",
+    "cost": "number",
+    "stockTracking": "boolean",
+    "imageUrl": "string",
+    "stock": {
+        "{warehouseId_1}": "number" // Stock físico
+    },
     "createdAt": "timestamp"
 }
 ```
 
 ---
 
+### 2.5. Notas de Pedido (`orders`)
 
-### 2.5. Gastos (`expenses`)
+- **Colección:** `companies/{companyId}/orders`
+- **Documento:** `{orderId}`
 
-Registra los gastos generales de la empresa.
-
-- **Colección:** `companies/{companyId}/expenses`
-- **Documento:** `{expenseId}`
-
-#### Esquema JSON (`expenses/{expenseId}`)
+#### Esquema JSON
 ```json
 {
-  "date": "timestamp",
-  "description": "string",
-  "amount": "number",
-  "category": "string",
-  "treasuryAccountId": "string", // Cuenta de la que salió el dinero
-  "paymentMethod": "string", // "cash", "bank_transfer", etc.
-  "notes": "string",
-  "createdAt": "timestamp"
-}
-```
-
----
-
-### 2.6. Clientes (`clients`)
-
-- **Colección:** `companies/{companyId}/clients`
-- **Documento:** `{clientId}`
-
-```json
-{
-    "clientNumber": "string",
-    "name": "string",
-    "taxId": "string",
-    "taxCondition": "string",
-    "email": "string",
-    "phone": "string",
-    "address": "string",
-    "balance": "number", // Saldo de la Cta. Cte. Negativo=Debe, Positivo=A favor
-    "covenantId": "string",
+    "orderNumber": "string",
+    "clientId": "string",
+    "clientName": "string",
+    "date": "timestamp",
+    "status": "string", // "pending" | "completed" | "cancelled"
+    "items": "array",
+    "subtotal": "number",
+    "taxAmount": "number",
+    "total": "number",
+    "origin": "string", // "dashboard" | "portal"
+    "warehouseId": "string", // Almacén desde donde se comprometió el stock
+    "relatedDeliveryNoteId": "string",
+    "relatedInvoiceId": "string",
     "notes": "string",
     "createdAt": "timestamp"
 }
 ```
+
+---
+
+### 2.6. Remitos (`delivery_notes`)
+
+- **Colección:** `companies/{companyId}/delivery_notes`
+- **Documento:** `{deliveryNoteId}`
+
+#### Esquema JSON
+```json
+{
+    "deliveryNoteNumber": "string",
+    "orderId": "string",
+    "clientId": "string",
+    "clientName": "string",
+    "shippingAddress": "string",
+    "warehouseId": "string", // Almacén de origen del envío
+    "status": "string", // "pending" | "in_transit" | "delivered" | "cancelled"
+    "items": "array",
+    "relatedInvoiceId": "string",
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+
+---
 
 ### 2.7. Facturas de Venta (`invoices`)
 
 - **Colección:** `companies/{companyId}/invoices`
 - **Documento:** `{invoiceId}`
 
+#### Esquema JSON
 ```json
 {
     "invoiceNumber": "string",
@@ -216,16 +236,21 @@ Registra los gastos generales de la empresa.
     "total": "number",
     "totalPaid": "number",
     "pendingAmount": "number",
+    "orderId": "string",
+    "deliveryNoteId": "string",
     "notes": "string",
     "createdAt": "timestamp"
 }
 ```
+
+---
 
 ### 2.8. Recibos de Cobranza (`receipts`)
 
 - **Colección:** `companies/{companyId}/receipts`
 - **Documento:** `{receiptId}`
 
+#### Esquema JSON
 ```json
 {
     "receiptNumber": "string",
@@ -233,11 +258,96 @@ Registra los gastos generales de la empresa.
     "clientName": "string",
     "date": "timestamp",
     "amount": "number",
-    "treasuryAccountId": "string",
+    "treasuryAccountId": "string", // Cuenta de destino del cobro
     "imputations": [
         {
             "invoiceId": "string",
             "amount": "number"
+        }
+    ],
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+
+---
+
+### 2.9. Órdenes de Trabajo (`work_orders`)
+
+- **Colección:** `companies/{companyId}/work_orders`
+- **Documento:** `{workOrderId}`
+
+#### Esquema JSON
+```json
+{
+    "workOrderNumber": "string",
+    "description": "string",
+    "status": "string", // "pending" | "in_process" | "completed" | "cancelled"
+    "sourceWarehouseId": "string",
+    "destinationWarehouseId": "string",
+    "date": "timestamp",
+    "completedDate": "timestamp",
+    "sourceMaterials": [
+        {
+            "itemId": "string",
+            "itemType": "string", // "product" | "supply"
+            "itemName": "string",
+            "quantity": "number"
+        }
+    ],
+    "resultingProduct": {
+        "itemId": "string",
+        "itemType": "string", // "product" | "supply"
+        "itemName": "string",
+        "quantity": "number"
+    },
+    "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+
+---
+
+### 2.10. Lotes de Producción (`production_batches`)
+
+- **Colección:** `companies/{companyId}/production_batches`
+- **Documento:** `{batchId}`
+
+#### Esquema JSON
+```json
+{
+    "batchNumber": "string", // Mismo que workOrderNumber
+    "productName": "string",
+    "quantity": "number",
+    "status": "string", // "pending" | "in_process" | "completed" | "cancelled"
+    "workOrderId": "string",
+    "createdAt": "timestamp",
+    "updatedAt": "timestamp"
+}
+```
+
+---
+
+### 2.11. Ajustes de Inventario (`inventory_adjustments`)
+
+- **Colección:** `companies/{companyId}/inventory_adjustments`
+- **Documento:** `{adjustmentId}`
+
+#### Esquema JSON
+```json
+{
+    "adjustmentNumber": "string",
+    "warehouseId": "string",
+    "warehouseName": "string",
+    "date": "timestamp",
+    "items": [
+        {
+            "itemId": "string",
+            "itemType": "string", // "product" | "supply"
+            "itemName": "string",
+            "countedQuantity": "number",
+            "previousQuantity": "number",
+            "variance": "number"
         }
     ],
     "notes": "string",
