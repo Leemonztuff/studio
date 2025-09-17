@@ -45,14 +45,16 @@ export default function ProductionTrackingPage() {
       </div>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="font-headline">Crear Nuevo Lote / Orden de Trabajo</DialogTitle>
             <DialogDescription>
                 Define los materiales de origen y el producto resultante para iniciar un nuevo lote de producción.
             </DialogDescription>
           </DialogHeader>
-          <WorkOrderForm onSubmit={handleFormSubmit} isSaving={isSubmitting} />
+          <div className="overflow-y-auto pr-2">
+            <WorkOrderForm onSubmit={handleFormSubmit} isSaving={isSubmitting} />
+          </div>
         </DialogContent>
       </Dialog>
     </>

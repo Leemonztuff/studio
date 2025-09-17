@@ -11,7 +11,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - info (colección, con un único doc 'data')
   - clients (colección)
   - products (colección)
-  - supplies (colección) // NUEVO: Insumos
+  - supplies (colección) // Materias primas y componentes
   - suppliers (colección)
   - orders (colección)
   - proforma_invoices (colección)
@@ -22,8 +22,8 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - purchases (colección)
   - expenses (colección)
   - cash_entries (colección)
-  - work_orders (colección)
-  - production_batches (colección)
+  - work_orders (colección) // Órdenes de Producción/Transformación
+  - production_batches (colección) // Lotes de Producción para seguimiento
   - covenants (colección)
   - pricelists (colección)
   - warehouses (colección)
@@ -139,10 +139,10 @@ Catálogo de artículos y servicios que la empresa **vende**.
   "type": "string", // "product" | "service"
   "sku": "string", // Código de producto
   "price": "number", // Precio de venta
-  "cost": "number", // Costo de producción (puede ser calculado desde la receta)
+  "cost": "number", // Costo de producción (calculado desde la receta o ingresado)
   "stockTracking": "boolean", // Habilita o deshabilita el control de stock
   "stock": { 
-    "{warehouseId_1}": 100,
+    "{warehouseId_1}": 100, // Mapa de stock por almacén
     "{warehouseId_2}": 50
   },
   "composition": [ // La "receta" del producto, usa insumos.
@@ -158,7 +158,7 @@ Catálogo de artículos y servicios que la empresa **vende**.
 }
 ```
 - **Campos Clave:**
- - `composition`: Define los `supplies` (insumos) y las cantidades necesarias para fabricar este producto.
+ - `composition`: Define los `supplies` (insumos) y las cantidades necesarias para fabricar una unidad de este producto. El stock de estos productos es calculado, no editable directamente.
 
 ---
 
@@ -178,7 +178,7 @@ Catálogo de materias primas y componentes que la empresa **compra** para produc
   "cost": "number", // Costo de compra
   "stockTracking": "boolean",
   "stock": { 
-    "{warehouseId_1}": 500,
+    "{warehouseId_1}": 500, // Mapa de stock por almacén
     "{warehouseId_2}": 200
   },
   "imageUrl": "string",
@@ -191,7 +191,7 @@ Catálogo de materias primas y componentes que la empresa **compra** para produc
 
 ### 2.6. Órdenes de Trabajo (`work_orders`)
 
-Gestiona el proceso de producción o transformación de inventario.
+Gestiona el proceso de producción o transformación de inventario. Una OT consume materiales de origen para generar un producto resultante.
 
 - **Colección:** `companies/{companyId}/work_orders`
 - **Documento:** `{workOrderId}`
@@ -206,7 +206,7 @@ Gestiona el proceso de producción o transformación de inventario.
     "destinationWarehouseId": "string", // Almacén a donde entra el producto terminado
     "date": "timestamp",
     "completedDate": "timestamp",
-    "sourceMaterials": [ // Materiales de origen, pueden ser otros productos o insumos
+    "sourceMaterials": [ // Materiales de origen, pueden ser productos o insumos
         {
             "itemId": "string", // Puede ser productId o supplyId
             "itemType": "string", // "product" | "supply"
@@ -214,7 +214,7 @@ Gestiona el proceso de producción o transformación de inventario.
             "quantity": "number"
         }
     ],
-    "resultingProduct": { // El producto resultante, puede ser un producto final o un insumo intermedio
+    "resultingProduct": { // El producto resultante
         "itemId": "string",
         "itemType": "string", 
         "itemName": "string",
@@ -330,8 +330,8 @@ Registros de las compras a proveedores.
   "supplierName": "string",
   "date": "timestamp",
   "status": "string", // "pending" | "received" | "cancelled"
-  "warehouseId": "string", // Almacén de destino
-  "items": [ // Ahora puede incluir productos o insumos
+  "warehouseId": "string", // Almacén de destino del stock
+  "items": [ // Puede incluir productos o insumos
     {
       "itemId": "string",
       "itemType": "string", // "product" | "supply"
