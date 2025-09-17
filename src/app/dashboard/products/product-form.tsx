@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Product, useProducts } from "@/hooks/use-products";
+import { Product } from "@/hooks/use-products";
 import { useSupplies } from "@/hooks/use-supplies";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { Loader2, Plus, Trash2, BookDashed, Warehouse as WarehouseIcon } from "lucide-react";
@@ -89,7 +89,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
   const watchType = form.watch("type");
   const watchStockTracking = form.watch("stockTracking");
   
-  const componentOptions: ComboboxOption[] = React.useMemo(() => 
+  const supplyOptions: ComboboxOption[] = React.useMemo(() => 
     allSupplies.map(s => ({ value: s.id, label: s.name })),
     [allSupplies]
   );
@@ -270,7 +270,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                                     <FormItem className="col-span-8">
                                         <FormControl>
                                             <Combobox
-                                                options={componentOptions}
+                                                options={supplyOptions}
                                                 value={field.value}
                                                 onChange={field.onChange}
                                                 placeholder="Seleccionar insumo..."
@@ -335,3 +335,5 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
     </Form>
   );
 }
+
+    

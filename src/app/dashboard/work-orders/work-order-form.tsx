@@ -23,7 +23,6 @@ import { useProducts } from "@/hooks/use-products";
 import { useSupplies } from "@/hooks/use-supplies";
 import { useWarehouses } from "@/hooks/use-warehouses";
 import { Separator } from "@/components/ui/separator";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import React from "react";
 
 export const workOrderSchema = z.object({
@@ -61,7 +60,7 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
     defaultValues: {
       date: new Date(),
       sourceMaterials: [{ itemId: "", itemType: "supply", quantity: 1 }],
-      resultingProduct: { itemId: "", itemType: "supply", quantity: 1 },
+      resultingProduct: { itemId: "", itemType: "product", quantity: 1 },
       notes: "",
     },
   });
@@ -171,6 +170,7 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
                                 setItemType(val, index, 'sourceMaterials');
                             }}
                             placeholder="Seleccionar material..." 
+                            searchPlaceholder="Buscar..."
                             emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
                         />
                       </FormControl>
@@ -223,6 +223,7 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
                                 setItemType(val, 0, 'resultingProduct');
                             }}
                             placeholder="Seleccionar ítem..."
+                            searchPlaceholder="Buscar..."
                             emptyText={loadingProducts || loadingSupplies ? "Cargando..." : "No hay ítems."}
                         />
                       </FormControl>
@@ -267,3 +268,5 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
     </Form>
   );
 }
+
+    
