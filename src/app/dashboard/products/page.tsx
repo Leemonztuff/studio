@@ -65,7 +65,7 @@ export default function ProductsPage() {
       hiddenOnMobile: true,
     },
     { header: "Precio", accessor: (p: Product) => `$${(p.price || 0).toFixed(2)}`, isNumeric: true },
-    { header: "Stock", accessor: (p: Product) => p.stockTracking ? p.stock : "N/A", isNumeric: true, hiddenOnMobile: true },
+    { header: "Stock", accessor: (p: Product) => p.stockTracking ? Object.values(p.stock || {}).reduce((a, b) => a + b, 0) : "N/A", isNumeric: true, hiddenOnMobile: true },
     { header: "Tipo", accessor: (p: Product) => p.type === "product" ? "Producto" : "Servicio", hiddenOnMobile: true },
   ];
 

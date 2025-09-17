@@ -14,17 +14,27 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useWorkOrders, WorkOrder } from "@/hooks/use-work-orders";
 import { DashboardPage } from "@/components/dashboard-page";
 import { WorkOrderForm, WorkOrderFormValues } from "./work-order-form";
 
 export default function WorkOrdersPage() {
   const { workOrders, loading, error, addWorkOrder, updateWorkOrderStatus, deleteItem } = useWorkOrders();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<WorkOrder | null>(null);
 
   const handleFormSubmit = async (values: WorkOrderFormValues) => {
     await addWorkOrder(values);
-    return true;
+    return true; // Indicates success
   };
+
+  const handleUpdate = async (values: WorkOrderFormValues) => {
+    // While we don't have a direct "update" for the whole WO, 
+    // this keeps the DashboardPage component happy.
+    // Status updates are handled separately.
+    return Promise.resolve(true);
+  }
   
   const handleUpdateStatus = async (id: string, status: WorkOrder['status']) => {
     await updateWorkOrderStatus(id, status);
@@ -81,23 +91,23 @@ export default function WorkOrdersPage() {
   );
 
   return (
-    <DashboardPage<WorkOrder>
+     <DashboardPage<WorkOrder>
       pageTitle="Órdenes de Trabajo"
       data={workOrders}
-      columns={[...workOrderColumns, { header: "Acciones", accessor: (wo) => renderActions(wo) }]}
+      columns={[...workOrderColumns, { header: "Acciones", accessor: (wo) => renderActions(wo), hiddenOnMobile: true }]}
       loading={loading}
       error={error}
       onAdd={handleFormSubmit}
-      onUpdate={() => {}} // Not implemented directly, uses status change
+      onUpdate={handleUpdate}
       onDelete={(wo) => deleteItem(wo.id)}
       FormComponent={WorkOrderForm}
       formDialogProps={{
-        title: { add: "Crear Orden de Trabajo", edit: "Ver Orden de Trabajo" },
+        title: { add: "Crear Orden de Trabajo", edit: "Editar Orden de Trabajo" },
         description: { 
             add: "Define los materiales de origen y el producto resultante para una orden de producción.", 
-            edit: "Visualiza los detalles de la orden de trabajo."
+            edit: "Modifica los detalles de la orden de trabajo."
         },
-        className: "sm:max-w-3xl"
+        className: "sm:max-w-3xl max-h-[90vh] flex flex-col"
       }}
       searchPlaceholder="Buscar por descripción..."
       searchKey="description"

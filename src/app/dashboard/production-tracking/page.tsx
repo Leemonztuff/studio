@@ -19,8 +19,10 @@ export default function ProductionTrackingPage() {
     try {
         await addWorkOrder(values);
         setIsFormOpen(false);
+        return true;
     } catch (error) {
         console.error("Failed to add work order from production tracking:", error);
+        return false;
     } finally {
         setIsSubmitting(false);
     }
@@ -60,5 +62,3 @@ export default function ProductionTrackingPage() {
     </>
   );
 }
-
-    

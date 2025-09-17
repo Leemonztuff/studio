@@ -15,6 +15,7 @@ export default function SuppliesPage() {
     if ('id' in values) {
       updateSupply((values as Supply).id, values);
     }
+    return Promise.resolve(true); // To satisfy DashboardPage
   };
   
   const supplyColumns = [
@@ -63,4 +64,3 @@ export default function SuppliesPage() {
     />
   );
 }
-
