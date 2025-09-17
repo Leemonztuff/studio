@@ -19,7 +19,7 @@ import {
   query,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useCompany } from "@/hooks/use-company";
+import { useCompany } from "@/hooks/use-company.tsx";
 import { useToast } from "./use-toast";
 import type { DeliveryNote } from "./use-delivery-notes";
 import { useCollection } from "./use-collection";
@@ -69,7 +69,6 @@ export type InvoiceUpdateInput = Partial<InvoiceFormValues>;
 
 export function useInvoices() {
   const { activeCompany } = useCompany();
-  const { warehouses } = useWarehouses();
   const {
     data: invoices,
     loading,
@@ -82,35 +81,6 @@ export function useInvoices() {
     return collection(db, `companies/${activeCompany.id}/${collectionName}`);
   }, [activeCompany]);
 
-  const updateStockFromInvoice = useCallback(async (
-    transactionOrBatch: WriteBatch | Transaction,
-    items: InvoiceItem[],
-    operation: 'add' | 'subtract'
-  ) => {
-    if (!activeCompany) return;
-    const defaultWarehouse = warehouses.find(w => w.isDefault);
-    if (!defaultWarehouse) {
-        console.warn("No default warehouse found. Stock will not be updated from invoice.");
-        return;
-    }
-
-    for (const item of items) {
-      if (item.type === 'product') {
-        const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
-        const quantity = operation === 'add' ? item.quantity : -item.quantity;
-        const stockUpdateField = `stock.${defaultWarehouse.id}`;
-
-        if ('get' in transactionOrBatch) { // It's a Transaction
-            const productSnap = await transactionOrBatch.get(productRef);
-            if (productSnap.exists() && productSnap.data().stockTracking) {
-                transactionOrBatch.update(productRef, { [stockUpdateField]: increment(quantity) });
-            }
-        } else { // It's a WriteBatch
-            transactionOrBatch.update(productRef, { [stockUpdateField]: increment(quantity) });
-        }
-      }
-    }
-  }, [activeCompany, warehouses]);
 
   const generateInvoiceNumber = async (): Promise<string> => {
     const invoicesCollectionRef = getCollection("invoices");
@@ -191,9 +161,7 @@ export function useInvoices() {
                 transaction.update(clientRef, { balance: increment(-total) });
             }
 
-            if (isPaid) {
-              await updateStockFromInvoice(transaction, items, 'subtract');
-            }
+            // NOTE: Stock is now only handled by Delivery Notes
         });
 
       } catch (error) {
@@ -206,7 +174,7 @@ export function useInvoices() {
         throw error;
       }
     },
-    [activeCompany, toast, getCollection, updateStockFromInvoice]
+    [activeCompany, toast, getCollection]
   );
 
   const updateInvoice = useCallback(
@@ -229,10 +197,7 @@ export function useInvoices() {
              transaction.update(oldClientRef, { balance: increment(oldData.pendingAmount) });
           }
          
-          // Revert stock if it was paid
-          if(oldStatus === 'paid') {
-              await updateStockFromInvoice(transaction, oldData.items, 'add');
-          }
+          // NOTE: Stock is no longer handled by invoices. Reverting stock logic removed.
 
           const items = invoiceData.items ? await Promise.all(invoiceData.items.map(async (item) => {
             const productRef = doc(db, `companies/${activeCompany.id}/products`, item.productId);
@@ -259,7 +224,6 @@ export function useInvoices() {
           
           const newStatus = invoiceData.status || oldData.status;
           const isPaidNow = newStatus === 'paid';
-          const wasPaidBefore = oldStatus === 'paid';
           const totalPaid = isPaidNow ? total : oldData.totalPaid;
           const pendingAmount = total - totalPaid;
 
@@ -279,10 +243,7 @@ export function useInvoices() {
             transaction.update(newClientRef, { balance: increment(-pendingAmount) });
           }
 
-          // Apply stock change if status changed to/from paid
-          if(isPaidNow && !wasPaidBefore) {
-              await updateStockFromInvoice(transaction, items, 'subtract');
-          }
+          // NOTE: Stock is no longer handled by invoices. Stock update logic removed.
           
         });
 
@@ -296,7 +257,7 @@ export function useInvoices() {
         throw error;
       }
     },
-    [getCollection, toast, activeCompany, updateStockFromInvoice]
+    [getCollection, toast, activeCompany]
   );
   
   const createInvoiceFromDeliveryNote = useCallback(async (deliveryNote: DeliveryNote) => {
