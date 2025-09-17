@@ -67,28 +67,18 @@ export function CovenantForm({ onSubmit, defaultValues, isSaving }: CovenantForm
   
   const form = useForm<CovenantFormValues>({
     resolver: zodResolver(covenantSchema),
-    defaultValues: defaultValues ? {
-      ...defaultValues,
-      taxRate: defaultValues.taxRate ?? 0.21,
-      applyTax: defaultValues.applyTax ?? true,
-      hasFreeShipping: defaultValues.hasFreeShipping ?? false,
-      discountPercentage: defaultValues.discountPercentage ?? undefined,
-      promotions: defaultValues.promotions ?? [],
-      freeShippingThreshold: defaultValues.freeShippingThreshold ?? undefined,
-      defaultDocumentType: defaultValues.defaultDocumentType ?? 'order',
-      aiSplitPrompt: defaultValues.aiSplitPrompt ?? "",
-    } : {
-      name: "",
-      description: "",
-      pricelistId: "",
-      applyTax: true,
-      taxRate: 0.21,
-      discountPercentage: undefined,
-      promotions: [],
-      hasFreeShipping: false,
-      freeShippingThreshold: undefined,
-      defaultDocumentType: 'order',
-      aiSplitPrompt: "",
+    defaultValues: {
+      name: defaultValues?.name || "",
+      description: defaultValues?.description || "",
+      pricelistId: defaultValues?.pricelistId || "",
+      applyTax: defaultValues?.applyTax ?? true,
+      taxRate: defaultValues?.taxRate ?? 0.21,
+      discountPercentage: defaultValues?.discountPercentage ?? undefined,
+      promotions: defaultValues?.promotions ?? [],
+      hasFreeShipping: defaultValues?.hasFreeShipping ?? false,
+      freeShippingThreshold: defaultValues?.freeShippingThreshold ?? undefined,
+      defaultDocumentType: defaultValues?.defaultDocumentType ?? 'order',
+      aiSplitPrompt: defaultValues?.aiSplitPrompt || "",
     },
   });
 

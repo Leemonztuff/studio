@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -60,6 +61,9 @@ export function WorkOrderForm({ onSubmit, isSaving }: WorkOrderFormProps) {
     resolver: zodResolver(workOrderSchema),
     defaultValues: {
       date: new Date(),
+      description: "",
+      sourceWarehouseId: "",
+      destinationWarehouseId: "",
       sourceMaterials: [{ itemId: "", itemType: "supply", quantity: 1 }],
       resultingProduct: { itemId: "", itemType: "product", quantity: 1 },
       notes: "",

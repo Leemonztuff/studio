@@ -120,7 +120,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
             <FormItem>
               <FormLabel>Descripción (Opcional)</FormLabel>
               <FormControl>
-                <Textarea placeholder="Describe brevemente el producto o servicio" {...field} value={field.value ?? ''} />
+                <Textarea placeholder="Describe brevemente el producto o servicio" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -320,7 +320,7 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
             <FormItem>
               <FormLabel>URL de la Imagen (Opcional)</FormLabel>
               <FormControl>
-                <Input placeholder="https://ejemplo.com/imagen.jpg" {...field} value={field.value ?? ''} />
+                <Input placeholder="https://ejemplo.com/imagen.jpg" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -335,5 +335,3 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
     </Form>
   );
 }
-
-    

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -63,6 +64,7 @@ export function OrderForm({ onSubmit, defaultValues, isSaving }: OrderFormProps)
     } : {
       date: new Date(),
       items: [{ productId: "", quantity: 1, unitPrice: 0 }],
+      notes: "",
     },
   });
 

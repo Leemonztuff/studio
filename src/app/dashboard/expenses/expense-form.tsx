@@ -64,6 +64,7 @@ export function ExpenseForm({ onSubmit, defaultValues, isSaving }: ExpenseFormPr
     defaultValues: defaultValues ? {
       ...defaultValues,
       date: defaultValues.date.toDate(),
+      notes: defaultValues.notes || "",
     } : {
       date: new Date(),
       description: "",

@@ -174,7 +174,7 @@ export function PublicOrderForm({ companyId, clientId }: PublicOrderFormProps) {
                             <div key={product.id} className="p-4 flex flex-col sm:flex-row justify-between items-center gap-4">
                                 <div className="flex-1">
                                     <h3 className="font-semibold">{product.name}</h3>
-                                    <p className="text-sm text-muted-foreground">{product.description}</p>
+                                    <p className="text-sm text-muted-foreground">{product.description || ''}</p>
                                 </div>
                                 <div className="flex items-center gap-4">
                                     <span className="text-lg font-semibold w-24 text-right">${getProductPrice(product.id, product.price).toFixed(2)}</span>

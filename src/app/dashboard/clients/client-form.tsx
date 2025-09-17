@@ -43,7 +43,7 @@ export type ClientFormValues = z.infer<typeof clientSchema>;
 
 interface ClientFormProps {
   onSubmit: (values: ClientFormValues) => void;
-  defaultValues?: Partial<ClientFormValues> | null;
+  defaultValues?: Partial<Client> | null;
   isSaving?: boolean;
 }
 

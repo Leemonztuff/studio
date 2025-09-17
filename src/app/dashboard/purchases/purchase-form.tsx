@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -42,6 +43,7 @@ export const purchaseSchema = z.object({
     unitCost: z.coerce.number().min(0, "El costo no puede ser negativo."),
   })).min(1, "La compra debe tener al menos un ítem."),
   status: z.enum(["pending", "received", "cancelled"]),
+  notes: z.string().optional(),
 });
 
 export type PurchaseFormValues = z.infer<typeof purchaseSchema>;
@@ -63,12 +65,14 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
     resolver: zodResolver(purchaseSchema),
     defaultValues: defaultValues ? {
         ...defaultValues,
+        notes: defaultValues.notes || "",
         date: defaultValues.date.toDate(),
     } : {
         date: new Date(),
         items: [{ itemId: "", itemType: 'supply', quantity: 1, unitCost: 0 }],
         status: "pending",
         warehouseId: warehouses.find(w => w.isDefault)?.id || "",
+        notes: "",
     },
   });
 
@@ -286,6 +290,21 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
                 )}
             />
         </div>
+
+        <FormField
+          control={form.control}
+          name="notes"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Notas Adicionales (Opcional)</FormLabel>
+              <FormControl>
+                <Textarea placeholder="Ej: Factura Nro 1234, fecha de entrega estimada..." {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
 
         <Button type="submit" disabled={isSaving} className="w-full">
            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
