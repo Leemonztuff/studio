@@ -1,10 +1,11 @@
 
 import { Order } from '@/hooks/use-orders';
 import { format } from 'date-fns';
+import { Company } from '@/hooks/use-company';
 
 interface OrderTemplateProps {
   order: Order;
-  company: any; // Simplified company info
+  company: Company;
 }
 
 export function OrderTemplate({ order, company }: OrderTemplateProps) {

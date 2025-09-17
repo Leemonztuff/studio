@@ -43,6 +43,12 @@ function InvoicePrintPageContent({ params }: { params: { id: string } }) {
     fetchData();
   }, [documentId, getInvoice, getClient, activeCompany]);
   
+  useEffect(() => {
+    if(!loading && invoice) {
+      setTimeout(() => window.print(), 500);
+    }
+  }, [loading, invoice]);
+
   if (loading) {
     return (
         <div className="p-10 text-center">

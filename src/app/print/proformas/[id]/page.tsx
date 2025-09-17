@@ -44,6 +44,12 @@ function ProformaPrintPageContent({ params }: { params: { id: string } }) {
     fetchData();
   }, [documentId, getProforma, getClient, activeCompany]);
 
+  useEffect(() => {
+    if(!loading && proforma) {
+      setTimeout(() => window.print(), 500);
+    }
+  }, [loading, proforma]);
+
   if (loading) {
     return (
         <div className="p-10 text-center">

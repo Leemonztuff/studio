@@ -1,3 +1,4 @@
+
 import { Receipt } from '@/hooks/use-receipts';
 import { Client } from '@/hooks/use-clients';
 import { format } from 'date-fns';
