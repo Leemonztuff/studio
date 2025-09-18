@@ -1,6 +1,6 @@
 
 'use client';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useParams } from 'next/navigation';
 import { PublicInventoryCountForm } from "./inventory-count-form";
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
@@ -9,8 +9,10 @@ import jwt from 'jsonwebtoken';
 
 const JWT_SECRET = process.env.NEXT_PUBLIC_JWT_SECRET || 'your-default-secret';
 
-export default function PublicInventoryCountPage({ params }: { params: { companyId: string, warehouseId: string } }) {
-  const { companyId, warehouseId } = params;
+export default function PublicInventoryCountPage() {
+  const params = useParams();
+  const companyId = params.companyId as string;
+  const warehouseId = params.warehouseId as string;
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   const [isTokenValid, setIsTokenValid] = useState(false);
