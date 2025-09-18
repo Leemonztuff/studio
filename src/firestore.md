@@ -326,10 +326,13 @@ Almacena una copia de los datos públicos de los miembros del equipo para facili
 ```json
 {
     "invoiceNumber": "string",
+    "afipNumber": "string",
+    "cae": "string",
+    "caeDueDate": "string",
     "clientId": "string",
     "clientName": "string",
     "date": "timestamp",
-    "status": "string", // "pending" | "partially_paid" | "paid" | "cancelled"
+    "status": "string", // "pending" | "partially_paid" | "paid" | "cancelled" | "authorized"
     "items": "array",
     "subtotal": "number",
     "taxAmount": "number",

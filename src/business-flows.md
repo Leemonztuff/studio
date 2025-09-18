@@ -74,7 +74,32 @@ graph TD
 
 ---
 
-## 2. Flujo de Producción (`WorkOrder`)
+## 2. Flujo de Facturación Electrónica (AFIP)
+
+Este flujo se activa después de que una factura de venta ha sido creada y permite obtener la autorización legal de AFIP.
+
+```mermaid
+graph TD
+    A[Factura de Venta Creada] -->|Usuario hace clic en "Autorizar con AFIP"| B{Invoca a `authorizeAfipInvoice`}
+    B --> C[Flujo Genkit: `createAfipInvoiceFlow`]
+    C -->|Construye el payload para la API| D{API Externa de AFIP}
+    D -->|Retorna CAE y Nro. Factura| C
+    C -->|Actualiza Factura en Firestore| E[Factura Autorizada]
+```
+
+1.  **Origen:** Un usuario con permisos hace clic en "Autorizar con AFIP" sobre una `Invoice` con estado `pending`.
+2.  **Hook (`useInvoices`):** La función `authorizeAfipInvoice` invoca al flujo de Genkit `createAfipInvoice`.
+3.  **Flujo Genkit (`createAfipInvoiceFlow`):**
+    -   Lee los datos de la factura y del cliente desde Firestore.
+    -   "Traduce" los datos al formato requerido por la API de AFIP.
+    -   Realiza una llamada `fetch` a la API de facturación de `afip.andytool.com`.
+4.  **Respuesta y Actualización:**
+    -   Si la API responde con éxito, el flujo recibe un `CAE` (Código de Autorización Electrónico) y un número de factura oficial.
+    -   El flujo actualiza el documento de la `Invoice` en Firestore, guardando el `cae`, `caeDueDate` y `afipNumber`, y cambiando su `status` a `authorized`.
+
+---
+
+## 3. Flujo de Producción (`WorkOrder`)
 
 1.  **Creación de la Orden de Trabajo (`work-order-service.createWorkOrder`):**
     -   **Efecto Inicial:** Se crea la `WorkOrder` y un `ProductionBatch` asociado para el pipeline visual. No hay afectación de stock en este punto.
@@ -85,7 +110,7 @@ graph TD
 
 ---
 
-## 3. Flujo de Compras (`Purchase`)
+## 4. Flujo de Compras (`Purchase`)
 
 1.  **Creación de una Compra (`purchase-service.createPurchase`):**
     -   **Lógica Transaccional:** El servicio realiza las siguientes operaciones de forma atómica:
