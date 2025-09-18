@@ -69,6 +69,7 @@ const salesGroup = {
 const shippingGroup = {
     label: 'Envíos',
     icon: Rocket,
+    href: '/dashboard/shipping',
     roles: ['admin', 'operator'],
     items: [
         { href: '/dashboard/delivery-notes', label: 'Remitos', icon: FileText },
@@ -77,8 +78,9 @@ const shippingGroup = {
 }
 
 const warehouseGroup = {
-    label: 'Almacén',
+    label: 'Gestión de Almacén',
     icon: Warehouse,
+    href: '/dashboard/warehouse',
     roles: ['admin', 'operator'],
     items: [
         { href: '/dashboard/logistics/warehouses', label: 'Almacenes', icon: Warehouse },
@@ -91,6 +93,7 @@ const warehouseGroup = {
 const treasuryGroup = {
     label: 'Tesorería',
     icon: Landmark,
+    href: '/dashboard/treasury',
     roles: ['admin', 'accountant'],
     items: [
         { href: '/dashboard/treasury', label: 'Cuentas y Movimientos', icon: Wallet },
@@ -189,7 +192,7 @@ export default function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {mainMenuItems.map((item) => hasPermission(activeRole, item.roles) && (
+          {mainMenuItems.map((item) => hasPermission(activeRole, (item as any).roles) && (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
@@ -203,10 +206,37 @@ export default function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          {hasPermission(activeRole, treasuryGroup.roles) && <SidebarMenuItem><NavGroup group={treasuryGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, treasuryGroup.roles) && (
+             <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname.startsWith(treasuryGroup.href)} tooltip={treasuryGroup.label}>
+                    <Link href={treasuryGroup.href}>
+                        <treasuryGroup.icon />
+                        <span>{treasuryGroup.label}</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {hasPermission(activeRole, salesGroup.roles) && <SidebarMenuItem><NavGroup group={salesGroup} pathname={pathname} /></SidebarMenuItem>}
-          {hasPermission(activeRole, shippingGroup.roles) && <SidebarMenuItem><NavGroup group={shippingGroup} pathname={pathname} /></SidebarMenuItem>}
-          {hasPermission(activeRole, warehouseGroup.roles) && <SidebarMenuItem><NavGroup group={warehouseGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, shippingGroup.roles) && (
+             <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname.startsWith(shippingGroup.href)} tooltip={shippingGroup.label}>
+                    <Link href={shippingGroup.href}>
+                        <shippingGroup.icon />
+                        <span>{shippingGroup.label}</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+           {hasPermission(activeRole, warehouseGroup.roles) && (
+             <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname.startsWith(warehouseGroup.href)} tooltip={warehouseGroup.label}>
+                    <Link href={warehouseGroup.href}>
+                        <warehouseGroup.icon />
+                        <span>{warehouseGroup.label}</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {hasPermission(activeRole, catalogGroup.roles) && <SidebarMenuItem><NavGroup group={catalogGroup} pathname={pathname} /></SidebarMenuItem>}
           {hasPermission(activeRole, contactsGroup.roles) && <SidebarMenuItem><NavGroup group={contactsGroup} pathname={pathname} /></SidebarMenuItem>}
           {hasPermission(activeRole, expensesGroup.roles) && <SidebarMenuItem><NavGroup group={expensesGroup} pathname={pathname} /></SidebarMenuItem>}

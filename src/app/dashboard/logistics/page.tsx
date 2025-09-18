@@ -1,41 +1,15 @@
 
 'use client';
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import DeliveryNotesPage from "../delivery-notes/page";
-import CarriersPage from "../carriers/page";
-import WarehousesPage from "./warehouses/page";
-import InventoryAdjustmentsPage from "../inventory-adjustments/page";
-import { usePathname } from "next/navigation";
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function LogisticsPage() {
-  const pathname = usePathname();
-  const isWarehouseDetailPage = pathname.includes('/dashboard/logistics/warehouses/');
+export default function LogisticsRedirectPage() {
+  const router = useRouter();
 
-  // If we are on a detail page, we don't render the tabs.
-  // The layout will be handled by the detail page itself.
-  // This is a simple way to avoid layout shifts and complex tab state management.
-  if (isWarehouseDetailPage) {
-    return null; 
-  }
+  useEffect(() => {
+    router.replace('/dashboard/warehouse');
+  }, [router]);
 
-  return (
-    <div className="flex-1 space-y-4">
-        <div className="flex items-center">
-            <h1 className="text-lg font-semibold md:text-2xl font-headline">Envíos</h1>
-        </div>
-        <Tabs defaultValue="delivery-notes" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="delivery-notes">Remitos</TabsTrigger>
-                <TabsTrigger value="carriers">Transportistas</TabsTrigger>
-            </TabsList>
-            <TabsContent value="delivery-notes">
-                <DeliveryNotesPage />
-            </TabsContent>
-            <TabsContent value="carriers">
-                <CarriersPage />
-            </TabsContent>
-        </Tabs>
-    </div>
-  );
+  return null;
 }
