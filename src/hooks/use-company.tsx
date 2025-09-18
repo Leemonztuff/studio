@@ -57,6 +57,12 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const [needsCompanySetup, setNeedsCompanySetup] = useState(false);
     const [loading, setLoading] = useState(true);
 
+    const getCollection = useCallback((collectionName: string) => {
+        if (!activeCompany) throw new Error("No active company found");
+        return collection(db, `companies/${activeCompany.id}/${collectionName}`);
+    }, [activeCompany]);
+
+
     useEffect(() => {
         if (!user) {
             setCompanies([]);
@@ -75,8 +81,13 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         const unsubscribe = onSnapshot(userRef, async (userSnap) => {
              // It might take a moment for the user doc to be created after signup.
             if (!userSnap.exists()) {
-                // We don't set loading to false, just wait for the doc to appear.
-                // This prevents a "needs setup" flash for new users.
+                // This can happen briefly during signup. We let the setupUserAndCompany handle it.
+                // We'll also check if the user has NO companies, which implies they are new.
+                const hasNoCompanies = !userSnap.data()?.companies || Object.keys(userSnap.data()?.companies).length === 0;
+                if(hasNoCompanies){
+                    setNeedsCompanySetup(true);
+                    setLoading(false);
+                }
                 return;
             }
 
@@ -189,7 +200,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
         try {
             await runTransaction(db, async (transaction) => {
-                const newCompanyRef = doc(collection(db, 'companies'));
+                const companiesCollectionRef = collection(db, 'companies');
+                const newCompanyRef = doc(companiesCollectionRef);
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
                 const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, user.uid);
                 const userRef = doc(db, 'users', user.uid);
