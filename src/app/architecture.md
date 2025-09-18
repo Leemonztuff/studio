@@ -193,31 +193,42 @@ La clave es una migración gradual, no un "big bang".
 
 Una de las mejoras arquitectónicas más importantes realizadas fue la refactorización de la lógica de negocio, que originalmente residía en los hooks de React, hacia una capa de servicios dedicada y cohesiva.
 
-#### Estado Anterior (Problema de Cohesión)
-
-Inicialmente, los hooks de React (`useOrders`, `useInvoices`, `usePurchases`, etc.) contenían lógica de negocio compleja, como la gestión de transacciones de Firestore que afectaban a múltiples colecciones (stock, saldos de clientes, tesorería, etc.). Esto generaba un bajo nivel de cohesión y un alto acoplamiento, dificultando la lectura, las pruebas y el mantenimiento del código.
-
-#### Arquitectura Actual: La Capa de Servicios
-
-La solución implementada fue la creación de un directorio `src/services` que centraliza toda la lógica de negocio.
-
-1.  **Directorio de Servicios (`src/services`):**
-    -   Se crearon archivos de servicio para cada flujo de negocio principal: `inventory-service.ts`, `invoice-service.ts`, `purchase-service.ts`, `receipt-service.ts`, y `work-order-service.ts`.
-
-2.  **Centralización de la Lógica de Negocio:**
-    -   Toda la lógica que involucra transacciones de Firestore (`runTransaction`) y la orquestación entre diferentes colecciones fue movida a funciones dentro de estos servicios.
-    -   **Ejemplo:** `inventory-service.ts` se ha convertido en la única fuente de verdad para todas las operaciones de stock (`commitStock`, `releaseStock`, `dispatchStock`, `receiveStock`).
-    -   **Ejemplo:** `invoice-service.ts` contiene la lógica para crear facturas a partir de remitos o notas de pedido, gestionando la actualización del saldo del cliente en la misma transacción.
-
-3.  **Simplificación de los Hooks de React:**
-    -   Los hooks (`useOrders`, `useInvoices`, etc.) han sido refactorizados para volver a su propósito original: obtener datos de Firestore para la UI y actuar como un simple puente hacia la capa de servicios para ejecutar acciones.
-    -   Por ejemplo, la función `addOrder` en el hook `useOrders` ahora simplemente llama a la función correspondiente en el `orderService` (que aún no se ha creado, pero sigue el patrón), en lugar de contener la lógica transaccional.
-
-- **Ventajas Obtenidas con esta Arquitectura:**
-    - **Alta Cohesión:** Los servicios se encargan de la lógica de negocio; los hooks se encargan de la interacción con la UI y el estado local.
-    - **Bajo Acoplamiento:** Los hooks ya no necesitan conocer los detalles de implementación de otros módulos. Solo llaman al servicio apropiado.
-    - **Reutilización:** La misma función `inventoryService.dispatchStock` es llamada desde el servicio de órdenes de trabajo y desde el servicio de remitos, garantizando consistencia sin duplicar código.
-    - **Facilidad de Pruebas:** Es posible escribir pruebas unitarias para cada función de servicio de forma aislada, sin depender del ciclo de vida de React.
-    - **Escalabilidad:** Si en el futuro decidimos mover esta lógica a Cloud Functions, el trabajo será mucho más fácil, ya que la lógica ya está centralizada y no está atada a la capa de presentación.
+- **Ventajas Obtenidas:**
+    - **Alta Cohesión:** Los servicios en `src/services` se encargan de la lógica de negocio; los hooks se encargan de la interacción con la UI y el estado local.
+    - **Bajo Acoplamiento:** Los hooks ya no necesitan conocer los detalles de implementación de otros módulos.
+    - **Reutilización y Consistencia:** La misma lógica de servicio es llamada desde diferentes partes de la aplicación.
+    - **Facilidad de Pruebas:** Es posible escribir pruebas unitarias para cada función de servicio de forma aislada.
+    - **Escalabilidad:** Mover la lógica a un backend dedicado (como Cloud Functions) en el futuro es ahora mucho más sencillo.
 
 Esta refactorización ha sido una inversión clave en la calidad y el futuro del código de "PymeWise".
+
+## 5. Próximos Pasos: Evolución a SaaS Completo
+
+Para que PymeWise transicione de un estado Alfa a una aplicación SaaS 100% robusta, se han identificado las siguientes áreas críticas de desarrollo. Estas funcionalidades son esenciales para la gestión multi-inquilino, la seguridad y la monetización.
+
+### 5.1. Seguridad Avanzada y Gestión de Equipos
+- **Objetivo:** Permitir que los administradores de una empresa inviten a sus empleados y gestionen sus accesos.
+- **Implementación:**
+    1.  **Sistema de Invitaciones:** Crear una colección en Firestore para gestionar invitaciones por email, asociadas a una empresa y un rol.
+    2.  **Interfaz de Gestión:** Desarrollar la UI en la página de "Ajustes" para que un `admin` pueda enviar invitaciones, ver miembros actuales, cambiar sus roles y eliminarlos.
+    3.  **Flujo de Aceptación:** Cuando un nuevo usuario se registra con un email invitado, se le asignará automáticamente a la empresa y rol correspondientes.
+
+### 5.2. Control de Acceso Basado en Roles (RBAC)
+- **Objetivo:** Refinar la seguridad para que las acciones dentro de la aplicación estén restringidas según el rol del usuario (`admin`, `salesperson`, `accountant`, etc.).
+- **Implementación:**
+    1.  **Refuerzo de Firestore Rules:** Ampliar las reglas de seguridad para que no solo verifiquen la pertenencia a una empresa, sino también el rol del usuario para operaciones específicas (ej. `allow write` en `expenses` solo si el rol es `admin` o `accountant`).
+    2.  **Lógica en el Frontend:** Ocultar o deshabilitar dinámicamente botones y enlaces en la interfaz de usuario basándose en el rol del usuario activo.
+
+### 5.3. Suscripciones y Facturación (Billing)
+- **Objetivo:** Implementar el modelo de negocio del SaaS, permitiendo a los usuarios suscribirse a planes de pago.
+- **Implementación:**
+    1.  **Modelo de Datos:** Diseñar colecciones en Firestore para gestionar `products` (los planes del SaaS, ej. Básico, Pro) y `subscriptions` (el estado de la suscripción de cada empresa).
+    2.  **Pasarela de Pagos:** Integrar un proveedor como **Stripe** para gestionar el checkout, los pagos recurrentes y los webhooks.
+    3.  **Middleware de Acceso:** Implementar una lógica central (posiblemente en un middleware de Next.js o en los hooks principales) que verifique el estado de la suscripción de la empresa activa. Si el pago ha fallado o la suscripción ha caducado, se restringirá el acceso a la aplicación o se mostrará una advertencia.
+
+### Checklist de Desarrollo (Rumbo a SaaS 1.0)
+
+-   [ ] **Seguridad Avanzada y Gestión de Equipos**
+-   [ ] **Control de Acceso Basado en Roles (RBAC)**
+-   [ ] **Suscripciones y Facturación (Billing)**
+-   [ ] **Configuración Avanzada de la Empresa** (logo, moneda, impuestos, etc.)
