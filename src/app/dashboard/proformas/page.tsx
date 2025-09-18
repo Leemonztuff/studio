@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
-import { PrintActionButton } from "../print/print-action-button";
+import { PrintActionButton } from "@/components/print-action-button";
 
 export default function ProformasPage() {
   const { proformas, loading, error, deleteProforma, updateProformaStatus } = useProformas();

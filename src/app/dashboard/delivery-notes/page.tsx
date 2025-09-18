@@ -23,7 +23,7 @@ import { useDeliveryNotes, DeliveryNote } from "@/hooks/use-delivery-notes";
 import { useInvoices } from "@/hooks/use-invoices";
 import { DeliveryNoteStatusForm, DeliveryNoteStatusFormValues } from "./delivery-note-status-form";
 import { useToast } from "@/hooks/use-toast";
-import { PrintActionButton } from "../print/print-action-button";
+import { PrintActionButton } from "@/components/print-action-button";
 
 export default function DeliveryNotesPage() {
   const { deliveryNotes, loading, error, updateDeliveryNoteStatus } = useDeliveryNotes();
@@ -60,7 +60,7 @@ export default function DeliveryNotesPage() {
       });
       return;
     }
-    await createInvoiceFromDeliveryNote(note);
+    await createInvoiceFromDeliveryNote(note.id);
   };
 
   const getStatusBadge = (status: DeliveryNote['status']) => {
@@ -198,7 +198,7 @@ export default function DeliveryNotesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-headline">Actualizar Estado del Remito</DialogTitle>
-            <DialogDescription>
+             <DialogDescription>
               Modifica la información de envío para actualizar el estado del remito.
             </DialogDescription>
           </DialogHeader>

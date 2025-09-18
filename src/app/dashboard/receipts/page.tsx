@@ -20,7 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useReceipts, type Receipt } from "@/hooks/use-receipts";
 import { ReceiptForm, ReceiptFormValues } from "./receipt-form";
-import { PrintActionButton } from "../print/print-action-button";
+import { PrintActionButton } from "@/components/print-action-button";
 
 export default function ReceiptsPage() {
   const { receipts, loading, error, createReceipt } = useReceipts();

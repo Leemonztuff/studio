@@ -22,7 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoices, Invoice } from "@/hooks/use-invoices";
 import { InvoiceForm, InvoiceFormValues } from "./invoice-form";
-import { PrintActionButton } from "../print/print-action-button";
+import { PrintActionButton } from "@/components/print-action-button";
 import { useToast } from "@/hooks/use-toast";
 
 export default function InvoicesPage() {
