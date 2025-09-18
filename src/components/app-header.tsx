@@ -80,7 +80,7 @@ export default function AppHeader() {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link href="/dashboard">PymeWise</Link>
+              <Link href="/">PymeWise</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           {pathnames.map((value, index) => {

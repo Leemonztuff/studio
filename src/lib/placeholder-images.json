@@ -1,3 +1,4 @@
+
 {
   "placeholderImages": [
     {
@@ -35,6 +36,18 @@
       "description": "Avatar for recent sale from Sofia Davis",
       "imageUrl": "https://picsum.photos/seed/5/36/36",
       "imageHint": "person face"
+    },
+    {
+      "id": "landing-hero",
+      "description": "Hero image for the landing page",
+      "imageUrl": "https://picsum.photos/seed/landing-hero/600/400",
+      "imageHint": "app dashboard"
+    },
+    {
+      "id": "login-logo",
+      "description": "Logo for the login page",
+      "imageUrl": "/briefcase.svg",
+      "imageHint": "logo briefcase"
     }
   ]
 }
