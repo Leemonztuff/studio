@@ -27,12 +27,14 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useCompany } from "@/hooks/use-company";
+import { useAuth } from "@/hooks/use-auth";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 
 export default function SettingsPage() {
-  const { resetCompanyData } = useCompany();
+  const { activeCompany, resetCompanyData } = useCompany();
+  const { user } = useAuth();
   const [isResetting, setIsResetting] = useState(false);
   const { toast } = useToast();
 
@@ -54,6 +56,13 @@ export default function SettingsPage() {
     setIsResetting(false);
   }
 
+  // Placeholder data for team members
+  const teamMembers = user ? [{
+    name: user.displayName,
+    email: user.email,
+    role: "Admin" // For now, we assume the current user is the admin
+  }] : [];
+
   return (
     <div className="flex-1 space-y-6">
        <div>
@@ -74,16 +83,16 @@ export default function SettingsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="companyName">Nombre de la Empresa</Label>
-              <Input id="companyName" defaultValue="Mi Pyme" />
+              <Input id="companyName" defaultValue={activeCompany?.name} />
             </div>
              <div className="space-y-2">
-              <Label htmlFor="companyId">ID Fiscal</Label>
-              <Input id="companyId" defaultValue="B12345678" />
+              <Label htmlFor="companyId">ID Fiscal (CUIT)</Label>
+              <Input id="companyId" defaultValue={activeCompany?.taxId} />
             </div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="address">Dirección</Label>
-            <Input id="address" defaultValue="Calle Falsa 123, 28080 Madrid" />
+            <Input id="address" defaultValue={activeCompany?.address} />
           </div>
           <Button>Guardar Cambios</Button>
         </CardContent>
@@ -99,7 +108,7 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent>
             <div className="flex justify-end mb-4">
-                <Button>
+                <Button disabled>
                     <UserPlus className="mr-2 h-4 w-4" /> Invitar Miembro
                 </Button>
             </div>
@@ -115,18 +124,20 @@ export default function SettingsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <TableRow>
-                <TableCell className="font-medium">Admin Principal</TableCell>
-                <TableCell>admin@example.com</TableCell>
-                <TableCell>
-                    <span className="px-2 py-1 text-xs font-semibold rounded-full bg-primary/20 text-primary-foreground">
-                        Admin
-                    </span>
-                </TableCell>
-                <TableCell className="text-right">
-                    <Button variant="ghost" size="sm">Editar</Button>
-                </TableCell>
-              </TableRow>
+              {teamMembers.map((member, index) => (
+                <TableRow key={index}>
+                  <TableCell className="font-medium">{member.name}</TableCell>
+                  <TableCell>{member.email}</TableCell>
+                  <TableCell>
+                      <span className="px-2 py-1 text-xs font-semibold rounded-full bg-primary/20 text-primary-foreground">
+                          {member.role}
+                      </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" disabled>Editar</Button>
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </CardContent>
@@ -142,7 +153,7 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent>
             <p className="text-sm text-muted-foreground">
-                La gestión de roles se realizará mediante Custom Claims en Firebase. Aquí podrías visualizar los permisos de cada rol.
+                Próximamente: Podrás definir roles personalizados y asignar permisos específicos para cada acción.
             </p>
         </CardContent>
       </Card>
