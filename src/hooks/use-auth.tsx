@@ -13,7 +13,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
-import { enableIndexedDbPersistence } from 'firebase/firestore';
+import { enableIndexedDbPersistence, runTransaction, doc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 
 export interface User extends FirebaseUser {
   // We will add custom claims here later, e.g., roles.
@@ -23,7 +23,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   signInWithEmail: (email: string, pass: string) => Promise<{ error: any }>;
-  signUpWithEmail: (name: string, email: string, pass: string) => Promise<{ user: User | null; error: any }>;
+  signUpWithEmail: (name: string, email: string, pass: string, companyName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
 }
 
@@ -76,22 +76,69 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user, loading, router, pathname]);
 
-  const signUpWithEmail = useCallback(async (name: string, email: string, pass: string) => {
+  const signUpWithEmail = useCallback(async (name: string, email: string, pass: string, companyName: string) => {
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
         const firebaseUser = userCredential.user;
         
-        // Update the user's profile with the name
         await updateProfile(firebaseUser, { displayName: name });
         
-        // Manually update the user state so the UI reflects the new name immediately
-        const updatedUser = { ...firebaseUser, displayName: name } as User;
-        setUser(updatedUser);
+        // Manually trigger company setup after user is created
+        await runTransaction(db, async (transaction) => {
+            const userRef = doc(db, 'users', firebaseUser.uid);
+            const invitationsQuery = query(
+                collection(db, "invitations"),
+                where("email", "==", email),
+                where("status", "==", "pending")
+            );
 
-        return { user: updatedUser, error: null };
+            const invitationsSnapshot = await getDocs(invitationsQuery);
+            
+            if (!invitationsSnapshot.empty) {
+                const invitationDoc = invitationsSnapshot.docs[0];
+                const invitationData = invitationDoc.data();
+                const { companyId, role } = invitationData;
+                
+                transaction.set(userRef, {
+                    uid: firebaseUser.uid,
+                    email: firebaseUser.email,
+                    displayName: name,
+                    photoURL: firebaseUser.photoURL,
+                    createdAt: serverTimestamp(),
+                    companies: { [companyId]: role },
+                    stripeId: null,
+                });
+
+                transaction.update(invitationDoc.ref, { status: "accepted", acceptedAt: serverTimestamp(), acceptedByUid: firebaseUser.uid });
+
+            } else {
+                const newCompanyRef = doc(collection(db, 'companies'));
+                const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+
+                transaction.set(companyInfoRef, {
+                    name: companyName,
+                    ownerUid: firebaseUser.uid,
+                    createdAt: serverTimestamp(),
+                });
+
+                transaction.set(userRef, {
+                    uid: firebaseUser.uid,
+                    email: firebaseUser.email,
+                    displayName: name,
+                    photoURL: firebaseUser.photoURL,
+                    createdAt: serverTimestamp(),
+                    companies: { [newCompanyRef.id]: 'admin' },
+                    stripeId: null,
+                });
+            }
+        });
+
+        const updatedUser = { ...firebaseUser, displayName: name } as User;
+        setUser(updatedUser); // Update local state
+        return { error: null };
     } catch (error) {
         console.error("Error signing up:", error);
-        return { user: null, error };
+        return { error };
     }
   }, []);
 

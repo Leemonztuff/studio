@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Briefcase, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { useCompany } from "@/hooks/use-company";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -44,7 +43,6 @@ type SignUpValues = z.infer<typeof signUpSchema>;
 
 export default function LoginPage() {
   const { signInWithEmail, signUpWithEmail, loading: authLoading } = useAuth();
-  const { setupUserAndCompany } = useCompany();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -68,31 +66,18 @@ export default function LoginPage() {
         variant: "destructive",
       });
     }
+    // No need to set isSubmitting to false, as successful navigation will unmount this component.
     setIsSubmitting(false);
   };
 
   const handleSignUp = async (values: SignUpValues) => {
     setIsSubmitting(true);
-    // Step 1: Create the user account
-    const { user, error: signUpError } = await signUpWithEmail(values.name, values.email, values.password);
+    const { error } = await signUpWithEmail(values.name, values.email, values.password, values.companyName);
     
-    if (signUpError || !user) {
+    if (error) {
         toast({
             title: "Error en el registro",
             description: "Este email ya podría estar en uso o la contraseña es muy débil.",
-            variant: "destructive",
-        });
-        setIsSubmitting(false);
-        return;
-    }
-
-    // Step 2: Set up company (either join or create)
-    const { error: setupError } = await setupUserAndCompany(user, values.companyName);
-
-    if (setupError) {
-        toast({
-            title: "Error al configurar la empresa",
-            description: "No se pudo asignar o crear la empresa. Por favor, contacta a soporte.",
             variant: "destructive",
         });
     } else {
@@ -101,7 +86,7 @@ export default function LoginPage() {
             description: "Ahora serás redirigido al dashboard.",
         });
     }
-
+    // No need to set isSubmitting to false, as successful navigation will unmount this component.
     setIsSubmitting(false);
   };
 
