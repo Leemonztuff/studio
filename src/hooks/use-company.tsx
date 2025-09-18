@@ -3,9 +3,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { useAuth } from './use-auth';
+import { useAuth, User } from './use-auth';
 
 // Simple interface for company data
 export interface Company {
@@ -25,6 +25,7 @@ interface CompanyContextType {
     needsCompanySetup: boolean;
     setActiveCompany: (companyId: string) => void;
     createCompanyForUser: (companyName: string) => Promise<{error: any}>;
+    setupUserAndCompany: (user: User, companyName: string) => Promise<{error?: any}>;
     resetCompanyData: () => Promise<{error: any}>;
     inviteMember: (email: string, role: string) => Promise<{error?: any}>;
     loading: boolean;
@@ -159,6 +160,68 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
     }, [user]);
 
+    const setupUserAndCompany = useCallback(async (newUser: User, companyName: string) => {
+        try {
+            await runTransaction(db, async (transaction) => {
+                const userRef = doc(db, 'users', newUser.uid);
+                const invitationsQuery = query(
+                    collection(db, "invitations"),
+                    where("email", "==", newUser.email),
+                    where("status", "==", "pending")
+                );
+
+                const invitationsSnapshot = await getDocs(invitationsQuery);
+                
+                if (!invitationsSnapshot.empty) {
+                    // --- User was invited ---
+                    const invitationDoc = invitationsSnapshot.docs[0];
+                    const invitationData = invitationDoc.data();
+                    const { companyId, role } = invitationData;
+                    
+                    // 1. Add company and role to user's document
+                    transaction.set(userRef, {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: newUser.displayName,
+                        photoURL: newUser.photoURL,
+                        createdAt: serverTimestamp(),
+                        companies: { [companyId]: role }
+                    });
+
+                    // 2. Mark invitation as accepted
+                    transaction.update(invitationDoc.ref, { status: "accepted", acceptedAt: serverTimestamp(), acceptedByUid: newUser.uid });
+
+                } else {
+                    // --- New user creating their own company ---
+                    const newCompanyRef = doc(collection(db, 'companies'));
+                    const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+
+                    // 1. Create company info
+                    transaction.set(companyInfoRef, {
+                        name: companyName,
+                        ownerUid: newUser.uid,
+                        createdAt: serverTimestamp(),
+                    });
+
+                    // 2. Create user document with company role
+                    transaction.set(userRef, {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: newUser.displayName,
+                        photoURL: newUser.photoURL,
+                        createdAt: serverTimestamp(),
+                        companies: { [newCompanyRef.id]: 'admin' }
+                    });
+                }
+            });
+             window.location.reload(); // Reload to fetch new company data
+             return {};
+        } catch(error: any) {
+            console.error("Error during user and company setup:", error);
+            return { error };
+        }
+    }, []);
+
     const resetCompanyData = useCallback(async () => {
         if (!activeCompany) return { error: "No active company selected" };
 
@@ -196,8 +259,11 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             return { error: 'No active company or user session.' };
         }
         try {
-            const invitationsRef = collection(db, `companies/${activeCompany.id}/invitations`);
+            // Invitations are stored in a root collection for easier lookup by new users.
+            const invitationsRef = collection(db, `invitations`);
             await addDoc(invitationsRef, {
+                companyId: activeCompany.id,
+                companyName: activeCompany.name,
                 email,
                 role,
                 status: 'pending',
@@ -212,7 +278,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [activeCompany, user]);
 
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, resetCompanyData, inviteMember, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, loading }}>
             {children}
         </CompanyContext.Provider>
     );

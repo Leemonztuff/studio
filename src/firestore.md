@@ -30,13 +30,13 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - warehouses (colección)
   - notifications (colección)
   - inventory_adjustments (colección)
-  - invitations (colección) // NUEVO: Para gestionar invitaciones de equipo
 ```
 
-Además, existirá una colección a nivel raíz para los usuarios de la plataforma:
+Además, existirán colecciones a nivel raíz para los usuarios y las invitaciones:
 
 ```
 /users/{userId}
+/invitations/{invitationId}
 ```
 
 ---
@@ -72,7 +72,32 @@ Almacena la información de cada usuario registrado en la plataforma, independie
 
 ---
 
-### 2.2. `companies`
+### 2.2. `invitations`
+
+Almacena las invitaciones pendientes para que nuevos usuarios se unan a una empresa. Se usa una colección raíz para permitir la búsqueda antes de que el usuario pertenezca a una empresa.
+
+- **Colección:** `/invitations`
+- **Documento:** `{invitationId}`
+
+#### Esquema JSON (`invitations/{invitationId}`)
+
+```json
+{
+    "companyId": "string",
+    "companyName": "string",
+    "email": "string", // Email del invitado
+    "role": "string", // "admin", "salesperson", etc.
+    "status": "string", // "pending" | "accepted"
+    "invitedBy": "string", // UID del usuario que envió la invitación
+    "acceptedByUid": "string", // UID del usuario que aceptó
+    "createdAt": "timestamp",
+    "acceptedAt": "timestamp"
+}
+```
+
+---
+
+### 2.3. `companies`
 
 Colección raíz que contiene todas las empresas registradas.
 
@@ -107,7 +132,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.3. Productos (`products`)
+### 2.4. Productos (`products`)
 
 - **Colección:** `companies/{companyId}/products`
 - **Documento:** `{productId}`
@@ -144,7 +169,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.4. Insumos (`supplies`)
+### 2.5. Insumos (`supplies`)
 
 - **Colección:** `companies/{companyId}/supplies`
 - **Documento:** `{supplyId}`
@@ -166,7 +191,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.5. Notas de Pedido (`orders`)
+### 2.6. Notas de Pedido (`orders`)
 
 - **Colección:** `companies/{companyId}/orders`
 - **Documento:** `{orderId}`
@@ -194,7 +219,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.6. Remitos (`delivery_notes`)
+### 2.7. Remitos (`delivery_notes`)
 
 - **Colección:** `companies/{companyId}/delivery_notes`
 - **Documento:** `{deliveryNoteId}`
@@ -218,7 +243,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.7. Facturas de Venta (`invoices`)
+### 2.8. Facturas de Venta (`invoices`)
 
 - **Colección:** `companies/{companyId}/invoices`
 - **Documento:** `{invoiceId}`
@@ -246,7 +271,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.8. Recibos de Cobranza (`receipts`)
+### 2.9. Recibos de Cobranza (`receipts`)
 
 - **Colección:** `companies/{companyId}/receipts`
 - **Documento:** `{receiptId}`
@@ -273,7 +298,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.9. Órdenes de Trabajo (`work_orders`)
+### 2.10. Órdenes de Trabajo (`work_orders`)
 
 - **Colección:** `companies/{companyId}/work_orders`
 - **Documento:** `{workOrderId}`
@@ -309,7 +334,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.10. Lotes de Producción (`production_batches`)
+### 2.11. Lotes de Producción (`production_batches`)
 
 - **Colección:** `companies/{companyId}/production_batches`
 - **Documento:** `{batchId}`
@@ -329,7 +354,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.11. Ajustes de Inventario (`inventory_adjustments`)
+### 2.12. Ajustes de Inventario (`inventory_adjustments`)
 
 - **Colección:** `companies/{companyId}/inventory_adjustments`
 - **Documento:** `{adjustmentId}`
@@ -352,24 +377,6 @@ Almacena los metadatos de la empresa.
         }
     ],
     "notes": "string",
-    "createdAt": "timestamp"
-}
-```
-
----
-
-### 2.12. Invitaciones (`invitations`)
-
-- **Colección:** `companies/{companyId}/invitations`
-- **Documento:** `{invitationId}`
-
-#### Esquema JSON
-```json
-{
-    "email": "string",
-    "role": "string", // "admin", "salesperson", etc.
-    "status": "string", // "pending" | "accepted"
-    "invitedBy": "string", // UID del usuario que envió la invitación
     "createdAt": "timestamp"
 }
 ```
