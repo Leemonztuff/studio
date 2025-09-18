@@ -11,7 +11,6 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Briefcase, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompany } from "@/hooks/use-company";
@@ -21,6 +20,8 @@ import {
   Form,
   FormControl,
   FormField,
+  FormItem,
+  FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
@@ -139,7 +140,7 @@ export default function LoginPage() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <Label>Email</Label>
+                          <FormLabel>Email</FormLabel>
                           <FormControl>
                             <Input placeholder="tu@email.com" {...field} />
                           </FormControl>
@@ -152,7 +153,7 @@ export default function LoginPage() {
                       name="password"
                       render={({ field }) => (
                         <FormItem>
-                          <Label>Contraseña</Label>
+                          <FormLabel>Contraseña</FormLabel>
                           <FormControl>
                             <Input type="password" {...field} />
                           </FormControl>
@@ -186,7 +187,7 @@ export default function LoginPage() {
                       name="name"
                       render={({ field }) => (
                         <FormItem>
-                          <Label>Nombre Completo</Label>
+                          <FormLabel>Nombre Completo</FormLabel>
                           <FormControl>
                             <Input placeholder="Juan Pérez" {...field} />
                           </FormControl>
@@ -199,7 +200,7 @@ export default function LoginPage() {
                       name="companyName"
                       render={({ field }) => (
                         <FormItem>
-                          <Label>Nombre de tu Empresa</Label>
+                          <FormLabel>Nombre de tu Empresa</FormLabel>
                           <FormControl>
                             <Input placeholder="Mi Pyme S.A." {...field} />
                           </FormControl>
@@ -212,7 +213,7 @@ export default function LoginPage() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <Label>Email</Label>
+                          <FormLabel>Email</FormLabel>
                           <FormControl>
                             <Input placeholder="tu@email.com" {...field} />
                           </FormControl>
@@ -225,7 +226,7 @@ export default function LoginPage() {
                       name="password"
                       render={({ field }) => (
                         <FormItem>
-                          <Label>Contraseña</Label>
+                          <FormLabel>Contraseña</FormLabel>
                           <FormControl>
                             <Input type="password" {...field} />
                           </FormControl>
