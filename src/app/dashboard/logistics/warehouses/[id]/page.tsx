@@ -10,17 +10,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Inbox, Link as LinkIcon } from "lucide-react";
+import { ArrowLeft, Inbox } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import Image from "next/image";
-import { useCompany } from "@/hooks/use-company";
-import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import jwt from 'jsonwebtoken';
-import { add } from "date-fns";
 
 interface StockItem {
   id: string;
@@ -30,14 +23,10 @@ interface StockItem {
   imageUrl?: string;
 }
 
-const JWT_SECRET = process.env.NEXT_PUBLIC_JWT_SECRET || 'your-default-secret';
-
 export default function WarehouseDetailPage() {
   const params = useParams();
   const router = useRouter();
   const warehouseId = params.id as string;
-  const { activeCompany } = useCompany();
-  const { toast } = useToast();
 
   const { warehouses, loading: loadingWarehouses } = useWarehouses();
   const { products, loading: loadingProducts } = useProducts();
@@ -45,9 +34,6 @@ export default function WarehouseDetailPage() {
   
   const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
-  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
-  const [generatedLink, setGeneratedLink] = useState("");
-  const [linkExpiry, setLinkExpiry] = useState("");
   
   const loading = loadingWarehouses || loadingProducts || loadingSupplies;
 
@@ -99,25 +85,6 @@ export default function WarehouseDetailPage() {
 
   }, [loading, warehouses, products, supplies, warehouseId, loadingProducts, loadingSupplies]);
 
-  const handleGenerateLink = () => {
-    if (!activeCompany || !warehouseId) return;
-    
-    const token = jwt.sign({ companyId: activeCompany.id, warehouseId }, JWT_SECRET, { expiresIn: '1h' });
-    const link = `${window.location.origin}/inventory/${activeCompany.id}/${warehouseId}?token=${token}`;
-    setGeneratedLink(link);
-    setLinkExpiry(add(new Date(), { hours: 1 }).toLocaleString());
-    setIsLinkDialogOpen(true);
-  };
-  
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(generatedLink);
-    toast({
-        title: "¡Enlace Copiado!",
-        description: "El enlace para el conteo de inventario ha sido copiado al portapapeles."
-    });
-  }
-
-
   if (loading && !warehouse) {
     return (
         <div className="space-y-4">
@@ -165,10 +132,6 @@ export default function WarehouseDetailPage() {
                 Inventario de: {warehouse.name}
             </h1>
           </div>
-           <Button onClick={handleGenerateLink}>
-                <LinkIcon className="mr-2 h-4 w-4" />
-                Generar Link de Conteo
-            </Button>
       </div>
       <Card>
           <CardHeader>
@@ -222,24 +185,6 @@ export default function WarehouseDetailPage() {
           </CardContent>
       </Card>
     </div>
-    
-    <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-        <DialogContent className="sm:max-w-xl">
-            <DialogHeader>
-                <DialogTitle>Enlace de Conteo Público</DialogTitle>
-                <DialogDescription>
-                    Comparte este enlace con el personal encargado. El enlace es temporal y expirará en 1 hora ({linkExpiry}).
-                </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-                 <div className="space-y-2">
-                    <Label htmlFor="inventory-link">Enlace para Conteo</Label>
-                    <Input id="inventory-link" readOnly value={generatedLink} />
-                 </div>
-                 <Button onClick={handleCopyLink} className="w-full">Copiar Enlace</Button>
-            </div>
-        </DialogContent>
-    </Dialog>
     </>
   );
 }

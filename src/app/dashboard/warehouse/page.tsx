@@ -15,7 +15,7 @@ export default function WarehousePage() {
             <h1 className="text-lg font-semibold md:text-2xl font-headline">Gestión de Almacén</h1>
         </div>
         <Tabs defaultValue="warehouses" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
                 <TabsTrigger value="warehouses">Almacenes</TabsTrigger>
                 <TabsTrigger value="adjustments">Ajustes de Inventario</TabsTrigger>
                 <TabsTrigger value="work-orders">Órdenes de Trabajo</TabsTrigger>
