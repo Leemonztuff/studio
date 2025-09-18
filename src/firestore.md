@@ -65,7 +65,7 @@ Almacena la información de cada usuario registrado en la plataforma, independie
     "{companyId_1}": "admin",
     "{companyId_2}": "salesperson"
   },
-  "stripeId": "string" // ID del cliente en Stripe
+  "stripeId": "string"
 }
 ```
 
@@ -89,11 +89,11 @@ Almacena las invitaciones pendientes para que nuevos usuarios se unan a una empr
 {
     "companyId": "string",
     "companyName": "string",
-    "email": "string", // Email del invitado
-    "role": "string", // "admin", "salesperson", etc.
-    "status": "string", // "pending" | "accepted"
-    "invitedBy": "string", // UID del usuario que envió la invitación
-    "acceptedByUid": "string", // UID del usuario que aceptó
+    "email": "string",
+    "role": "string",
+    "status": "string",
+    "invitedBy": "string",
+    "acceptedByUid": "string",
     "createdAt": "timestamp",
     "acceptedAt": "timestamp"
 }
@@ -113,16 +113,16 @@ Estas colecciones gestionan los planes del SaaS y las suscripciones de los clien
 ##### Esquema JSON (`products/{productId}`)
 ```json
 {
-    "name": "string", // "Básico", "Pro"
+    "name": "string",
     "description": "string",
     "active": "boolean",
-    "role": "string", // Opcional: rol a asignar con este plan
-    "prices": [ // Subcolección
+    "role": "string",
+    "prices": [
         {
             "priceId": "string",
             "active": "boolean",
             "currency": "string",
-            "unit_amount": "number", // en centavos
+            "unit_amount": "number",
             "type": "recurring",
             "interval": "month"
         }
@@ -138,9 +138,9 @@ Estas colecciones gestionan los planes del SaaS y las suscripciones de los clien
 ##### Esquema JSON (`customers/{userId}/subscriptions/{subscriptionId}`)
 ```json
 {
-    "status": "string", // "active", "trialing", "past_due", "canceled"
-    "price": "reference", // a /products/{productId}/prices/{priceId}
-    "product": "reference", // a /products/{productId}
+    "status": "string",
+    "price": "reference",
+    "product": "reference",
     "current_period_start": "timestamp",
     "current_period_end": "timestamp",
     "cancel_at_period_end": "boolean",
@@ -169,16 +169,16 @@ Almacena los metadatos de la empresa.
 ```json
 {
   "name": "string",
-  "taxId": "string", // CUIT, NIF, etc.
-  "iibb": "string", // Ingresos Brutos
-  "activityStartDate": "string", // Fecha de Inicio de Actividades
+  "taxId": "string",
+  "iibb": "string",
+  "activityStartDate": "string",
   "address": "string",
   "phone": "string",
   "email": "string",
-  "currency": "string", // "USD", "EUR", "ARS"
+  "currency": "string",
   "logoUrl": "string",
   "createdAt": "timestamp",
-  "ownerUid": "string" // UID del usuario que creó la empresa
+  "ownerUid": "string"
 }
 ```
 

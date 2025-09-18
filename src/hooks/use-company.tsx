@@ -206,7 +206,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                         displayName: newUser.displayName,
                         photoURL: newUser.photoURL,
                         createdAt: serverTimestamp(),
-                        companies: { [companyId]: role }
+                        companies: { [companyId]: role },
+                        stripeId: null,
                     });
 
                     // 2. Mark invitation as accepted
@@ -231,7 +232,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                         displayName: newUser.displayName,
                         photoURL: newUser.photoURL,
                         createdAt: serverTimestamp(),
-                        companies: { [newCompanyRef.id]: 'admin' }
+                        companies: { [newCompanyRef.id]: 'admin' },
+                        stripeId: null,
                     });
                 }
             });
