@@ -228,7 +228,7 @@ export default function WarehouseDetailPage() {
             <DialogHeader>
                 <DialogTitle>Enlace de Conteo Público</DialogTitle>
                 <DialogDescription>
-                    Comparte este enlace con el personal encargado. El enlace expirará en 1 hora ({linkExpiry}).
+                    Comparte este enlace con el personal encargado. El enlace es temporal y expirará en 1 hora ({linkExpiry}).
                 </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
