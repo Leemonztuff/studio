@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, query, orderBy, limit, Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company } from './use-company';
 import type { Product } from './use-products';
@@ -10,25 +10,8 @@ import type { Supply } from './use-supplies';
 import type { Warehouse } from './use-warehouses';
 import { InventoryAdjustment, AdjustmentItem } from './use-inventory-adjustments';
 import { useToast } from './use-toast';
+import { generateAdjustmentNumber } from '@/services/work-order-service'; // Assuming the function is moved or shared
 
-
-const generateAdjustmentNumber = async (companyId: string): Promise<string> => {
-    const adjustmentsCollectionRef = collection(db, `companies/${companyId}/inventory_adjustments`);
-    const q = query(adjustmentsCollectionRef, orderBy("adjustmentNumber", "desc"), limit(1));
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return "AJ-00001";
-    }
-    const lastNumberStr = querySnapshot.docs[0].data().adjustmentNumber;
-    if (!lastNumberStr || !lastNumberStr.includes('-')) return "AJ-00001";
-    
-    const lastNum = parseInt(lastNumberStr.split("-")[1], 10);
-    if (isNaN(lastNum)) {
-        return "AJ-00001";
-    }
-    const newNum = (lastNum + 1).toString().padStart(5, "0");
-    return `AJ-${newNum}`;
-};
 
 export interface StockItem {
     id: string;
@@ -40,7 +23,8 @@ export interface StockItem {
 export function usePublicInventory(companyId: string, warehouseId: string) {
     const [company, setCompany] = useState<Company | null>(null);
     const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
-    const [items, setItems] = useState<StockItem[]>([]);
+    const [products, setProducts] = useState<StockItem[]>([]);
+    const [supplies, setSupplies] = useState<StockItem[]>([]);
     const [loading, setLoading] = useState(true);
     const { toast } = useToast();
 
@@ -75,13 +59,15 @@ export function usePublicInventory(companyId: string, warehouseId: string) {
                     getDocs(query(suppliesRef, where('stockTracking', '==', true))),
                 ]);
 
-                const stockItems: StockItem[] = [];
+                const productItems: StockItem[] = [];
+                const supplyItems: StockItem[] = [];
 
                 productsSnap.forEach(docSnap => {
                     const product = docSnap.data() as Product;
                     const stock = product.stock?.[warehouseId];
-                    if (stock) {
-                         stockItems.push({
+                    // Only add if it's supposed to have stock in this warehouse
+                    if (stock !== undefined) {
+                         productItems.push({
                             id: docSnap.id,
                             name: product.name,
                             type: 'product',
@@ -93,8 +79,8 @@ export function usePublicInventory(companyId: string, warehouseId: string) {
                 suppliesSnap.forEach(docSnap => {
                     const supply = docSnap.data() as Supply;
                     const stock = supply.stock?.[warehouseId];
-                     if (stock) {
-                        stockItems.push({
+                     if (stock !== undefined) {
+                        supplyItems.push({
                             id: docSnap.id,
                             name: supply.name,
                             type: 'supply',
@@ -103,7 +89,8 @@ export function usePublicInventory(companyId: string, warehouseId: string) {
                     }
                 });
 
-                setItems(stockItems.sort((a,b) => a.name.localeCompare(b.name)));
+                setProducts(productItems.sort((a,b) => a.name.localeCompare(b.name)));
+                setSupplies(supplyItems.sort((a,b) => a.name.localeCompare(b.name)));
 
             } catch (error) {
                 console.error("Error fetching public inventory data:", error);
@@ -154,7 +141,7 @@ export function usePublicInventory(companyId: string, warehouseId: string) {
                     adjustmentNumber,
                     warehouseId,
                     warehouseName: warehouse.name,
-                    date: Timestamp.now(),
+                    date: serverTimestamp() as Timestamp,
                     status: 'pending_approval',
                     notes: formData.notes,
                     items: adjustmentItems,
@@ -192,5 +179,5 @@ export function usePublicInventory(companyId: string, warehouseId: string) {
 
     }, [companyId, warehouseId, warehouse, toast]);
 
-    return { company, warehouse, items, loading, submitInventoryCount };
+    return { company, warehouse, products, supplies, loading, submitInventoryCount };
 }
