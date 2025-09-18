@@ -441,7 +441,7 @@ export default function SettingsPage() {
                             <AlertDialogHeader>
                             <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Esta acción no se puede deshacer. Se borrarán permanentemente todos los datos de la empresa activa, incluyendo clientes, productos, ventas, compras y cualquier otro registro. Tu usuario y la configuración de la empresa se mantendrán.
+                                Esta acción no se puede deshacer. Se borrarán permanentemente todos los datos de la empresa activa, incluyendo clientes, productos, ventas, compras y cualquier otro registro. La configuración de tu empresa se mantendrá.
                             </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -472,6 +472,5 @@ export default function SettingsPage() {
     </>
   );
 }
-
     
     

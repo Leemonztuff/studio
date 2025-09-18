@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 import { AuthProvider } from "@/hooks/use-auth";
-import { CompanyProvider } from "@/hooks/use-company";
 
 export const metadata: Metadata = {
   title: "PymeWise",
@@ -27,9 +26,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <AuthProvider>
-          <CompanyProvider>
-              {children}
-          </CompanyProvider>
+          {children}
         </AuthProvider>
         <Toaster />
       </body>

@@ -3,7 +3,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit } from 'firebase/firestore';
+import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
 
@@ -70,56 +70,58 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             return;
         }
 
-        const fetchCompanies = async () => {
-            setLoading(true);
-            try {
-                const userDocRef = doc(db, 'users', user.uid);
-                const userDocSnap = await getDoc(userDocRef);
+        setLoading(true);
+        // This is a more complex query, so we'll do it via a listener
+        // to all companies' member collections where the user is a member.
+        // This is more secure than reading the user doc directly.
+        const q = query(
+            collection(db, "companies"), 
+        );
 
-                if (!userDocSnap.exists() || !userDocSnap.data()?.companies) {
-                    console.log("User document doesn't exist or has no companies. Prompting for setup.");
+        const unsubscribe = onSnapshot(query(collection(db, 'companies')), (snapshot) => {
+            const companyPromises = snapshot.docs.map(async (companyDoc) => {
+                const memberRef = doc(db, `companies/${companyDoc.id}/members`, user.uid);
+                const memberSnap = await getDoc(memberRef);
+                if (memberSnap.exists()) {
+                    const companyInfoRef = doc(db, `companies/${companyDoc.id}/info`, 'data');
+                    const companyInfoSnap = await getDoc(companyInfoRef);
+                    const role = memberSnap.data().role as UserRole;
+                    if(companyInfoSnap.exists()){
+                         return { 
+                            company: { id: companyDoc.id, ...companyInfoSnap.data() } as Company,
+                            role: role
+                        };
+                    }
+                }
+                return null;
+            });
+            Promise.all(companyPromises).then(results => {
+                const validResults = results.filter(Boolean) as { company: Company, role: UserRole }[];
+                
+                if(validResults.length === 0) {
                     setNeedsCompanySetup(true);
                     setCompanies([]);
                     setActiveCompanyState(null);
-                    setLoading(false);
-                    return;
+                    setCompanyRoles({});
+                } else {
+                    setNeedsCompanySetup(false);
+                    const fetchedCompanies = validResults.map(r => r.company);
+                    const fetchedRoles = validResults.reduce((acc, r) => {
+                        acc[r.company.id] = r.role;
+                        return acc;
+                    }, {} as Record<string, UserRole>);
+
+                    setCompanies(fetchedCompanies);
+                    setCompanyRoles(fetchedRoles);
                 }
-                
-                const fetchedCompanyRoles = userDocSnap.data().companies as Record<string, UserRole>;
-                setCompanyRoles(fetchedCompanyRoles);
-                const companyIds = Object.keys(fetchedCompanyRoles);
-
-                if (companyIds.length === 0) {
-                     console.log("User has no associated companies. Prompting for setup.");
-                    setNeedsCompanySetup(true);
-                    setCompanies([]);
-                    setActiveCompanyState(null);
-                    setLoading(false);
-                    return;
-                }
-
-                setNeedsCompanySetup(false);
-                const companyPromises = companyIds.map(async (id) => {
-                    const companyInfoDocRef = doc(db, `companies/${id}/info`, 'data');
-                    const companyInfoSnap = await getDoc(companyInfoDocRef);
-                    return companyInfoSnap.exists() 
-                        ? { id, ...companyInfoSnap.data() } as Company 
-                        : null;
-                });
-                
-                const fetchedCompanies = (await Promise.all(companyPromises)).filter(Boolean) as Company[];
-                setCompanies(fetchedCompanies);
-
-            } catch (error) {
-                console.error("Error fetching user companies:", error);
-                setCompanies([]);
-                setNeedsCompanySetup(false);
-            } finally {
                 setLoading(false);
-            }
-        };
+            })
+        }, (error) => {
+            console.error("Error fetching companies:", error);
+            setLoading(false);
+        });
 
-        fetchCompanies();
+        return () => unsubscribe();
     }, [user]);
 
     // Set active company and role, and fetch subscription
@@ -198,7 +200,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         try {
             await runTransaction(db, async (transaction) => {
                 const newCompanyRef = doc(collection(db, 'companies'));
-                const userRef = doc(db, 'users', user.uid);
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
                 const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, user.uid);
 
@@ -209,12 +210,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     createdAt: serverTimestamp(),
                 });
 
-                // 2. Update user document with the new company role
-                transaction.set(userRef, { 
-                    companies: { [newCompanyRef.id]: 'admin' } 
-                }, { merge: true });
-
-                // 3. Create member document in the company
+                // 2. Create member document in the company
                 transaction.set(memberRef, {
                     uid: user.uid,
                     email: user.email,
@@ -223,9 +219,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     role: 'admin',
                 });
             });
-            
-            // Reload to re-trigger the company fetching logic
-            window.location.reload(); 
 
             return { error: null };
         } catch (error: any) {
@@ -237,7 +230,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const setupUserAndCompany = useCallback(async (newUser: User, companyName: string) => {
         try {
             await runTransaction(db, async (transaction) => {
-                const userRef = doc(db, 'users', newUser.uid);
                 const invitationsQuery = query(
                     collection(db, "invitations"),
                     where("email", "==", newUser.email),
@@ -251,13 +243,13 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     const invitationData = invitationDoc.data();
                     const { companyId, role } = invitationData;
                     
+                    const userRef = doc(db, 'users', newUser.uid);
                     transaction.set(userRef, {
                         uid: newUser.uid,
                         email: newUser.email,
                         displayName: newUser.displayName,
                         photoURL: newUser.photoURL,
                         createdAt: serverTimestamp(),
-                        companies: { [companyId]: role },
                         stripeId: null,
                     });
 
@@ -283,14 +275,14 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                         ownerUid: newUser.uid,
                         createdAt: serverTimestamp(),
                     });
-
+                    
+                    const userRef = doc(db, 'users', newUser.uid);
                     transaction.set(userRef, {
                         uid: newUser.uid,
                         email: newUser.email,
                         displayName: newUser.displayName,
                         photoURL: newUser.photoURL,
                         createdAt: serverTimestamp(),
-                        companies: { [newCompanyRef.id]: 'admin' },
                         stripeId: null,
                     });
 
@@ -304,7 +296,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     });
                 }
             });
-             window.location.reload(); // Reload to fetch new company data
              return {};
         } catch(error: any) {
             console.error("Error during user and company setup:", error);

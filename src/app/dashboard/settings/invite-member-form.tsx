@@ -25,7 +25,7 @@ import { Loader2 } from "lucide-react";
 
 export const inviteMemberSchema = z.object({
   email: z.string().email({ message: "Debe ser un email válido." }),
-  role: z.enum(["admin", "salesperson", "operator"], {
+  role: z.enum(["admin", "salesperson", "operator", "accountant"], {
     required_error: "Debes seleccionar un rol.",
   }),
 });
@@ -79,6 +79,7 @@ export function InviteMemberForm({ onSubmit, isSaving }: InviteMemberFormProps) 
                   <SelectItem value="admin">Administrador</SelectItem>
                   <SelectItem value="salesperson">Vendedor</SelectItem>
                   <SelectItem value="operator">Operario</SelectItem>
+                  <SelectItem value="accountant">Contador</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />
