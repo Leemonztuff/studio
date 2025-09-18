@@ -78,8 +78,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     const isAuthPage = pathname === '/login' || pathname === '/';
     const isPrintPage = pathname.startsWith('/print');
-    
-    if (!user && !isAuthPage && !isPrintPage) {
+    const isPublicInventoryPage = pathname.startsWith('/inventory/');
+    const isPublicPortalPage = pathname.startsWith('/portal/');
+
+
+    if (!user && !isAuthPage && !isPrintPage && !isPublicInventoryPage && !isPublicPortalPage) {
       router.push('/login');
     }
     
@@ -134,7 +137,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [router]);
 
 
-  if (loading && !pathname.startsWith('/print')) {
+  if (loading && !pathname.startsWith('/print') && !pathname.startsWith('/inventory')) {
      return (
         <div className="flex items-center justify-center h-screen bg-background">
             <div className="flex flex-col items-center space-y-4">
