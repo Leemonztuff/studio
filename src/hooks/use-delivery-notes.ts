@@ -85,6 +85,10 @@ export function useDeliveryNotes() {
       return "0001-00000001";
     }
     const lastNumber = querySnapshot.docs[0].data().deliveryNoteNumber;
+    if (!lastNumber || !lastNumber.includes('-')) {
+        console.warn("Formato de número de remito no válido, reiniciando secuencia:", lastNumber);
+        return "0001-00000001";
+    }
     const parts = lastNumber.split('-').map(Number);
     if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) {
       console.warn("Formato de número de remito no válido, reiniciando secuencia:", lastNumber);
@@ -176,7 +180,7 @@ export function useDeliveryNotes() {
           const oldStatus = deliveryNoteData.status;
           const newStatus = data.status;
 
-          let carrierData: DeliveryNote['carrier'] & { name: string } | undefined;
+          let carrierData;
           if (data.carrierId) {
             const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
             const carrierSnap = await transaction.get(carrierRef);
@@ -188,8 +192,6 @@ export function useDeliveryNotes() {
                 address: address || '',
                 phone: phone || ''
               };
-            } else {
-              console.warn("Carrier not found, but proceeding.");
             }
           }
           
@@ -209,6 +211,9 @@ export function useDeliveryNotes() {
             ...(data.estimatedDeliveryDate && { estimatedDeliveryDate: Timestamp.fromDate(data.estimatedDeliveryDate) }),
             updatedAt: serverTimestamp(),
           };
+          // Make sure not to pass undefined to the transaction
+          if (data.carrierId === undefined) delete updateData.carrierId;
+          
 
           transaction.update(deliveryNoteRef, updateData);
 
