@@ -15,9 +15,10 @@ import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
 import { enableIndexedDbPersistence, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import Stripe from 'stripe';
 
 export interface User extends FirebaseUser {
-  // We will add custom claims here later, e.g., roles.
+  stripeId?: string;
 }
 
 interface AuthContextType {
@@ -29,6 +30,8 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const stripe = new Stripe(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY!);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -83,8 +86,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const firebaseUser = userCredential.user;
         
         await updateProfile(firebaseUser, { displayName: name });
+
+        const customer = await stripe.customers.create({
+            email: firebaseUser.email!,
+            name: name,
+        });
         
-        // **CRITICAL:** Create the user document immediately after authentication
         const userRef = doc(db, 'users', firebaseUser.uid);
         await setDoc(userRef, {
             uid: firebaseUser.uid,
@@ -92,12 +99,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             displayName: name,
             photoURL: firebaseUser.photoURL,
             createdAt: serverTimestamp(),
-            companies: {}, // Initialize with an empty map for roles
+            companies: {},
+            stripeId: customer.id,
         });
 
-        const updatedUser = { ...firebaseUser, displayName: name } as User;
+        const updatedUser = { ...firebaseUser, displayName: name, stripeId: customer.id } as User;
         
-        setUser(updatedUser); // Update local state
+        setUser(updatedUser);
         return { user: updatedUser, error: null };
     } catch (error) {
         console.error("Error signing up:", error);

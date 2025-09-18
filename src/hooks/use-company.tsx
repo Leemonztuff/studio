@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot, arrayUnion, deleteField } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
+import Stripe from 'stripe';
 
 // Simple interface for company data
 export interface Company {
@@ -57,6 +58,8 @@ interface CompanyContextType {
 }
 
 const CompanyContext = createContext<CompanyContextType | undefined>(undefined);
+
+const stripe = new Stripe(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY!);
 
 export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const { user } = useAuth();
@@ -202,6 +205,12 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         try {
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', user.uid);
+                
+                const customer = await stripe.customers.create({
+                    email: user.email!,
+                    name: user.displayName || undefined,
+                });
+                
                 const companiesCollectionRef = collection(db, 'companies');
                 const newCompanyRef = doc(companiesCollectionRef);
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
@@ -222,7 +231,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 });
                 
                  transaction.update(userRef, {
-                    [`companies.${newCompanyRef.id}`]: 'admin'
+                    [`companies.${newCompanyRef.id}`]: 'admin',
+                    stripeId: customer.id,
                 });
             });
 
@@ -246,6 +256,11 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 const userCredential = await auth.createUserWithEmailAndPassword(signUpData.email, signUpData.password);
                 const newUser = userCredential.user;
                 await updateProfile(newUser, { displayName: signUpData.name });
+                
+                const customer = await stripe.customers.create({
+                    email: newUser.email!,
+                    name: signUpData.name,
+                });
 
                 const userRef = doc(db, 'users', newUser.uid);
                 transaction.set(userRef, {
@@ -255,6 +270,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     photoURL: newUser.photoURL,
                     createdAt: serverTimestamp(),
                     companies: {},
+                    stripeId: customer.id,
                 });
 
                 const invitationsRef = collection(db, 'invitations');
