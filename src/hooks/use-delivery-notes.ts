@@ -24,6 +24,7 @@ import { useCollection } from "./use-collection";
 import { Product } from "./use-products";
 import { Supply } from "./use-supplies";
 import { dispatchStock } from "@/services/inventory-service";
+import { updateDeliveryNoteStatus as updateDeliveryNoteStatusService } from "@/services/delivery-note-service";
 
 export interface DeliveryNote {
   id: string;
@@ -171,54 +172,7 @@ export function useDeliveryNotes() {
       if (!activeCompany) throw new Error("No active company found");
 
       try {
-        await runTransaction(db, async (transaction) => {
-          const deliveryNoteRef = doc(getDeliveryNotesCollection(), deliveryNoteId);
-          const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
-          if (!deliveryNoteSnap.exists()) throw new Error("El remito no existe.");
-          
-          const deliveryNoteData = deliveryNoteSnap.data() as DeliveryNote;
-          const oldStatus = deliveryNoteData.status;
-          const newStatus = data.status;
-
-          let carrierData;
-          if (data.carrierId) {
-            const carrierRef = doc(db, `companies/${activeCompany.id}/carriers`, data.carrierId);
-            const carrierSnap = await transaction.get(carrierRef);
-            if (carrierSnap.exists()) {
-              const { name, taxId, address, phone } = carrierSnap.data();
-              carrierData = {
-                name: name || '',
-                taxId: taxId || '',
-                address: address || '',
-                phone: phone || ''
-              };
-            }
-          }
-          
-          if (newStatus === 'in_transit' && oldStatus !== 'in_transit') {
-            const warehouseId = deliveryNoteData.warehouseId;
-            if (!warehouseId) {
-                throw new Error("No se especificó un almacén de origen para este remito. No se puede descontar el stock.");
-            }
-            // Use the new centralized service to dispatch stock
-            await dispatchStock(transaction, activeCompany.id, deliveryNoteData.items, warehouseId);
-          }
-
-          const updateData: any = {
-            ...data,
-            ...(carrierData && { carrier: carrierData, carrierName: carrierData.name }),
-            ...(data.dispatchDate && { dispatchDate: Timestamp.fromDate(data.dispatchDate) }),
-            ...(data.estimatedDeliveryDate && { estimatedDeliveryDate: Timestamp.fromDate(data.estimatedDeliveryDate) }),
-            updatedAt: serverTimestamp(),
-          };
-          // Make sure not to pass undefined to the transaction
-          if (data.carrierId === undefined) delete updateData.carrierId;
-          
-
-          transaction.update(deliveryNoteRef, updateData);
-
-        });
-
+        await updateDeliveryNoteStatusService(activeCompany.id, deliveryNoteId, data);
         toast({
           title: "¡Éxito!",
           description: "El estado del remito se ha actualizado correctamente.",
@@ -233,7 +187,7 @@ export function useDeliveryNotes() {
         throw error;
       }
     },
-    [getDeliveryNotesCollection, toast, activeCompany]
+    [activeCompany, toast]
   );
 
   const getDeliveryNote = useCallback(async (deliveryNoteId: string): Promise<DeliveryNote | null> => {

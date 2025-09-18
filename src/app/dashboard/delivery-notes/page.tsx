@@ -16,7 +16,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDeliveryNotes, DeliveryNote } from "@/hooks/use-delivery-notes";
@@ -198,6 +198,9 @@ export default function DeliveryNotesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-headline">Actualizar Estado del Remito</DialogTitle>
+            <DialogDescription>
+              Modifica la información de envío para actualizar el estado del remito.
+            </DialogDescription>
           </DialogHeader>
           {selectedDeliveryNote && (
             <DeliveryNoteStatusForm
