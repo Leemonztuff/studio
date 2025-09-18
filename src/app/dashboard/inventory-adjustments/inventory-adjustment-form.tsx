@@ -42,6 +42,7 @@ export const adjustmentSchema = z.object({
 interface InventoryAdjustmentFormProps {
   onSubmit: (values: InventoryAdjustmentFormValues) => void;
   isSaving?: boolean;
+  preselectedWarehouseId?: string;
 }
 
 interface StockableItem {
@@ -52,12 +53,12 @@ interface StockableItem {
     currentStock: number;
 }
 
-export function InventoryAdjustmentForm({ onSubmit, isSaving }: InventoryAdjustmentFormProps) {
+export function InventoryAdjustmentForm({ onSubmit, isSaving, preselectedWarehouseId }: InventoryAdjustmentFormProps) {
   const { warehouses, loading: loadingWarehouses } = useWarehouses();
   const { products, loading: loadingProducts } = useProducts();
   const { supplies, loading: loadingSupplies } = useSupplies();
 
-  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("");
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>(preselectedWarehouseId || "");
   const [searchTerm, setSearchTerm] = useState("");
 
   const form = useForm<InventoryAdjustmentFormValues>({
@@ -66,6 +67,7 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving }: InventoryAdjustm
       date: new Date(),
       items: [],
       notes: "",
+      warehouseId: preselectedWarehouseId || "",
     },
   });
   
@@ -73,30 +75,34 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving }: InventoryAdjustm
     control: form.control,
     name: "items"
   });
+  
+  useEffect(() => {
+    if (preselectedWarehouseId) {
+      form.setValue("warehouseId", preselectedWarehouseId);
+    }
+  }, [preselectedWarehouseId, form]);
 
   const warehouseOptions: ComboboxOption[] = warehouses.map(w => ({ value: w.id, label: w.name }));
   
   const allStockableItems: StockableItem[] = useMemo(() => {
-    if (loadingProducts || loadingSupplies) return [];
+    if (loadingProducts || loadingSupplies || !selectedWarehouseId) return [];
     
     const warehouseStockItems = new Map<string, StockableItem>();
 
     const processItems = (items: (typeof products | typeof supplies), type: 'product' | 'supply') => {
         items.forEach(item => {
             if (item.stockTracking) {
-                const stockInWarehouse = item.stock?.[selectedWarehouseId]?.physical || 0;
-                // Add item if it has stock in the selected warehouse, or if no warehouse is selected (to show all trackable items)
-                if (stockInWarehouse > 0 || !selectedWarehouseId) {
-                    if (!warehouseStockItems.has(item.id)) {
-                        warehouseStockItems.set(item.id, {
-                            id: item.id,
-                            name: item.name,
-                            type: type,
-                            imageUrl: item.imageUrl,
-                            currentStock: stockInWarehouse,
-                        });
-                    }
-                }
+                const stock = (item as any).stock?.[selectedWarehouseId];
+                const physicalStock = (typeof stock === 'number' ? stock : stock?.physical) || 0;
+                
+                // Add item if it's trackable, regardless of current stock, to allow adding new stock
+                warehouseStockItems.set(item.id, {
+                    id: item.id,
+                    name: item.name,
+                    type: type,
+                    imageUrl: item.imageUrl,
+                    currentStock: physicalStock,
+                });
             }
         });
     }
@@ -150,6 +156,7 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving }: InventoryAdjustm
                     placeholder="Seleccionar almacén..."
                     searchPlaceholder="Buscar almacén..."
                     emptyText={loadingWarehouses ? "Cargando..." : "No hay almacenes."}
+                    disabled={!!preselectedWarehouseId}
                   />
                 </FormControl>
                 <FormMessage />
@@ -180,7 +187,7 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving }: InventoryAdjustm
                         onChange={e => setSearchTerm(e.target.value)}
                     />
                 </div>
-                <ScrollArea className="h-96 w-full rounded-md border p-4">
+                <ScrollArea className="h-72 w-full rounded-md border p-4">
                     <div className="space-y-4">
                         {filteredFields.map((field, index) => {
                             const originalIndex = fields.findIndex(f => f.id === field.id);
@@ -244,7 +251,7 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving }: InventoryAdjustm
         
         <Button type="submit" disabled={isSaving || !selectedWarehouseId} className="w-full">
           {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isSaving ? "Procesando Ajuste..." : "Guardar Ajuste de Inventario"}
+          {isSaving ? "Procesando Ajuste..." : "Guardar y Enviar para Aprobación"}
         </Button>
       </form>
     </Form>
