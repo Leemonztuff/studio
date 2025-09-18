@@ -90,7 +90,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         const unsubscribe = onSnapshot(userRef, async (userSnap) => {
              // It might take a moment for the user doc to be created after signup.
             if (!userSnap.exists()) {
-                setNeedsCompanySetup(true);
+                // This can happen briefly during signup. We wait for the user doc to be created.
+                // If it persists, it means the user doc was never created.
+                console.warn("User document not found yet for UID:", user.uid);
+                setNeedsCompanySetup(true); // Assume setup is needed until doc is found
                 setLoading(false);
                 return;
             }
@@ -131,7 +134,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
     // Set active company and role, and fetch subscription
     useEffect(() => {
-        if (loading || needsCompanySetup || companies.length === 0) {
+        if (loading || companies.length === 0) {
              if (!loading && !needsCompanySetup && user && companies.length === 0) {
                 setNeedsCompanySetup(true);
             }
@@ -204,11 +207,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
         try {
             await runTransaction(db, async (transaction) => {
-                const companiesCollectionRef = collection(db, 'companies');
-                const newCompanyRef = doc(companiesCollectionRef);
+                const userRef = doc(db, 'users', user.uid);
+                const newCompanyRef = doc(collection(db, 'companies'));
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
                 const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, user.uid);
-                const userRef = doc(db, 'users', user.uid);
 
                 // 1. Create company info
                 transaction.set(companyInfoRef, {
@@ -241,7 +243,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
     const setupUserAndCompany = useCallback(async (signUpData: SignUpData) => {
         try {
-            // First, create the user in Firebase Auth and their user document in Firestore
             const { user: newUser, error: signUpError } = await signUpWithEmail(
                 signUpData.name,
                 signUpData.email,
@@ -252,62 +253,29 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 throw signUpError || new Error("User creation failed.");
             }
 
-            // Now, run a transaction to handle company creation or joining an invitation
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', newUser.uid);
+                const newCompanyRef = doc(collection(db, 'companies'));
+                const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+                const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
+
+                transaction.set(companyInfoRef, {
+                    name: signUpData.companyName,
+                    ownerUid: newUser.uid,
+                    createdAt: serverTimestamp(),
+                });
+
+                transaction.set(memberRef, {
+                    uid: newUser.uid,
+                    email: newUser.email,
+                    displayName: signUpData.name,
+                    photoURL: null,
+                    role: 'admin',
+                });
                 
-                const invitationsQuery = query(
-                    collection(db, "invitations"),
-                    where("email", "==", newUser.email),
-                    where("status", "==", "pending")
-                );
-
-                const invitationsSnapshot = await getDocs(invitationsQuery);
-
-                if (!invitationsSnapshot.empty) {
-                    const invitationDoc = invitationsSnapshot.docs[0];
-                    const invitationData = invitationDoc.data();
-                    const { companyId, role } = invitationData;
-
-                    // Add user to the members subcollection
-                    const memberRef = doc(db, `companies/${companyId}/members`, newUser.uid);
-                    transaction.set(memberRef, {
-                        uid: newUser.uid,
-                        email: newUser.email,
-                        displayName: newUser.displayName,
-                        photoURL: newUser.photoURL,
-                        role,
-                    });
-                    
-                    // Add company to user's company map
-                    transaction.update(userRef, { [`companies.${companyId}`]: role });
-
-                    transaction.update(invitationDoc.ref, { status: "accepted", acceptedAt: serverTimestamp(), acceptedByUid: newUser.uid });
-
-                } else {
-                    // This is a new user creating their first company
-                    const newCompanyRef = doc(collection(db, 'companies'));
-                    const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
-                    const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
-
-                    transaction.set(companyInfoRef, {
-                        name: signUpData.companyName,
-                        ownerUid: newUser.uid,
-                        createdAt: serverTimestamp(),
-                    });
-
-                    // Add creator as the first member
-                    transaction.set(memberRef, {
-                        uid: newUser.uid,
-                        email: newUser.email,
-                        displayName: newUser.displayName,
-                        photoURL: newUser.photoURL,
-                        role: 'admin',
-                    });
-                    
-                    // Add company to user's company map
-                    transaction.update(userRef, { [`companies.${newCompanyRef.id}`]: 'admin' });
-                }
+                transaction.update(userRef, {
+                    [`companies.${newCompanyRef.id}`]: 'admin'
+                });
             });
              return {};
         } catch(error: any) {

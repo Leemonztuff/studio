@@ -1,0 +1,185 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+  
+    // Helper functions to make rules more readable.
+    function isAuthed() {
+      return request.auth != null;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+    
+    function getRole(userId, companyId) {
+      return getUserData(userId).companies[companyId];
+    }
+    
+    function isCompanyMember(userId, companyId) {
+      return companyId in getUserData(userId).companies;
+    }
+    
+    function isAdmin(userId, companyId) {
+      return getRole(userId, companyId) == 'admin';
+    }
+
+    function isSalesperson(userId, companyId) {
+      return getRole(userId, companyId) == 'salesperson';
+    }
+    
+    function isOperator(userId, companyId) {
+      return getRole(userId, companyId) == 'operator';
+    }
+    
+    // --- Special Write Case Functions ---
+
+    // Allow a user to create their first company and become an admin.
+    function isCreatingOwnCompany() {
+        let isCreatingInfo = existsAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/info/data);
+        let isCreatingMember = existsAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/members/$(request.auth.uid));
+        
+        let newCompanyInfo = getAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/info/data).data;
+        let newMemberInfo = getAfter(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/members/$(request.auth.uid)).data;
+
+        return isCreatingInfo && isCreatingMember &&
+               newCompanyInfo.ownerUid == request.auth.uid &&
+               newMemberInfo.role == 'admin' &&
+               newMemberInfo.uid == request.auth.uid;
+    }
+    
+     // Allow a user to update their own 'companies' map only when accepting a valid, pending invitation.
+    function isAcceptingInvitation(userId) {
+        let wasInvited = exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId));
+        if (!wasInvited) {
+            return false;
+        }
+        let invitation = get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data;
+        let futureUserData = request.resource.data;
+        let pastUserData = resource.data;
+        
+        let companyId = invitation.companyId;
+
+        // Check that the invitation is correct
+        let isCorrectInvitation = invitation.email == futureUserData.email && invitation.status == 'pending';
+        
+        // Check that the ONLY thing changing in the user doc is the new company map entry
+        let otherFieldsUnchanged = futureUserData.diff(pastUserData).affectedKeys().hasOnly(['companies']);
+        let companyMapChangeValid = futureUserData.companies[companyId] == invitation.role &&
+                                    futureUserData.companies.size() == pastUserData.companies.size() + 1;
+
+        return isCorrectInvitation && otherFieldsUnchanged && companyMapChangeValid;
+    }
+
+    // --- Firestore Rules ---
+
+    // USERS
+    match /users/{userId} {
+      allow read: if isAuthed() && request.auth.uid == userId;
+      allow create: if isAuthed() && request.auth.uid == userId;
+      allow update: if isAuthed() && request.auth.uid == userId && (
+          // Allow simple profile updates (e.g., displayName)
+          !request.resource.data.keys().hasAny(['companies'])
+          // Or allow updating the 'companies' map only when accepting an invitation
+          || isAcceptingInvitation(userId)
+      );
+    }
+    
+    // INVITATIONS
+    match /invitations/{invitationId} {
+        allow read: if isAuthed();
+        allow create: if isAuthed() && isAdmin(request.auth.uid, request.resource.data.companyId);
+        allow update: if isAuthed(); // Allows updating status to 'accepted'
+    }
+
+    // COMPANY-WIDE READS
+    match /companies/{companyId}/{document=**} {
+      allow read: if isAuthed() && isCompanyMember(request.auth.uid, companyId);
+    }
+    
+    // COMPANY CREATION (SPECIAL WRITE CASE)
+    match /companies/{companyId} {
+        allow create: if isAuthed() && isCreatingOwnCompany();
+    }
+    
+    // DETAILED WRITE RULES PER SUBCOLLECTION
+    match /companies/{companyId}/info/{docId} {
+        allow write: if isAdmin(request.auth.uid, companyId);
+    }
+
+    match /companies/{companyId}/members/{memberId} {
+        allow write: if isAdmin(request.auth.uid, companyId);
+    }
+    
+    match /companies/{companyId}/clients/{clientId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/suppliers/{supplierId} {
+      allow write: if isAdmin(request.auth.uid, companyId);
+    }
+    
+    match /companies/{companyId}/products/{productId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/supplies/{supplyId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/pricelists/{pricelistId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+     match /companies/{companyId}/covenants/{covenantId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    
+    match /companies/{companyId}/orders/{orderId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/proforma_invoices/{proformaId} {
+       allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/invoices/{invoiceId} {
+       allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+     match /companies/{companyId}/receipts/{receiptId} {
+       allow write: if isAdmin(request.auth.uid, companyId) || isSalesperson(request.auth.uid, companyId);
+    }
+    
+    match /companies/{companyId}/delivery_notes/{noteId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isOperator(request.auth.uid, companyId);
+    }
+     match /companies/{companyId}/work_orders/{woId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isOperator(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/production_batches/{batchId} {
+       allow write: if isAdmin(request.auth.uid, companyId) || isOperator(request.auth.uid, companyId);
+    }
+     match /companies/{companyId}/inventory_adjustments/{adjId} {
+       allow write: if isAdmin(request.auth.uid, companyId) || isOperator(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/carriers/{carrierId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isOperator(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/warehouses/{warehouseId} {
+      allow write: if isAdmin(request.auth.uid, companyId) || isOperator(request.auth.uid, companyId);
+    }
+
+    match /companies/{companyId}/purchases/{purchaseId} {
+      allow write: if isAdmin(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/expenses/{expenseId} {
+      allow write: if isAdmin(request.auth.uid, companyId);
+    }
+    match /companies/{companyId}/treasury_accounts/{accountId} {
+       allow write: if isAdmin(request.auth.uid, companyId);
+    }
+     match /companies/{companyId}/cash_flow_entries/{entry_id} {
+       allow write: if isAdmin(request.auth.uid, companyId); // System writes, but admin can for corrections
+    }
+    
+    match /companies/{companyId}/notifications/{notificationId} {
+        allow create: if isCompanyMember(request.auth.uid, companyId); // Only members can create
+        allow update: if isCompanyMember(request.auth.uid, companyId); // To mark as read
+    }
+
+  }
+}
