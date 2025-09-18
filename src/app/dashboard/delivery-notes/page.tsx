@@ -60,7 +60,7 @@ export default function DeliveryNotesPage() {
       });
       return;
     }
-    await createInvoiceFromDeliveryNote(note.id);
+    await createInvoiceFromDeliveryNote(note);
   };
 
   const getStatusBadge = (status: DeliveryNote['status']) => {

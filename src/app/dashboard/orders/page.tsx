@@ -36,10 +36,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { PrintActionButton } from "@/components/print-action-button";
 import { useProformas } from "@/hooks/use-proformas";
 import { AdvanceProformaForm, AdvanceProformaFormValues } from "./advance-proforma-form";
 import { WarehouseSelectionForm } from "./warehouse-selection-form";
+import { PrintActionButton } from "@/components/print-action-button";
 
 export default function OrdersPage() {
   const { orders, loading, error, addOrder, updateOrder, deleteOrder } = useOrders();
@@ -101,7 +101,7 @@ export default function OrdersPage() {
     }
     setIsCreatingInvoice(true);
     try {
-      await createInvoiceFromOrder(order.id);
+      await createInvoiceFromOrder(order);
     } catch (error) {
       console.error("Failed to create direct invoice:", error);
     } finally {

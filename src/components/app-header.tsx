@@ -38,7 +38,7 @@ import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompany } from "@/hooks/use-company";
 import { Skeleton } from "./ui/skeleton";
-import { useNotifications } from "@/hooks/use-notifications.tsx";
+import { useNotifications } from "@/hooks/use-notifications";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { formatDistanceToNow } from "date-fns";
 import { es } from 'date-fns/locale';

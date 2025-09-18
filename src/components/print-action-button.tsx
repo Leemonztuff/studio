@@ -11,8 +11,6 @@ interface PrintActionButtonProps {
 export function PrintActionButton({ documentType, documentId }: PrintActionButtonProps) {
   
   const handlePrint = () => {
-    // Note: The documentType 'proformas' is kept for potential future use or legacy data,
-    // but new proformas might be generated under a different model.
     const printUrl = `/print/${documentType}/${documentId}`;
     window.open(printUrl, '_blank');
   };
