@@ -2,7 +2,7 @@
 "use client";
 
 import { Warehouse, Link as LinkIcon } from "lucide-react";
-import { format } from "date-fns";
+import { format, add } from "date-fns";
 import { useWarehouses, type Warehouse as WarehouseType } from "@/hooks/use-warehouses";
 import { WarehouseForm, WarehouseFormValues } from "./warehouse-form";
 import { DashboardPage } from "@/components/dashboard-page";
@@ -10,16 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useState } from 'react';
-import jwt from 'jsonwebtoken';
-import { add } from "date-fns";
 import { useCompany } from "@/hooks/use-company";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-
-const JWT_SECRET = process.env.NEXT_PUBLIC_JWT_SECRET || 'your-default-secret';
+import { generateWarehouseCountLink } from "./actions";
 
 export default function WarehousesPage() {
   const { warehouses, loading, error, addWarehouse, updateWarehouse, deleteWarehouse } = useWarehouses();
@@ -29,14 +26,21 @@ export default function WarehousesPage() {
   const [generatedLink, setGeneratedLink] = useState("");
   const [linkExpiry, setLinkExpiry] = useState("");
 
-  const handleGenerateLink = (warehouse: WarehouseType) => {
+  const handleGenerateLink = async (warehouse: WarehouseType) => {
     if (!activeCompany) return;
     
-    const token = jwt.sign({ companyId: activeCompany.id, warehouseId: warehouse.id }, JWT_SECRET, { expiresIn: '1h' });
-    const link = `${window.location.origin}/inventory/${activeCompany.id}/${warehouse.id}?token=${token}`;
-    setGeneratedLink(link);
-    setLinkExpiry(add(new Date(), { hours: 1 }).toLocaleString());
-    setIsLinkDialogOpen(true);
+    try {
+        const { link } = await generateWarehouseCountLink({ companyId: activeCompany.id, warehouseId: warehouse.id });
+        setGeneratedLink(link);
+        setLinkExpiry(add(new Date(), { hours: 1 }).toLocaleString());
+        setIsLinkDialogOpen(true);
+    } catch(err) {
+        toast({
+            title: "Error al generar enlace",
+            description: "No se pudo crear el enlace de conteo. Intente de nuevo.",
+            variant: "destructive"
+        });
+    }
   };
   
   const handleCopyLink = () => {
