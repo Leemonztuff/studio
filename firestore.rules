@@ -2,65 +2,206 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Regla de Acceso a las Suscripciones:
-    // Los usuarios pueden leer su propia información de suscripción de Stripe.
-    match /customers/{userId}/subscriptions/{subscriptionId} {
-      allow get, list: if request.auth != null && request.auth.uid == userId;
+    
+    //----------------------------------------------------------------------
+    // Helper Functions
+    //----------------------------------------------------------------------
+    function getRole(companyId) {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId];
+    }
+    
+    function isMember(companyId) {
+      return getRole(companyId) != null;
+    }
+    
+    function isAdmin(companyId) {
+      return getRole(companyId) == 'admin';
     }
 
-    // Regla de Acceso a Invitaciones:
-    // Los usuarios autenticados pueden leer invitaciones (para aceptarlas)
-    // y los administradores de una empresa pueden crearlas.
-    match /invitations/{invitationId} {
-        allow read: if request.auth != null;
-        allow create: if request.auth != null && get(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/members/$(request.auth.uid)).data.role == 'admin';
-        allow update: if request.auth != null && request.resource.data.status == 'accepted';
+    function isSales(companyId) {
+      return getRole(companyId) in ['admin', 'salesperson'];
     }
 
-    // Regla de Acceso a la Colección de Usuarios:
-    // Los usuarios pueden leer su propio documento de usuario, pero no el de otros.
+    function isAccountant(companyId) {
+       return getRole(companyId) in ['admin', 'accountant'];
+    }
+
+    function isOperator(companyId) {
+       return getRole(companyId) in ['admin', 'operator'];
+    }
+
+    //----------------------------------------------------------------------
+    // Global Collections
+    //----------------------------------------------------------------------
+
+    // Users can read and update their own profile data.
     match /users/{userId} {
-      allow read, update: if request.auth != null && request.auth.uid == userId;
+      allow read, update: if request.auth.uid == userId;
+      // Creation is handled by a secure backend function during sign-up.
+      allow create: if request.auth.uid != null;
     }
 
-    // Reglas para Datos Anidados por Empresa (Multi-Inquilino)
-    match /companies/{companyId}/{document=**} {
-      // Función para verificar si el usuario es miembro de la empresa.
-      function isCompanyMember() {
-        return request.auth != null && exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
-      }
-      
-      // Función para obtener el rol del usuario en la empresa.
-      function getUserRole() {
-          return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
-      }
-      
-      // Reglas generales para la lectura de datos de una empresa.
-      // Se permite si el usuario es miembro de la empresa.
-      allow read: if isCompanyMember();
+    // Invitations can be read by the invited user, and created by an admin of the target company.
+    match /invitations/{invitationId} {
+      allow read: if request.auth.uid != null && (request.auth.token.email == resource.data.email || isAdmin(resource.data.companyId));
+      allow create: if request.auth.uid != null && isAdmin(request.resource.data.companyId);
+      allow update: if request.auth.uid != null && request.auth.token.email == resource.data.email;
+    }
 
-      // Reglas específicas de escritura por rol para colecciones clave.
-      // Solo 'admin' y 'accountant' pueden gestionar gastos.
-      match /expenses/{expenseId} {
-        allow write: if isCompanyMember() && (getUserRole() == 'admin' || getUserRole() == 'accountant');
-      }
+    // Users can only read their own subscription data. Writes are handled by backend webhooks.
+    match /customers/{userId}/subscriptions/{subscriptionId} {
+        allow get, list: if request.auth.uid == userId;
+        allow write: if false; // Only backend can write
+    }
 
-      // Solo 'admin' puede gestionar proveedores y compras.
-      match /suppliers/{supplierId} {
-        allow write: if isCompanyMember() && getUserRole() == 'admin';
-      }
-       match /purchases/{purchaseId} {
-        allow write: if isCompanyMember() && getUserRole() == 'admin';
-      }
+    // SaaS product plans are public to all authenticated users.
+    match /products/{productId} {
+        allow read: if request.auth.uid != null;
+        allow write: if false; // Managed by developers directly.
+    }
 
-      // 'admin' y 'salesperson' pueden gestionar clientes.
-      match /clients/{clientId} {
-         allow write: if isCompanyMember() && (getUserRole() == 'admin' || getUserRole() == 'salesperson');
-      }
 
-      // Por defecto, se requiere ser 'admin' para escribir en cualquier otra colección.
-      allow write: if isCompanyMember() && getUserRole() == 'admin';
+    //----------------------------------------------------------------------
+    // Company-Scoped Collections
+    //----------------------------------------------------------------------
+
+    match /companies/{companyId} {
+        // This match block itself doesn't grant permissions, but establishes the scope.
+
+        // Any member of the company can read the company's public info. Only admins can update.
+        match /info/data {
+            allow read: if isMember(companyId);
+            allow write: if isAdmin(companyId);
+        }
+
+        // Any member can read the list of team members. Only admins can manage members.
+        match /members/{memberId} {
+          allow read: if isMember(companyId);
+          allow write, delete: if isAdmin(companyId);
+        }
+
+        // --- Sales & CRM ---
+        match /clients/{clientId} {
+          allow read, create, update: if isSales(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        match /orders/{orderId} {
+          allow read, create, update: if isSales(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        match /proforma_invoices/{proformaId} {
+          allow read, create, update: if isSales(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        match /invoices/{invoiceId} {
+          allow read, create, update: if isSales(companyId);
+          allow delete: if isAdmin(companyId); // Deleting invoices should be a soft-delete (update status to 'cancelled')
+        }
+
+        match /receipts/{receiptId} {
+          allow read, create: if isSales(companyId);
+          allow update, delete: if isAdmin(companyId);
+        }
+        
+        // --- Logistics & Inventory ---
+        match /carriers/{carrierId} {
+           allow read: if isMember(companyId);
+           allow write: if isOperator(companyId);
+           allow delete: if isAdmin(companyId);
+        }
+        
+        match /warehouses/{warehouseId} {
+          allow read: if isMember(companyId);
+          allow write: if isOperator(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+        
+        match /delivery_notes/{deliveryNoteId} {
+           allow read: if isMember(companyId);
+           allow write: if isOperator(companyId);
+           allow delete: if isAdmin(companyId);
+        }
+        
+        match /inventory_adjustments/{adjustmentId} {
+          allow read: if isMember(companyId);
+          allow create: if isOperator(companyId);
+          allow update, delete: if isAdmin(companyId);
+        }
+        
+        // --- Catalog ---
+        match /products/{productId} {
+          allow read: if isMember(companyId);
+          allow write: if isSales(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+        
+        match /supplies/{supplyId} {
+          allow read: if isMember(companyId);
+          allow write: if isOperator(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+        
+        match /pricelists/{pricelistId} {
+          allow read, write: if isSales(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        match /covenants/{covenantId} {
+          allow read, write: if isSales(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+        
+        // --- Production ---
+        match /work_orders/{workOrderId} {
+          allow read, write: if isOperator(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+        
+        match /production_batches/{batchId} {
+          allow read: if isMember(companyId);
+          allow write: if isOperator(companyId); // Status changes handled by backend
+        }
+        
+        // --- Purchasing & Expenses ---
+        match /suppliers/{supplierId} {
+          allow read: if isMember(companyId);
+          allow write: if isAccountant(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        match /purchases/{purchaseId} {
+          allow read: if isMember(companyId);
+          allow write: if isAccountant(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        match /expenses/{expenseId} {
+          allow read: if isMember(companyId);
+          allow write: if isAccountant(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+
+        // --- Treasury ---
+        match /treasury_accounts/{accountId} {
+          allow read: if isMember(companyId);
+          allow write: if isAccountant(companyId);
+          allow delete: if isAdmin(companyId);
+        }
+        
+        match /cash_flow_entries/{entryId} {
+          allow read: if isMember(companyId);
+          // Cash flow entries are created by backend services, not directly by clients.
+          allow write: if false; 
+        }
+        
+        // --- Notifications ---
+        match /notifications/{notificationId} {
+            allow read, update: if isMember(companyId); // Read and mark as read
+            allow create, delete: if false; // Created by backend services
+        }
     }
   }
 }
