@@ -5,19 +5,7 @@ import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Users, AlertCircle, S
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useClients, Client } from "@/hooks/use-clients";
 import { ClientForm, ClientFormValues } from "./client-form";
 import { CuitLookupForm, CuitData } from "./cuit-lookup-form";
@@ -29,8 +17,12 @@ import { useCompany } from "@/hooks/use-company";
 export default function ClientsPage() {
   const { clients, loading, error, addClient, updateClient, deleteClient } = useClients();
   const { activeRole } = useCompany();
+  const [isLookupOpen, setIsLookupOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [initialData, setInitialData] = useState<Partial<ClientFormValues> | undefined>(undefined);
   
   const handleAdd = (values: ClientFormValues) => addClient(values);
+  
   const handleUpdate = (values: ClientFormValues) => {
     if ('id' in values) {
       updateClient((values as Client).id, values);
@@ -55,9 +47,29 @@ export default function ClientsPage() {
     { header: "Registrado el", accessor: (c: Client) => c.createdAt ? format(c.createdAt.toDate(), 'dd/MM/yyyy') : '-', hiddenOnMobile: true },
   ];
 
+  const handleDataFound = (data: CuitData) => {
+    setInitialData({
+      name: data.name,
+      taxId: data.taxId,
+      address: data.address,
+      taxCondition: data.taxCondition,
+    });
+    setIsLookupOpen(false); // Close lookup dialog
+    // A small delay to ensure the state updates before opening the next dialog
+    setTimeout(() => {
+        setIsFormOpen(true);
+    }, 100);
+  };
+  
+  const handleOpenAddDialog = (initialValues?: Partial<ClientFormValues>) => {
+    setInitialData(initialValues);
+    setIsFormOpen(true);
+  }
+
   const { toast } = useToast();
 
   return (
+    <>
      <DashboardPage<Client>
       pageTitle="Clientes"
       data={clients}
@@ -86,22 +98,25 @@ export default function ClientsPage() {
       }}
       activeRole={activeRole}
     >
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" className="h-8 gap-1">
-                    <Search className="h-3.5 w-3.5" />
-                    <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                    Buscar por CUIT
-                    </span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-                <CuitLookupForm onDataFound={() => {}} />
-            </DropdownMenuContent>
-        </DropdownMenu>
-
+        <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setIsLookupOpen(true)}>
+            <Search className="h-3.5 w-3.5" />
+            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+            Buscar por CUIT
+            </span>
+        </Button>
     </DashboardPage>
+    
+    <Dialog open={isLookupOpen} onOpenChange={setIsLookupOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Búsqueda por CUIT</DialogTitle>
+                <DialogDescription>
+                    Ingresa un CUIT para buscar en el padrón y autocompletar los datos del cliente.
+                </DialogDescription>
+            </DialogHeader>
+            <CuitLookupForm onDataFound={handleDataFound} />
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
-
-    
