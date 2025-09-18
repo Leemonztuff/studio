@@ -1,3 +1,4 @@
+
 "use client";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -45,10 +46,11 @@ import {
   SidebarMenuButton,
   SidebarFooter,
 } from '@/components/ui/sidebar';
+import { useCompany } from '@/hooks/use-company';
 
 const mainMenuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/dashboard/logistics', label: 'Logística', icon: Rocket },
+  { href: '/dashboard/logistics', label: 'Logística', icon: Rocket, roles: ['admin', 'operator'] },
   { href: '/dashboard/notifications', label: 'Notificaciones', icon: Bell },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
@@ -56,6 +58,7 @@ const mainMenuItems = [
 const salesGroup = {
   label: 'Ventas',
   icon: Store,
+  roles: ['admin', 'salesperson'],
   items: [
     { href: '/dashboard/orders', label: 'Notas de Pedido', icon: FileText },
     { href: '/dashboard/proformas', label: 'Facturas Proforma', icon: Receipt },
@@ -67,6 +70,7 @@ const salesGroup = {
 const treasuryGroup = {
     label: 'Tesorería',
     icon: Landmark,
+    roles: ['admin', 'accountant'],
     items: [
         { href: '/dashboard/treasury', label: 'Cuentas y Movimientos', icon: Wallet },
     ]
@@ -75,6 +79,7 @@ const treasuryGroup = {
 const productionGroup = {
     label: 'Producción',
     icon: Factory,
+    roles: ['admin', 'operator'],
     items: [
         { href: '/dashboard/work-orders', label: 'Órdenes de Trabajo', icon: Factory },
         { href: '/dashboard/production-tracking', label: 'Seguimiento', icon: Columns3 },
@@ -84,6 +89,7 @@ const productionGroup = {
 const catalogGroup = {
     label: 'Catálogo',
     icon: BookCopy,
+    roles: ['admin', 'salesperson'],
     items: [
         { href: '/dashboard/products', label: 'Productos', icon: Package },
         { href: '/dashboard/supplies', label: 'Insumos', icon: FlaskConical },
@@ -95,6 +101,7 @@ const catalogGroup = {
 const contactsGroup = {
     label: 'Contactos',
     icon: Contact,
+    roles: ['admin', 'salesperson'],
     items: [
         { href: '/dashboard/clients', label: 'Clientes', icon: Users },
         { href: '/dashboard/suppliers', label: 'Proveedores', icon: Truck },
@@ -104,6 +111,7 @@ const contactsGroup = {
 const expensesGroup = {
     label: 'Egresos',
     icon: Wallet,
+    roles: ['admin', 'accountant'],
     items: [
         { href: '/dashboard/purchases', label: 'Compras', icon: ShoppingCartIcon },
         { href: '/dashboard/expenses', label: 'Gastos', icon: CreditCard },
@@ -150,8 +158,15 @@ const NavGroup = ({ group, pathname }: { group: any, pathname: string }) => {
   )
 }
 
+const hasPermission = (activeRole: string | null, allowedRoles?: string[]) => {
+    if (!allowedRoles) return true; // If no roles are specified, it's public
+    if (!activeRole) return false;
+    return allowedRoles.includes(activeRole);
+}
+
 export default function AppSidebar() {
   const pathname = usePathname();
+  const { activeRole } = useCompany();
 
   return (
     <Sidebar side="left" collapsible="icon">
@@ -163,7 +178,7 @@ export default function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {mainMenuItems.map((item) => (
+          {mainMenuItems.map((item) => hasPermission(activeRole, item.roles) && (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
@@ -177,24 +192,12 @@ export default function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          <SidebarMenuItem>
-            <NavGroup group={treasuryGroup} pathname={pathname} />
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <NavGroup group={salesGroup} pathname={pathname} />
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <NavGroup group={productionGroup} pathname={pathname} />
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <NavGroup group={catalogGroup} pathname={pathname} />
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <NavGroup group={contactsGroup} pathname={pathname} />
-          </SidebarMenuItem>
-           <SidebarMenuItem>
-            <NavGroup group={expensesGroup} pathname={pathname} />
-          </SidebarMenuItem>
+          {hasPermission(activeRole, treasuryGroup.roles) && <SidebarMenuItem><NavGroup group={treasuryGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, salesGroup.roles) && <SidebarMenuItem><NavGroup group={salesGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, productionGroup.roles) && <SidebarMenuItem><NavGroup group={productionGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, catalogGroup.roles) && <SidebarMenuItem><NavGroup group={catalogGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, contactsGroup.roles) && <SidebarMenuItem><NavGroup group={contactsGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, expensesGroup.roles) && <SidebarMenuItem><NavGroup group={expensesGroup} pathname={pathname} /></SidebarMenuItem>}
 
         </SidebarMenu>
       </SidebarContent>
@@ -213,3 +216,5 @@ export default function AppSidebar() {
     </Sidebar>
   );
 }
+
+    

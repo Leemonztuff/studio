@@ -19,9 +19,12 @@ export interface Company {
     activityStartDate?: string;
 }
 
+type UserRole = "admin" | "salesperson" | "operator" | "accountant";
+
 interface CompanyContextType {
     companies: Company[];
     activeCompany: Company | null;
+    activeRole: UserRole | null;
     needsCompanySetup: boolean;
     setActiveCompany: (companyId: string) => void;
     createCompanyForUser: (companyName: string) => Promise<{error: any}>;
@@ -36,15 +39,19 @@ const CompanyContext = createContext<CompanyContextType | undefined>(undefined);
 export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const { user } = useAuth();
     const [companies, setCompanies] = useState<Company[]>([]);
+    const [companyRoles, setCompanyRoles] = useState<Record<string, UserRole>>({});
     const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
+    const [activeRole, setActiveRole] = useState<UserRole | null>(null);
     const [needsCompanySetup, setNeedsCompanySetup] = useState(false);
     const [loading, setLoading] = useState(true);
 
-    // Fetch user's companies based on their roles document
+    // Fetch user's companies and roles based on their user document
     useEffect(() => {
         if (!user) {
             setCompanies([]);
             setActiveCompanyState(null);
+            setActiveRole(null);
+            setCompanyRoles({});
             setNeedsCompanySetup(false);
             setLoading(false);
             return;
@@ -65,8 +72,9 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     return;
                 }
                 
-                const companyRoles = userDocSnap.data().companies;
-                const companyIds = Object.keys(companyRoles);
+                const fetchedCompanyRoles = userDocSnap.data().companies as Record<string, UserRole>;
+                setCompanyRoles(fetchedCompanyRoles);
+                const companyIds = Object.keys(fetchedCompanyRoles);
 
                 if (companyIds.length === 0) {
                      console.log("User has no associated companies. Prompting for setup.");
@@ -101,32 +109,42 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         fetchCompanies();
     }, [user]);
 
-    // Set active company
+    // Set active company and role
     useEffect(() => {
         if (loading || needsCompanySetup) return; 
 
         if (companies.length > 0) {
             const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
             const companyToSelect = companies.find(c => c.id === lastActiveCompanyId) || companies[0];
+            
             if(companyToSelect && companyToSelect.id !== activeCompany?.id) {
                 setActiveCompanyState(companyToSelect);
-                 localStorage.setItem('activeCompanyId', companyToSelect.id);
+                setActiveRole(companyRoles[companyToSelect.id] || null);
+                localStorage.setItem('activeCompanyId', companyToSelect.id);
+            } else if (companyToSelect && companyToSelect.id === activeCompany?.id) {
+                // This handles the case where companies are loaded, but role isn't set yet
+                const currentRole = companyRoles[companyToSelect.id];
+                if (activeRole !== currentRole) {
+                    setActiveRole(currentRole || null);
+                }
             }
         } else if (!loading && user) {
             // If done loading, there's a user, but no companies, they need setup
             setNeedsCompanySetup(true);
         } else {
             setActiveCompanyState(null);
+            setActiveRole(null);
         }
-    }, [companies, loading, activeCompany?.id, needsCompanySetup, user]);
+    }, [companies, loading, activeCompany?.id, needsCompanySetup, user, companyRoles, activeRole]);
 
     const setActiveCompany = useCallback((companyId: string) => {
         const newActiveCompany = companies.find(c => c.id === companyId);
         if (newActiveCompany) {
             setActiveCompanyState(newActiveCompany);
+            setActiveRole(companyRoles[newActiveCompany.id] || null);
             localStorage.setItem('activeCompanyId', companyId);
         }
-    }, [companies]);
+    }, [companies, companyRoles]);
 
     const createCompanyForUser = useCallback(async (companyName: string) => {
         if (!user) return { error: "User not authenticated" };
@@ -278,7 +296,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [activeCompany, user]);
 
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, loading }}>
             {children}
         </CompanyContext.Provider>
     );
@@ -291,3 +309,5 @@ export const useCompany = () => {
     }
     return context;
 };
+
+    
