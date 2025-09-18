@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import React from 'react';
 import { useCompany, CompanyProvider } from "@/hooks/use-company";
-import { Briefcase, Building, Loader2 } from "lucide-react";
+import { Briefcase, Building, Loader2, ShieldX } from "lucide-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -85,8 +85,29 @@ function CompanySetupForm() {
     )
 }
 
+function SubscriptionWall() {
+    return (
+        <div className="flex min-h-screen w-full items-center justify-center bg-muted/40">
+            <Card className="w-full max-w-md text-center">
+                <CardHeader>
+                    <div className="flex flex-col items-center gap-3 mb-2">
+                        <ShieldX className="h-10 w-10 text-destructive" />
+                        <CardTitle className="text-2xl font-headline">Suscripción Requerida</CardTitle>
+                    </div>
+                    <CardDescription>
+                       No tienes una suscripción activa para acceder a esta empresa. Por favor, contacta al administrador.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Button disabled>Ir a Facturación</Button>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
+
 function DashboardShell({ children }: { children: ReactNode }) {
-  const { needsCompanySetup, loading: companyLoading } = useCompany();
+  const { needsCompanySetup, subscription, loading: companyLoading } = useCompany();
   // Initialize the hook here to start listening for notifications
   useNotifications();
 
@@ -103,6 +124,14 @@ function DashboardShell({ children }: { children: ReactNode }) {
   
   if (needsCompanySetup) {
     return <CompanySetupForm />;
+  }
+
+  // Once company is loaded and setup is not needed, check for subscription.
+  // We allow access if there's no subscription object (free tier) or if it's active/trialing.
+  const hasAccess = !subscription || subscription.status === 'active' || subscription.status === 'trialing';
+
+  if (!hasAccess) {
+      return <SubscriptionWall />;
   }
 
   return (

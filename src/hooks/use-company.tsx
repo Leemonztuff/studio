@@ -19,6 +19,13 @@ export interface Company {
     activityStartDate?: string;
 }
 
+export interface Subscription {
+    status: 'active' | 'trialing' | 'past_due' | 'canceled';
+    productId: string;
+    priceId: string;
+    current_period_end: Timestamp;
+}
+
 export type CompanyUpdateInput = Omit<Company, 'id'>;
 
 type UserRole = "admin" | "salesperson" | "operator" | "accountant";
@@ -27,6 +34,7 @@ interface CompanyContextType {
     companies: Company[];
     activeCompany: Company | null;
     activeRole: UserRole | null;
+    subscription: Subscription | null;
     needsCompanySetup: boolean;
     setActiveCompany: (companyId: string) => void;
     createCompanyForUser: (companyName: string) => Promise<{error: any}>;
@@ -45,6 +53,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const [companyRoles, setCompanyRoles] = useState<Record<string, UserRole>>({});
     const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
     const [activeRole, setActiveRole] = useState<UserRole | null>(null);
+    const [subscription, setSubscription] = useState<Subscription | null>(null);
     const [needsCompanySetup, setNeedsCompanySetup] = useState(false);
     const [loading, setLoading] = useState(true);
 
@@ -55,6 +64,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             setActiveCompanyState(null);
             setActiveRole(null);
             setCompanyRoles({});
+            setSubscription(null);
             setNeedsCompanySetup(false);
             setLoading(false);
             return;
@@ -112,32 +122,65 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         fetchCompanies();
     }, [user]);
 
-    // Set active company and role
+    // Set active company and role, and fetch subscription
     useEffect(() => {
         if (loading || needsCompanySetup) return; 
 
-        if (companies.length > 0) {
-            const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
-            const companyToSelect = companies.find(c => c.id === lastActiveCompanyId) || companies[0];
-            
-            if(companyToSelect && companyToSelect.id !== activeCompany?.id) {
-                setActiveCompanyState(companyToSelect);
-                setActiveRole(companyRoles[companyToSelect.id] || null);
-                localStorage.setItem('activeCompanyId', companyToSelect.id);
-            } else if (companyToSelect && companyToSelect.id === activeCompany?.id) {
-                // This handles the case where companies are loaded, but role isn't set yet
-                const currentRole = companyRoles[companyToSelect.id];
-                if (activeRole !== currentRole) {
-                    setActiveRole(currentRole || null);
+        const selectActiveCompany = () => {
+            if (companies.length > 0) {
+                const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
+                const companyToSelect = companies.find(c => c.id === lastActiveCompanyId) || companies[0];
+                
+                if(companyToSelect && companyToSelect.id !== activeCompany?.id) {
+                    setActiveCompanyState(companyToSelect);
+                    setActiveRole(companyRoles[companyToSelect.id] || null);
+                    localStorage.setItem('activeCompanyId', companyToSelect.id);
+                } else if (companyToSelect && companyToSelect.id === activeCompany?.id) {
+                    const currentRole = companyRoles[companyToSelect.id];
+                    if (activeRole !== currentRole) {
+                        setActiveRole(currentRole || null);
+                    }
                 }
+            } else if (!loading && user) {
+                setNeedsCompanySetup(true);
+            } else {
+                setActiveCompanyState(null);
+                setActiveRole(null);
             }
-        } else if (!loading && user) {
-            // If done loading, there's a user, but no companies, they need setup
-            setNeedsCompanySetup(true);
-        } else {
-            setActiveCompanyState(null);
-            setActiveRole(null);
-        }
+        };
+        
+        selectActiveCompany();
+
+        // Fetch subscription for the active company
+        const fetchSubscription = async () => {
+            if (!user || !activeCompany) {
+                setSubscription(null);
+                return;
+            }
+            try {
+                const subscriptionsRef = collection(db, `customers/${user.uid}/subscriptions`);
+                const q = query(subscriptionsRef, where('status', 'in', ['trialing', 'active']), limit(1));
+                const subscriptionSnap = await getDocs(q);
+
+                if (!subscriptionSnap.empty) {
+                    const subData = subscriptionSnap.docs[0].data();
+                    setSubscription({
+                        status: subData.status,
+                        productId: subData.product.id,
+                        priceId: subData.price.id,
+                        current_period_end: subData.current_period_end,
+                    });
+                } else {
+                    setSubscription(null);
+                }
+            } catch (error) {
+                console.error("Error fetching subscription:", error);
+                setSubscription(null);
+            }
+        };
+
+        fetchSubscription();
+
     }, [companies, loading, activeCompany?.id, needsCompanySetup, user, companyRoles, activeRole]);
 
     const setActiveCompany = useCallback((companyId: string) => {
@@ -194,12 +237,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 const invitationsSnapshot = await getDocs(invitationsQuery);
                 
                 if (!invitationsSnapshot.empty) {
-                    // --- User was invited ---
                     const invitationDoc = invitationsSnapshot.docs[0];
                     const invitationData = invitationDoc.data();
                     const { companyId, role } = invitationData;
                     
-                    // 1. Add company and role to user's document
                     transaction.set(userRef, {
                         uid: newUser.uid,
                         email: newUser.email,
@@ -210,22 +251,18 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                         stripeId: null,
                     });
 
-                    // 2. Mark invitation as accepted
                     transaction.update(invitationDoc.ref, { status: "accepted", acceptedAt: serverTimestamp(), acceptedByUid: newUser.uid });
 
                 } else {
-                    // --- New user creating their own company ---
                     const newCompanyRef = doc(collection(db, 'companies'));
                     const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
 
-                    // 1. Create company info
                     transaction.set(companyInfoRef, {
                         name: companyName,
                         ownerUid: newUser.uid,
                         createdAt: serverTimestamp(),
                     });
 
-                    // 2. Create user document with company role
                     transaction.set(userRef, {
                         uid: newUser.uid,
                         email: newUser.email,
@@ -267,8 +304,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 await batch.commit();
                 console.log(`Successfully deleted all documents from ${collectionName}.`);
             }
-             // Reload to reflect changes across the app
-            window.location.reload();
+             window.location.reload();
             return { error: null };
         } catch (error: any) {
              console.error("Error resetting company data:", error);
@@ -305,7 +341,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             const companyInfoRef = doc(db, `companies/${activeCompany.id}/info`, 'data');
             await updateDoc(companyInfoRef, data);
             
-            // Update local state to reflect changes immediately
             const updatedCompany = { ...activeCompany, ...data };
             setActiveCompanyState(updatedCompany);
             setCompanies(prev => prev.map(c => c.id === activeCompany.id ? updatedCompany : c));
@@ -318,7 +353,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [activeCompany]);
 
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, subscription, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, loading }}>
             {children}
         </CompanyContext.Provider>
     );
@@ -331,6 +366,3 @@ export const useCompany = () => {
     }
     return context;
 };
-
-    
-    
