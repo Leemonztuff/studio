@@ -6,7 +6,6 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot, arrayUnion, deleteField } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
-import Stripe from 'stripe';
 
 // Simple interface for company data
 export interface Company {
@@ -55,14 +54,13 @@ interface CompanyContextType {
     updateMemberRole: (memberId: string, newRole: UserRole) => Promise<{error?: any}>;
     removeMember: (memberId: string) => Promise<{error?: any}>;
     loading: boolean;
+    createStripeCustomer: () => Promise<string | null>;
 }
 
 const CompanyContext = createContext<CompanyContextType | undefined>(undefined);
 
-const stripe = new Stripe(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY!);
-
 export const CompanyProvider = ({ children }: { children: ReactNode }) => {
-    const { user } = useAuth();
+    const { user, signUpWithEmail } = useAuth();
     const [companies, setCompanies] = useState<Company[]>([]);
     const [companyRoles, setCompanyRoles] = useState<Record<string, UserRole>>({});
     const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
@@ -206,11 +204,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', user.uid);
                 
-                const customer = await stripe.customers.create({
-                    email: user.email!,
-                    name: user.displayName || undefined,
-                });
-                
                 const companiesCollectionRef = collection(db, 'companies');
                 const newCompanyRef = doc(companiesCollectionRef);
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
@@ -232,7 +225,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 
                  transaction.update(userRef, {
                     [`companies.${newCompanyRef.id}`]: 'admin',
-                    stripeId: customer.id,
                 });
             });
 
@@ -245,95 +237,48 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
     const setupUserAndCompany = useCallback(async (signUpData: SignUpData) => {
         try {
-            await runTransaction(db, async (transaction) => {
-                 const userQuery = query(collection(db, 'users'), where("email", "==", signUpData.email), limit(1));
-                 const existingUserSnap = await getDocs(userQuery);
+            // This transaction is complex because it involves auth and external services.
+            // We create the user first, and if that succeeds, we create the company.
+            const { user, error } = await signUpWithEmail(signUpData.name, signUpData.email, signUpData.password);
+            
+            if (error || !user) {
+                throw error || new Error("User creation failed.");
+            }
 
-                 if (!existingUserSnap.empty) {
-                     throw new Error("El email ya está registrado.");
-                 }
-
-                const userCredential = await auth.createUserWithEmailAndPassword(signUpData.email, signUpData.password);
-                const newUser = userCredential.user;
-                await updateProfile(newUser, { displayName: signUpData.name });
-                
-                const customer = await stripe.customers.create({
-                    email: newUser.email!,
-                    name: signUpData.name,
-                });
-
-                const userRef = doc(db, 'users', newUser.uid);
-                transaction.set(userRef, {
-                    uid: newUser.uid,
-                    email: newUser.email,
-                    displayName: signUpData.name,
-                    photoURL: newUser.photoURL,
-                    createdAt: serverTimestamp(),
-                    companies: {},
-                    stripeId: customer.id,
-                });
-
+            // After user is created, check for invitations or create a new company
+             await runTransaction(db, async (transaction) => {
                 const invitationsRef = collection(db, 'invitations');
                 const invQuery = query(invitationsRef, where("email", "==", signUpData.email), where("status", "==", "pending"), limit(1));
-                
                 const invQuerySnapshot = await getDocs(invQuery);
+                const userRef = doc(db, 'users', user.uid);
 
                 if (!invQuerySnapshot.empty) {
                     const invitationDoc = invQuerySnapshot.docs[0];
-                    const invitationData = invitationDoc.data();
+                    const { companyId, role } = invitationDoc.data();
                     
-                    const companyId = invitationData.companyId;
-                    const role = invitationData.role;
-
-                    const memberRef = doc(db, `companies/${companyId}/members`, newUser.uid);
+                    const memberRef = doc(db, `companies/${companyId}/members`, user.uid);
                     transaction.set(memberRef, {
-                        uid: newUser.uid,
-                        email: newUser.email,
-                        displayName: signUpData.name,
-                        photoURL: newUser.photoURL,
-                        role: role,
+                        uid: user.uid, email: user.email, displayName: user.displayName, photoURL: user.photoURL, role: role,
                     });
-
-                    transaction.update(userRef, {
-                        [`companies.${companyId}`]: role
-                    });
-
-                    transaction.update(invitationDoc.ref, {
-                        status: 'accepted',
-                        acceptedAt: serverTimestamp(),
-                        acceptedByUid: newUser.uid,
-                    });
-
+                    transaction.update(userRef, { [`companies.${companyId}`]: role });
+                    transaction.update(invitationDoc.ref, { status: 'accepted', acceptedAt: serverTimestamp(), acceptedByUid: user.uid });
                 } else {
                     const newCompanyRef = doc(collection(db, 'companies'));
                     const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
-                    const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
+                    const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, user.uid);
 
-                    transaction.set(companyInfoRef, {
-                        name: signUpData.companyName,
-                        ownerUid: newUser.uid,
-                        createdAt: serverTimestamp(),
-                    });
-
-                    transaction.set(memberRef, {
-                        uid: newUser.uid,
-                        email: newUser.email,
-                        displayName: signUpData.name,
-                        photoURL: null,
-                        role: 'admin',
-                    });
-                    
-                    transaction.update(userRef, {
-                        [`companies.${newCompanyRef.id}`]: 'admin'
-                    });
+                    transaction.set(companyInfoRef, { name: signUpData.companyName, ownerUid: user.uid, createdAt: serverTimestamp() });
+                    transaction.set(memberRef, { uid: user.uid, email: user.email, displayName: user.displayName, photoURL: user.photoURL, role: 'admin' });
+                    transaction.update(userRef, { [`companies.${newCompanyRef.id}`]: 'admin' });
                 }
             });
-             return {};
+
+            return { };
         } catch(error: any) {
             console.error("Error during user and company setup:", error);
             return { error };
         }
-    }, []);
+    }, [signUpWithEmail]);
 
     const resetCompanyData = useCallback(async () => {
         if (!activeCompany) return { error: "No active company selected" };
@@ -438,10 +383,31 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             return { error };
         }
     }, [activeCompany, isAdmin, user?.uid]);
+    
+     const createStripeCustomer = useCallback(async (): Promise<string | null> => {
+        if (!user || user.stripeId) return user?.stripeId || null;
+        
+        try {
+            const response = await fetch('/api/create-stripe-customer', {
+                method: 'POST',
+            });
+            const { customerId } = await response.json();
+
+            if (!customerId) throw new Error("Failed to create Stripe customer ID.");
+            
+            const userRef = doc(db, 'users', user.uid);
+            await updateDoc(userRef, { stripeId: customerId });
+            
+            return customerId;
+        } catch (error: any) {
+            console.error("Error creating Stripe customer:", error);
+            return null;
+        }
+    }, [user]);
 
 
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, isAdmin, subscription, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, updateMemberRole, removeMember, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, isAdmin, subscription, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, updateMemberRole, removeMember, loading, createStripeCustomer }}>
             {children}
         </CompanyContext.Provider>
     );

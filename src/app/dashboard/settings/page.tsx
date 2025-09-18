@@ -75,7 +75,7 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription, isAdmin, updateMemberRole, removeMember } = useCompany();
+  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription, isAdmin, updateMemberRole, removeMember, createStripeCustomer } = useCompany();
   const { teamMembers, loading: loadingMembers } = useTeamMembers();
   const [isResetting, setIsResetting] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -187,13 +187,15 @@ export default function SettingsPage() {
     setIsSubscribing(true);
 
     try {
-        const testPriceId = 'price_1PcvC3Rxp7Bv9A3d3vO5a0w7';
+        const testPriceId = 'price_1PcvC3Rxp7Bv9A3d3vO5a0w7'; // Replace with your actual Price ID
 
-        const userStripeId = user.stripeId; 
+        let userStripeId = user.stripeId;
         if (!userStripeId) {
-            toast({ title: "Error", description: "El ID de cliente de Stripe no fue encontrado.", variant: "destructive" });
-            setIsSubscribing(false);
-            return;
+            const newStripeId = await createStripeCustomer();
+            if (!newStripeId) {
+                throw new Error("No se pudo crear el cliente en la pasarela de pagos.");
+            }
+            userStripeId = newStripeId;
         }
 
         const { sessionId } = await createCheckoutSession({

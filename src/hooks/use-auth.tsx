@@ -15,7 +15,6 @@ import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
 import { enableIndexedDbPersistence, doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import Stripe from 'stripe';
 
 export interface User extends FirebaseUser {
   stripeId?: string;
@@ -30,8 +29,6 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const stripe = new Stripe(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY!);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -58,8 +55,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser as User);
-      setLoading(false);
+        if (firebaseUser) {
+            getDoc(doc(db, 'users', firebaseUser.uid)).then(userDoc => {
+                if (userDoc.exists()) {
+                    setUser({ ...firebaseUser, ...userDoc.data() } as User);
+                } else {
+                    setUser(firebaseUser as User);
+                }
+                 setLoading(false);
+            })
+        } else {
+            setUser(null);
+            setLoading(false);
+        }
     });
 
     return () => unsubscribe();
@@ -86,11 +94,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const firebaseUser = userCredential.user;
         
         await updateProfile(firebaseUser, { displayName: name });
-
-        const customer = await stripe.customers.create({
-            email: firebaseUser.email!,
-            name: name,
-        });
         
         const userRef = doc(db, 'users', firebaseUser.uid);
         await setDoc(userRef, {
@@ -100,10 +103,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             photoURL: firebaseUser.photoURL,
             createdAt: serverTimestamp(),
             companies: {},
-            stripeId: customer.id,
+            stripeId: null, // Stripe ID is not created on sign up
         });
 
-        const updatedUser = { ...firebaseUser, displayName: name, stripeId: customer.id } as User;
+        const updatedUser = { ...firebaseUser, displayName: name, stripeId: undefined } as User;
         
         setUser(updatedUser);
         return { user: updatedUser, error: null };
