@@ -3,32 +3,67 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Users can read their own data and update their company list.
-    // New users can create their own user document.
-    match /users/{userId} {
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null;
-    }
-    
-    // Invitations can be read and written by authenticated users.
-    // TODO: Add more specific rules for security.
-    match /invitations/{invitationId} {
-        allow read, write: if request.auth != null;
+    function isUserAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
     }
 
-    // Rules for company-specific data
-    match /companies/{companyId}/{document=**} {
-      allow read, write: if request.auth != null && exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
+    function isTheUser(userId) {
+      return isUserAuthenticated() && request.auth.uid == userId;
     }
     
-    // Allow users to create a company, but only if they are creating the 'members' subcollection
-    // for themselves as an admin. This is a secure way to allow initial company setup.
-    match /companies/{companyId}/info/data {
-       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+    function isMember(companyId) {
+      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
     
-    match /companies/{companyId}/members/{userId} {
-        allow create: if request.auth != null && request.auth.uid == userId && request.resource.data.role == 'admin';
+    function isAdmin(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // User profile can be created by any authenticated user for themselves,
+    // and can be read or updated only by the user themselves.
+    match /users/{userId} {
+      allow read, update: if isTheUser(userId);
+      allow create: if isTheUser(userId);
+    }
+
+    // Invitations can be read/written by any authenticated user.
+    // More specific rules could be added (e.g., only admins of a company can create invites).
+    match /invitations/{invitationId} {
+        allow read, write: if isUserAuthenticated();
+    }
+    
+    // SaaS product definitions and customer subscriptions.
+    // Typically these are managed by backend processes, so client access is read-only.
+    match /products/{productId} {
+      allow read: if isUserAuthenticated();
+    }
+    match /customers/{userId}/{allChildren=**} {
+      allow read: if isTheUser(userId);
+    }
+    
+    match /companies/{companyId} {
+      // Allow creation of a company document and its initial 'info' and 'members' docs.
+      // This is a critical rule for the sign-up flow.
+      allow create: if isUserAuthenticated() &&
+                       request.resource.data.ownerUid == request.auth.uid;
+
+      // Rules for all subcollections within a company.
+      // Access is granted if the user is a member of that company.
+      match /{document=**} {
+        allow read, write, delete: if isMember(companyId);
+      }
+      
+      // Overriding for specific subcollections if needed
+      match /info/data {
+         allow read: if isMember(companyId);
+         allow create, update: if isAdmin(companyId);
+      }
+
+      match /members/{memberId} {
+        allow read: if isMember(companyId);
+        allow create, update, delete: if isAdmin(companyId);
+      }
+
     }
   }
 }

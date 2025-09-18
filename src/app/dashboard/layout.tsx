@@ -1,21 +1,23 @@
 
+
 'use client';
 import type { ReactNode } from "react";
 import React from 'react';
 import { useCompany, CompanyProvider } from "@/hooks/use-company";
-import { Briefcase, Building, Loader2, ShieldX } from "lucide-react";
+import { Briefcase, Building, Loader2, ShieldX, LogOut } from "lucide-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/app-sidebar";
 import AppHeader from "@/components/app-header";
-import { useNotifications } from "@/hooks/use-notifications.tsx";
+import { useNotifications } from "@/hooks/use-notifications";
+import { useAuth } from "@/hooks/use-auth";
 
 const companySetupSchema = z.object({
   companyName: z.string().min(3, { message: "El nombre de la empresa es requerido." }),
@@ -24,6 +26,7 @@ type CompanySetupValues = z.infer<typeof companySetupSchema>;
 
 function CompanySetupForm() {
     const { createCompanyForUser } = useCompany();
+    const { signOut } = useAuth();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const { toast } = useToast();
 
@@ -38,7 +41,7 @@ function CompanySetupForm() {
         if (error) {
             toast({
                 title: "Error al crear la empresa",
-                description: "Hubo un problema al guardar los datos. Intenta de nuevo.",
+                description: "Hubo un problema al guardar los datos. Revisa los permisos de la base de datos o intenta de nuevo.",
                 variant: "destructive",
             });
             setIsSubmitting(false);
@@ -80,6 +83,15 @@ function CompanySetupForm() {
                         </form>
                     </Form>
                 </CardContent>
+                 <CardFooter className="flex-col gap-4 border-t px-6 py-4">
+                    <p className="text-xs text-center text-muted-foreground">
+                        Si te uniste a una empresa existente y ves esta pantalla, puede que tu invitación aún no se haya procesado. Intenta cerrar sesión y volver a ingresar.
+                    </p>
+                    <Button variant="outline" className="w-full" onClick={signOut}>
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Cerrar Sesión
+                    </Button>
+                </CardFooter>
             </Card>
         </div>
     )
