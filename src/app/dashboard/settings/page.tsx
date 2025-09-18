@@ -65,7 +65,7 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription } = useCompany();
+  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription, isAdmin } = useCompany();
   const { teamMembers, loading: loadingMembers } = useTeamMembers();
   const [isResetting, setIsResetting] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -206,8 +206,6 @@ export default function SettingsPage() {
     return <Badge variant={variant} className="capitalize">{role}</Badge>
   }
   
-  const isAdmin = activeRole === 'admin';
-
   const renderProfileContent = () => {
     if (isAdmin) {
       return (

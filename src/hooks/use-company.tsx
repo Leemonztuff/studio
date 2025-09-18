@@ -43,6 +43,7 @@ interface CompanyContextType {
     companies: Company[];
     activeCompany: Company | null;
     activeRole: UserRole | null;
+    isAdmin: boolean;
     subscription: Subscription | null;
     needsCompanySetup: boolean;
     setActiveCompany: (companyId: string) => void;
@@ -57,7 +58,7 @@ interface CompanyContextType {
 const CompanyContext = createContext<CompanyContextType | undefined>(undefined);
 
 export const CompanyProvider = ({ children }: { children: ReactNode }) => {
-    const { user, signUpWithEmail } = useAuth();
+    const { user } = useAuth();
     const [companies, setCompanies] = useState<Company[]>([]);
     const [companyRoles, setCompanyRoles] = useState<Record<string, UserRole>>({});
     const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
@@ -65,6 +66,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const [subscription, setSubscription] = useState<Subscription | null>(null);
     const [needsCompanySetup, setNeedsCompanySetup] = useState(false);
     const [loading, setLoading] = useState(true);
+    
+    const isAdmin = activeRole === 'admin';
 
     const getCollection = useCallback((collectionName: string) => {
         if (!activeCompany) throw new Error("No active company found");
@@ -244,29 +247,23 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [user]);
 
     const setupUserAndCompany = useCallback(async (signUpData: SignUpData) => {
+        if (!auth.currentUser) {
+            await createUserWithEmailAndPassword(auth, signUpData.email, signUpData.password);
+        }
+        const newUser = auth.currentUser;
+        if (!newUser) {
+            throw new Error("User authentication failed.");
+        }
+        await updateProfile(newUser, { displayName: signUpData.name });
+
         try {
-            const { user: newUser, error: signUpError } = await signUpWithEmail(
-                signUpData.name,
-                signUpData.email,
-                signUpData.password
-            );
-
-            if (signUpError || !newUser) {
-                throw signUpError || new Error("User creation failed.");
-            }
-
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', newUser.uid);
-                const userSnap = await transaction.get(userRef);
-                if (!userSnap.exists()) {
-                    throw new Error("User document does not exist, something went wrong during sign up.");
-                }
-
+                
                 // Check for pending invitations for this email
                 const invitationsRef = collection(db, 'invitations');
                 const invQuery = query(invitationsRef, where("email", "==", signUpData.email), where("status", "==", "pending"), limit(1));
                 
-                // Firestore transactions require all reads to be done before any writes.
                 const invQuerySnapshot = await getDocs(invQuery);
 
                 if (!invQuerySnapshot.empty) {
@@ -329,7 +326,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             console.error("Error during user and company setup:", error);
             return { error };
         }
-    }, [signUpWithEmail]);
+    }, []);
 
     const resetCompanyData = useCallback(async () => {
         if (!activeCompany) return { error: "No active company selected" };
@@ -404,7 +401,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [activeCompany]);
 
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, subscription, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, isAdmin, subscription, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, loading }}>
             {children}
         </CompanyContext.Provider>
     );
