@@ -39,11 +39,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { InviteMemberForm, InviteMemberFormValues } from "./invite-member-form";
+import { useTeamMembers } from "@/hooks/use-team-members";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 
 
 export default function SettingsPage() {
   const { activeCompany, resetCompanyData, inviteMember } = useCompany();
-  const { user } = useAuth();
+  const { teamMembers, loading: loadingMembers } = useTeamMembers();
   const [isResetting, setIsResetting] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const { toast } = useToast();
@@ -82,13 +85,15 @@ export default function SettingsPage() {
         setIsInviteDialogOpen(false);
     }
   }
-
-  // Placeholder data for team members
-  const teamMembers = user ? [{
-    name: user.displayName,
-    email: user.email,
-    role: "Admin" // For now, we assume the current user is the admin
-  }] : [];
+  
+  const getRoleBadge = (role: string) => {
+    const lowerCaseRole = role.toLowerCase();
+    let variant: "default" | "secondary" | "outline" = "secondary";
+    if (lowerCaseRole === 'admin') variant = 'default';
+    if (lowerCaseRole === 'operator') variant = 'outline';
+    
+    return <Badge variant={variant} className="capitalize">{role}</Badge>
+  }
 
   return (
     <>
@@ -152,20 +157,29 @@ export default function SettingsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {teamMembers.map((member, index) => (
-                  <TableRow key={index}>
-                    <TableCell className="font-medium">{member.name}</TableCell>
-                    <TableCell>{member.email}</TableCell>
-                    <TableCell>
-                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-primary/20 text-primary-foreground">
-                            {member.role}
-                        </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" disabled>Editar</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {loadingMembers ? (
+                    Array.from({length: 2}).map((_, i) => (
+                        <TableRow key={i}>
+                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-20" /></TableCell>
+                            <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                        </TableRow>
+                    ))
+                ) : (
+                    teamMembers.map((member) => (
+                    <TableRow key={member.uid}>
+                        <TableCell className="font-medium">{member.displayName}</TableCell>
+                        <TableCell>{member.email}</TableCell>
+                        <TableCell>
+                           {getRoleBadge(member.role)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" disabled>Editar</Button>
+                        </TableCell>
+                    </TableRow>
+                    ))
+                )}
               </TableBody>
             </Table>
           </CardContent>
