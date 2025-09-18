@@ -150,7 +150,7 @@ La integración con AFIP es compleja y sensible. La mejor estrategia es delegar 
 
 - **Estrategia:** Usar el SDK oficial de MercadoPago y separar la lógica de frontend y backend.
 - **Implementación:**
-  1.  **Cloud Function (backend):** Crear una función `crearPreferenciaDePago` que recibe los datos de la venta/presupuesto. Esta función se comunica de forma segura con la API de MercadoPago usando las credenciales privadas y crea una preferencia de pago. Devuelve un `preferenceId`.
+  1.  **Cloud Function (backend):** Crear una función `https` llamada `crearPreferenciaDePago` que recibe los datos de la venta/presupuesto. Esta función se comunica de forma segura con la API de MercadoPago usando las credenciales privadas y crea una preferencia de pago. Devuelve un `preferenceId`.
   2.  **Frontend:** El cliente recibe el `preferenceId` y usa el SDK de frontend de MercadoPago para renderizar el botón de pago.
   3.  **Webhook (backend):** Configurar un endpoint (otra Cloud Function) que actúe como webhook para recibir notificaciones de MercadoPago sobre el estado del pago (`aprobado`, `rechazado`). Cuando el pago es aprobado, se actualiza el estado de la venta en Firestore y se registra el ingreso en la caja.
 
