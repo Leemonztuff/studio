@@ -4,13 +4,13 @@
 import { Box, SlidersHorizontal } from "lucide-react";
 import { format } from "date-fns";
 import { useInventoryAdjustments, InventoryAdjustment } from "@/hooks/use-inventory-adjustments";
-import { InventoryAdjustmentForm, InventoryAdjustmentFormValues } from "./inventory-adjustment-form";
+import { InventoryAdjustmentForm } from "./inventory-adjustment-form";
 import { DashboardPage } from "@/components/dashboard-page";
 
 export default function InventoryAdjustmentsPage() {
   const { adjustments, loading, error, createAdjustment } = useInventoryAdjustments();
 
-  const handleFormSubmit = async (values: InventoryAdjustmentFormValues) => {
+  const handleFormSubmit = async (values: any) => {
     await createAdjustment(values);
     return true; // Indicate success for DashboardPage to close dialog
   };
