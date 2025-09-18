@@ -4,8 +4,9 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot, arrayUnion } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 
 // Simple interface for company data
 export interface Company {
@@ -18,6 +19,14 @@ export interface Company {
     iibb?: string; // Ingresos Brutos
     activityStartDate?: string;
 }
+
+export interface SignUpData {
+    name: string;
+    email: string;
+    password: string;
+    companyName: string;
+}
+
 
 export interface Subscription {
     status: 'active' | 'trialing' | 'past_due' | 'canceled';
@@ -38,7 +47,7 @@ interface CompanyContextType {
     needsCompanySetup: boolean;
     setActiveCompany: (companyId: string) => void;
     createCompanyForUser: (companyName: string) => Promise<{error: any}>;
-    setupUserAndCompany: (user: User, companyName: string) => Promise<{error?: any}>;
+    setupUserAndCompany: (signUpData: SignUpData) => Promise<{error?: any}>;
     resetCompanyData: () => Promise<{error: any}>;
     inviteMember: (email: string, role: string) => Promise<{error?: any}>;
     updateCompanyInfo: (data: CompanyUpdateInput) => Promise<{error?: any}>;
@@ -48,7 +57,7 @@ interface CompanyContextType {
 const CompanyContext = createContext<CompanyContextType | undefined>(undefined);
 
 export const CompanyProvider = ({ children }: { children: ReactNode }) => {
-    const { user } = useAuth();
+    const { user, signUpWithEmail } = useAuth();
     const [companies, setCompanies] = useState<Company[]>([]);
     const [companyRoles, setCompanyRoles] = useState<Record<string, UserRole>>({});
     const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
@@ -81,13 +90,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         const unsubscribe = onSnapshot(userRef, async (userSnap) => {
              // It might take a moment for the user doc to be created after signup.
             if (!userSnap.exists()) {
-                // This can happen briefly during signup. We let the setupUserAndCompany handle it.
-                // We'll also check if the user has NO companies, which implies they are new.
-                const hasNoCompanies = !userSnap.data()?.companies || Object.keys(userSnap.data()?.companies).length === 0;
-                if(hasNoCompanies){
-                    setNeedsCompanySetup(true);
-                    setLoading(false);
-                }
+                setNeedsCompanySetup(true);
+                setLoading(false);
                 return;
             }
 
@@ -235,8 +239,20 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
     }, [user]);
 
-    const setupUserAndCompany = useCallback(async (newUser: User, companyName: string) => {
+    const setupUserAndCompany = useCallback(async (signUpData: SignUpData) => {
         try {
+            // First, create the user in Firebase Auth and their user document in Firestore
+            const { user: newUser, error: signUpError } = await signUpWithEmail(
+                signUpData.name,
+                signUpData.email,
+                signUpData.password
+            );
+
+            if (signUpError || !newUser) {
+                throw signUpError || new Error("User creation failed.");
+            }
+
+            // Now, run a transaction to handle company creation or joining an invitation
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', newUser.uid);
                 
@@ -275,7 +291,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
 
                     transaction.set(companyInfoRef, {
-                        name: companyName,
+                        name: signUpData.companyName,
                         ownerUid: newUser.uid,
                         createdAt: serverTimestamp(),
                     });
@@ -298,7 +314,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             console.error("Error during user and company setup:", error);
             return { error };
         }
-    }, []);
+    }, [signUpWithEmail]);
 
     const resetCompanyData = useCallback(async () => {
         if (!activeCompany) return { error: "No active company selected" };

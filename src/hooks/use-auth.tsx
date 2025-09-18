@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
@@ -83,7 +84,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         
         await updateProfile(firebaseUser, { displayName: name });
         
-        // **CRITICAL FIX**: Create the user document immediately after authentication
+        // **CRITICAL:** Create the user document immediately after authentication
         const userRef = doc(db, 'users', firebaseUser.uid);
         await setDoc(userRef, {
             uid: firebaseUser.uid,
@@ -91,7 +92,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             displayName: name,
             photoURL: firebaseUser.photoURL,
             createdAt: serverTimestamp(),
-            companies: {}, // Initialize with an empty map
+            companies: {}, // Initialize with an empty map for roles
         });
 
         const updatedUser = { ...firebaseUser, displayName: name } as User;

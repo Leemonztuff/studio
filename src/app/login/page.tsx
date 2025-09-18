@@ -44,7 +44,7 @@ type SignUpValues = z.infer<typeof signUpSchema>;
 
 
 export default function LoginPage() {
-  const { signInWithEmail, signUpWithEmail, loading: authLoading } = useAuth();
+  const { signInWithEmail, loading: authLoading } = useAuth();
   const { setupUserAndCompany } = useCompany();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -75,32 +75,21 @@ export default function LoginPage() {
 
   const handleSignUp = async (values: SignUpValues) => {
     setIsSubmitting(true);
-    const { user, error } = await signUpWithEmail(values.name, values.email, values.password);
+    const { error } = await setupUserAndCompany(values);
     
-    if (error || !user) {
+    if (error) {
         toast({
             title: "Error en el registro",
-            description: "Este email ya podría estar en uso o la contraseña es muy débil.",
+            description: "Este email ya podría estar en uso o la contraseña es muy débil. Intenta de nuevo.",
             variant: "destructive",
         });
         setIsSubmitting(false);
     } else {
-        // Now that the user is created and their user document exists, set up their company.
-        const { error: companyError } = await setupUserAndCompany(user, values.companyName);
-        if (companyError) {
-             toast({
-                title: "Error al crear la empresa",
-                description: "No se pudo configurar tu empresa. Por favor, contacta a soporte.",
-                variant: "destructive",
-            });
-             setIsSubmitting(false);
-        } else {
-            // On success, AuthProvider will redirect to dashboard
-             toast({
-                title: "¡Registro Exitoso!",
-                description: "Ahora serás redirigido al dashboard.",
-            });
-        }
+        // On success, AuthProvider will redirect to dashboard
+         toast({
+            title: "¡Registro Exitoso!",
+            description: "Ahora serás redirigido al dashboard.",
+        });
     }
   };
 
@@ -247,7 +236,7 @@ export default function LoginPage() {
       </div>
       <div className="hidden bg-muted lg:block">
         <div className="flex flex-col items-center justify-center h-full w-full bg-primary/10 text-primary-foreground" style={{backgroundColor: 'hsl(var(--primary))'}}>
-            <Image src="/briefcase.svg" alt="Logo de PymeWise" width={96} height={96} />
+            <Image src="/briefcase.svg" alt="Logo de PymeWise" width={96} height={96} data-ai-hint="logo briefcase" />
             <h1 className="text-5xl font-bold font-headline mt-4">PymeWise</h1>
             <p className="mt-2 text-lg text-primary-foreground/80">Gestión empresarial inteligente</p>
         </div>
