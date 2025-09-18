@@ -3,11 +3,10 @@
 import { useSearchParams, useParams } from 'next/navigation';
 import { PublicInventoryCountForm } from "./inventory-count-form";
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import jwt from 'jsonwebtoken';
+import { verifyWarehouseCountToken } from '@/app/dashboard/logistics/warehouses/actions';
 
-const JWT_SECRET = process.env.NEXT_PUBLIC_JWT_SECRET || 'your-default-secret';
 
 export default function PublicInventoryCountPage() {
   const params = useParams();
@@ -24,20 +23,26 @@ export default function PublicInventoryCountPage() {
         setIsTokenValid(false);
         return;
     }
-    try {
-        jwt.verify(token, JWT_SECRET);
-        // Optional: check claims inside the token if you added them
-        setIsTokenValid(true);
-    } catch (error) {
-        console.error("Token validation failed:", error);
-        setIsTokenValid(false);
-    } finally {
+    
+    const checkToken = async () => {
+        const result = await verifyWarehouseCountToken(token);
+        setIsTokenValid(result.success);
         setIsLoading(false);
     }
+
+    checkToken();
+
   }, [token]);
 
   if (isLoading) {
-      return null;
+      return (
+         <div className="container mx-auto p-4 sm:p-6 lg:p-8 flex justify-center items-center h-screen">
+            <div className="flex items-center gap-2">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <p>Verificando acceso...</p>
+            </div>
+        </div>
+      );
   }
 
   if (!isTokenValid) {
