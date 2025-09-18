@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import Image from "next/image";
@@ -14,8 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Briefcase, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompany } from "@/hooks/use-company";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -26,10 +23,9 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 
-
 const loginSchema = z.object({
   email: z.string().email({ message: "Debe ser un email válido." }),
-  password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
+  password: z.string().min(6, { message: "La contraseña es requerida." }),
 });
 
 const signUpSchema = z.object({
@@ -42,21 +38,14 @@ const signUpSchema = z.object({
 type LoginValues = z.infer<typeof loginSchema>;
 type SignUpValues = z.infer<typeof signUpSchema>;
 
-
-export default function LoginPage() {
-  const { signInWithEmail, loading: authLoading } = useAuth();
-  const { setupUserAndCompany } = useCompany();
+function LoginForm({ onSwitch }: { onSwitch: () => void }) {
+  const { signInWithEmail } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const loginForm = useForm<LoginValues>({
+  const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
-  });
-
-  const signUpForm = useForm<SignUpValues>({
-    resolver: zodResolver(signUpSchema),
-    defaultValues: { name: "", companyName: "", email: "", password: "" },
   });
 
   const handleLogin = async (values: LoginValues) => {
@@ -70,8 +59,62 @@ export default function LoginPage() {
       });
        setIsSubmitting(false);
     }
-    // On success, the AuthProvider will handle the redirect.
   };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleLogin)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input placeholder="tu@email.com" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Contraseña</FormLabel>
+              <FormControl>
+                <Input type="password" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button type="submit" disabled={isSubmitting} className="w-full">
+           {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isSubmitting ? 'Ingresando...' : 'Iniciar Sesión'}
+        </Button>
+        <div className="mt-4 text-center text-sm">
+          ¿No tienes una cuenta?{" "}
+          <Button variant="link" type="button" onClick={onSwitch} className="p-0 h-auto">
+            Regístrate
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
+
+
+function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
+  const { setupUserAndCompany } = useCompany();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
+
+   const form = useForm<SignUpValues>({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: { name: "", companyName: "", email: "", password: "" },
+  });
 
   const handleSignUp = async (values: SignUpValues) => {
     setIsSubmitting(true);
@@ -85,13 +128,87 @@ export default function LoginPage() {
         });
         setIsSubmitting(false);
     } else {
-        // On success, AuthProvider will redirect to dashboard
          toast({
             title: "¡Registro Exitoso!",
             description: "Ahora serás redirigido al dashboard.",
         });
     }
   };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleSignUp)} className="grid gap-4">
+        <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Nombre Completo</FormLabel>
+                <FormControl>
+                <Input placeholder="Juan Pérez" {...field} />
+                </FormControl>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+        <FormField
+            control={form.control}
+            name="companyName"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Nombre de tu Empresa</FormLabel>
+                <FormControl>
+                <Input placeholder="Mi Pyme S.A." {...field} />
+                </FormControl>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+        <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Email</FormLabel>
+                <FormControl>
+                <Input placeholder="tu@email.com" {...field} />
+                </FormControl>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+        <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Contraseña</FormLabel>
+                <FormControl>
+                <Input type="password" {...field} />
+                </FormControl>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+        <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Creando cuenta...' : 'Registrarse'}
+        </Button>
+        <div className="mt-4 text-center text-sm">
+            ¿Ya tienes una cuenta?{" "}
+            <Button variant="link" type="button" onClick={onSwitch} className="p-0 h-auto">
+                Inicia Sesión
+            </Button>
+        </div>
+      </form>
+    </Form>
+  )
+}
+
+
+export default function LoginPage() {
+  const { loading: authLoading } = useAuth();
+  const [showLogin, setShowLogin] = useState(true);
 
   if (authLoading) {
     return (
@@ -107,135 +224,18 @@ export default function LoginPage() {
   return (
     <div className="w-full lg:grid lg:min-h-screen lg:grid-cols-2 xl:min-h-screen">
       <div className="flex items-center justify-center py-12 px-4">
-        <Tabs defaultValue="login" className="w-full max-w-sm">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
-            <TabsTrigger value="register">Registrarse</TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="login">
-            <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">Bienvenido de Vuelta</CardTitle>
-                <CardDescription>
-                  Ingresa tus credenciales para acceder a tu panel.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Form {...loginForm}>
-                  <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
-                    <FormField
-                      control={loginForm.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Email</FormLabel>
-                          <FormControl>
-                            <Input placeholder="tu@email.com" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={loginForm.control}
-                      name="password"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Contraseña</FormLabel>
-                          <FormControl>
-                            <Input type="password" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button type="submit" disabled={isSubmitting} className="w-full">
-                       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      {isSubmitting ? 'Ingresando...' : 'Iniciar Sesión'}
-                    </Button>
-                  </form>
-                </Form>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="register">
-            <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">Crear una Cuenta</CardTitle>
-                <CardDescription>
-                  Completa el formulario para empezar a gestionar tu pyme.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Form {...signUpForm}>
-                  <form onSubmit={signUpForm.handleSubmit(handleSignUp)} className="space-y-4">
-                    <FormField
-                      control={signUpForm.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Nombre Completo</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Juan Pérez" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                     <FormField
-                      control={signUpForm.control}
-                      name="companyName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Nombre de tu Empresa</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Mi Pyme S.A." {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={signUpForm.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Email</FormLabel>
-                          <FormControl>
-                            <Input placeholder="tu@email.com" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={signUpForm.control}
-                      name="password"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Contraseña</FormLabel>
-                          <FormControl>
-                            <Input type="password" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button type="submit" disabled={isSubmitting} className="w-full">
-                      {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      {isSubmitting ? 'Creando cuenta...' : 'Registrarse'}
-                    </Button>
-                  </form>
-                </Form>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+        <div className="mx-auto grid w-[350px] gap-6">
+          <div className="grid gap-2 text-center">
+            <h1 className="text-3xl font-bold font-headline">{showLogin ? "Bienvenido de Vuelta" : "Crear una Cuenta"}</h1>
+            <p className="text-balance text-muted-foreground">
+              {showLogin ? "Ingresa tus credenciales para acceder a tu panel." : "Completa el formulario para empezar a gestionar tu pyme."}
+            </p>
+          </div>
+          {showLogin ? <LoginForm onSwitch={() => setShowLogin(false)} /> : <SignUpForm onSwitch={() => setShowLogin(true)} />}
+        </div>
       </div>
       <div className="hidden bg-muted lg:block">
-        <div className="flex flex-col items-center justify-center h-full w-full bg-primary/10 text-primary-foreground" style={{backgroundColor: 'hsl(var(--primary))'}}>
+        <div className="flex flex-col items-center justify-center h-full w-full bg-primary text-primary-foreground">
             <Image src="/briefcase.svg" alt="Logo de PymeWise" width={96} height={96} data-ai-hint="logo briefcase" />
             <h1 className="text-5xl font-bold font-headline mt-4">PymeWise</h1>
             <p className="mt-2 text-lg text-primary-foreground/80">Gestión empresarial inteligente</p>
