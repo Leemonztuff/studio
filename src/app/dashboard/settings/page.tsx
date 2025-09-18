@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { UserPlus, Building, KeyRound, AlertTriangle, Loader2, CreditCard } from "lucide-react";
+import { UserPlus, Building, KeyRound, AlertTriangle, Loader2, CreditCard, MoreHorizontal, Trash2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -32,8 +32,18 @@ import {
     DialogDescription,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog"
-import { useCompany, CompanyUpdateInput } from "@/hooks/use-company";
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
+} from "@/components/ui/dropdown-menu";
+import { useCompany, CompanyUpdateInput, UserRole } from "@/hooks/use-company";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -41,7 +51,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useToast } from "@/hooks/use-toast";
 import { InviteMemberForm, InviteMemberFormValues } from "./invite-member-form";
-import { useTeamMembers } from "@/hooks/use-team-members";
+import { useTeamMembers, TeamMember } from "@/hooks/use-team-members";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { createCheckoutSession } from "@/ai/flows/create-checkout-session";
@@ -65,7 +75,7 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription, isAdmin } = useCompany();
+  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription, isAdmin, updateMemberRole, removeMember } = useCompany();
   const { teamMembers, loading: loadingMembers } = useTeamMembers();
   const [isResetting, setIsResetting] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -154,17 +164,31 @@ export default function SettingsPage() {
     setIsSavingProfile(false);
   }
 
+  const handleUpdateRole = async (memberId: string, newRole: UserRole) => {
+    const { error } = await updateMemberRole(memberId, newRole);
+    if (error) {
+      toast({ title: "Error", description: "No se pudo cambiar el rol del miembro.", variant: "destructive" });
+    } else {
+      toast({ title: "Rol Actualizado", description: "El rol del miembro ha sido modificado." });
+    }
+  };
+
+  const handleRemoveMember = async (member: TeamMember) => {
+    const { error } = await removeMember(member.uid);
+    if (error) {
+      toast({ title: "Error", description: error, variant: "destructive" });
+    } else {
+      toast({ title: "Miembro Eliminado", description: `${member.displayName} ha sido eliminado de la empresa.` });
+    }
+  };
+
   const handleManageSubscription = async () => {
     if (!user || !activeCompany) return;
     setIsSubscribing(true);
 
     try {
-        // TODO: Replace with dynamic price ID based on selected plan
         const testPriceId = 'price_1PcvC3Rxp7Bv9A3d3vO5a0w7';
 
-        // Assume user.stripeId is available on the user object.
-        // In a real app, this would be created when the user signs up.
-        // For now, we need a way to get or create it. Let's assume it exists for this flow.
         const userStripeId = user.stripeId; 
         if (!userStripeId) {
             toast({ title: "Error", description: "El ID de cliente de Stripe no fue encontrado.", variant: "destructive" });
@@ -205,6 +229,8 @@ export default function SettingsPage() {
     
     return <Badge variant={variant} className="capitalize">{role}</Badge>
   }
+
+  const availableRoles: UserRole[] = ["admin", "salesperson", "operator", "accountant"];
   
   const renderProfileContent = () => {
     if (isAdmin) {
@@ -321,7 +347,6 @@ export default function SettingsPage() {
       );
     }
 
-    // Read-only view for non-admins
     return (
       <CardContent className="space-y-4">
         <div>
@@ -426,8 +451,8 @@ export default function SettingsPage() {
                         <TableHead>Nombre</TableHead>
                         <TableHead>Email</TableHead>
                         <TableHead>Rol</TableHead>
-                        <TableHead>
-                        <span className="sr-only">Acciones</span>
+                        <TableHead className="text-right">
+                          <span className="sr-only">Acciones</span>
                         </TableHead>
                     </TableRow>
                     </TableHeader>
@@ -450,7 +475,57 @@ export default function SettingsPage() {
                                 {getRoleBadge(member.role)}
                             </TableCell>
                             <TableCell className="text-right">
-                                <Button variant="ghost" size="sm" disabled>Editar</Button>
+                                {user?.uid !== member.uid && (
+                                   <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button size="icon" variant="ghost">
+                                        <MoreHorizontal className="h-4 w-4" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent>
+                                        <DropdownMenuSub>
+                                            <DropdownMenuSubTrigger>Cambiar Rol</DropdownMenuSubTrigger>
+                                            <DropdownMenuPortal>
+                                                <DropdownMenuSubContent>
+                                                {availableRoles.map((role) => (
+                                                    <DropdownMenuItem
+                                                    key={role}
+                                                    disabled={role === member.role}
+                                                    onClick={() => handleUpdateRole(member.uid, role)}
+                                                    className="capitalize"
+                                                    >
+                                                    {role}
+                                                    </DropdownMenuItem>
+                                                ))}
+                                                </DropdownMenuSubContent>
+                                            </DropdownMenuPortal>
+                                        </DropdownMenuSub>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                 <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
+                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                    Eliminar
+                                                </DropdownMenuItem>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Esta acción es irreversible. Se revocará el acceso de {member.displayName} a esta empresa.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleRemoveMember(member)} className="bg-destructive hover:bg-destructive/90">
+                                                        Sí, eliminar
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+
+                                    </DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
                             </TableCell>
                         </TableRow>
                         ))
