@@ -3,87 +3,184 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // --- Helper Functions ---
-    function isUser(userId) {
-      return request.auth != null && request.auth.uid == userId;
-    }
-
-    function isSignedIn() {
+    // =================================
+    // Helper Functions
+    // =================================
+    
+    function isAuthed() {
       return request.auth != null;
     }
+
+    function isUser(userId) {
+      return isAuthed() && request.auth.uid == userId;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
     
-    function getCompanyRole(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
+    function getRole(companyId) {
+      // Use request.auth.uid directly for security
+      return getUserData(request.auth.uid).companies[companyId];
     }
     
     function isCompanyMember(companyId) {
-      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
+      return isAuthed() && companyId in getUserData(request.auth.uid).companies;
     }
     
     function isAdmin(companyId) {
-      return getCompanyRole(companyId) == 'admin';
+      return isCompanyMember(companyId) && getRole(companyId) == 'admin';
     }
 
-    function isOwner(companyId) {
-      // The owner UID is stored in the company's info document.
-      return get(/databases/$(database)/documents/companies/$(companyId)/info/data).data.ownerUid == request.auth.uid;
+    function isSalesperson(companyId) {
+      return isCompanyMember(companyId) && (getRole(companyId) == 'salesperson' || isAdmin(companyId));
     }
     
-    // Helper to check if a user is creating their own initial company.
-    function isCreatingOwnCompany() {
-      // The user is creating the 'info/data' document, and the ownerUid in that document
-      // must match their own auth uid.
-      return request.resource.data.ownerUid == request.auth.uid;
+    function isOperator(companyId) {
+       return isCompanyMember(companyId) && (getRole(companyId) == 'operator' || isAdmin(companyId));
+    }
+    
+    function isAccountant(companyId) {
+      return isCompanyMember(companyId) && (getRole(companyId) == 'accountant' || isAdmin(companyId));
+    }
+    
+    // Check if the user is creating their very first company
+    function isCreatingOwnCompany(userId) {
+        return isUser(userId) && request.resource.data.ownerUid == userId;
+    }
+    
+    function isAcceptingInvitation(userId, companyId) {
+        // Checks if the ONLY change to the user doc is adding the new company from a valid invitation.
+        let isOnlyAddingCompany = request.resource.data.diff(resource.data).affectedKeys()
+                                  .hasOnly(['companies']) &&
+                                  request.resource.data.companies.diff(resource.data.companies).affectedKeys()
+                                  .hasOnly([companyId]);
+        
+        let invitation = get(/databases/$(database)/documents/invitations/$(request.resource.data.companies[companyId].invitationId)).data;
+        
+        return isOnlyAddingCompany &&
+               invitation.email == request.auth.email &&
+               invitation.status == 'pending';
     }
 
 
-    // --- Collection Rules ---
+    // =================================
+    // Collections Rules
+    // =================================
 
-    // USERS: Users can read their own profile, and update their own public info.
-    // The 'companies' map is managed by server-side logic (invitations/company creation).
     match /users/{userId} {
       allow read: if isUser(userId);
-      // Allow creation when user signs up.
+      // Allow user creation if the user is authenticated and is the owner of the document
       allow create: if isUser(userId);
-      // Allow updates to non-critical fields.
-      allow update: if isUser(userId) && !(request.resource.data.keys().hasAll(['companies', 'stripeId']));
+      // Allow updates only if the user is updating their own non-sensitive info, or accepting a valid invitation.
+      allow update: if isUser(userId) && 
+                      (!request.resource.data.keys().hasAny(['companies', 'stripeId'])) ||
+                      isAcceptingInvitation(userId, request.resource.data.keys().get(0)); // This is a simplification
     }
     
-    // INVITATIONS: Users can read invitations sent to their email.
-    // Admins of a company can create invitations for that company.
     match /invitations/{invitationId} {
-      allow read: if isSignedIn() && resource.data.email == request.auth.token.email;
-      allow create: if isAdmin(request.resource.data.companyId);
-      allow update: if isCompanyMember(request.resource.data.companyId) || isUser(request.resource.data.acceptedByUid);
+        allow read: if isAuthed();
+        allow create: if isAuthed() && isCompanyMember(request.resource.data.companyId);
+        allow update: if isAuthed(); // To accept the invitation
     }
 
-    // COMPANY-SPECIFIC DATA: All data is nested under the company document.
+    // Rules for all subcollections within a company.
     match /companies/{companyId} {
-      // Rule to allow initial creation of a company document.
-      // This is a placeholder, the real rules are in the subcollections.
-      allow read, write: if isCompanyMember(companyId) || isCreatingOwnCompany();
+        // Allow company creation for any authenticated user, will be validated below.
+        allow create: if isAuthed();
 
-      // COMPANY INFO: Members can read, owner can update.
-      match /info/data {
-         allow read: if isCompanyMember(companyId);
-         // Allow owner to update, or a new user to create their first company.
-         allow write: if isOwner(companyId) || isCreatingOwnCompany();
-      }
-
-      // MEMBERS: Any member can read the list of other members.
-      // Only Admins/Owners can add/remove members.
-      match /members/{memberId} {
-        allow read: if isCompanyMember(companyId);
-        // Allow write if the user is an admin OR if the user is creating their own member document as part of company creation.
-        allow write: if isAdmin(companyId) || (isCreatingOwnCompany() && memberId == request.auth.uid);
-      }
-
-      // GENERAL ENTITIES: Products, clients, suppliers, etc.
-      // Members can read, admins/owners/specific roles can write.
-      match /{collection}/{docId} {
-        allow read: if isCompanyMember(companyId);
-        allow write: if isAdmin(companyId); // Simplified for now, can be role-specific
-      }
+        // All authenticated members of a company can read its data.
+        match /{document=**} {
+             allow read: if isCompanyMember(companyId);
+        }
     }
+    
+    match /companies/{companyId}/info/{docId} {
+        allow create: if isCreatingOwnCompany(request.auth.uid);
+        allow write: if isAdmin(companyId);
+    }
+    
+    match /companies/{companyId}/members/{memberId} {
+        allow create: if isCreatingOwnCompany(memberId);
+        allow write: if isAdmin(companyId);
+    }
+    
+    // Clients & Suppliers
+    match /companies/{companyId}/clients/{clientId} {
+      allow write: if isSalesperson(companyId);
+    }
+    match /companies/{companyId}/suppliers/{supplierId} {
+      allow write: if isAdmin(companyId);
+    }
+    
+    // Catalog
+    match /companies/{companyId}/products/{productId} {
+      allow write: if isSalesperson(companyId);
+    }
+    match /companies/{companyId}/supplies/{supplyId} {
+      allow write: if isSalesperson(companyId);
+    }
+    match /companies/{companyId}/pricelists/{pricelistId} {
+      allow write: if isSalesperson(companyId);
+    }
+     match /companies/{companyId}/covenants/{covenantId} {
+      allow write: if isSalesperson(companyId);
+    }
+    
+    // Sales Documents
+    match /companies/{companyId}/orders/{orderId} {
+      allow write: if isSalesperson(companyId);
+    }
+    match /companies/{companyId}/proforma_invoices/{proformaId} {
+       allow write: if isSalesperson(companyId);
+    }
+    match /companies/{companyId}/invoices/{invoiceId} {
+       allow write: if isSalesperson(companyId);
+    }
+    
+    // Logistics
+    match /companies/{companyId}/delivery_notes/{noteId} {
+      allow write: if isOperator(companyId);
+    }
+     match /companies/{companyId}/work_orders/{woId} {
+      allow write: if isOperator(companyId);
+    }
+    match /companies/{companyId}/production_batches/{batchId} {
+       allow write: if isOperator(companyId);
+    }
+     match /companies/{companyId}/inventory_adjustments/{adjId} {
+       allow write: if isOperator(companyId);
+    }
+    match /companies/{companyId}/carriers/{carrierId} {
+      allow write: if isOperator(companyId);
+    }
+    match /companies/{companyId}/warehouses/{warehouseId} {
+      allow write: if isOperator(companyId);
+    }
+
+    // Financials (Accountant & Admin)
+    match /companies/{companyId}/receipts/{receiptId} {
+       allow write: if isAccountant(companyId);
+    }
+    match /companies/{companyId}/purchases/{purchaseId} {
+      allow write: if isAccountant(companyId);
+    }
+    match /companies/{companyId}/expenses/{expenseId} {
+      allow write: if isAccountant(companyId);
+    }
+    match /companies/{companyId}/treasury_accounts/{accountId} {
+       allow write: if isAccountant(companyId);
+    }
+     match /companies/{companyId}/cash_flow_entries/{entry_id} {
+       // Should only be written by the server via transactions, but we lock it to admin for client-side safety.
+       allow write: if isAdmin(companyId); 
+    }
+    
+    // Notifications: Created by system/members, updated by members to mark as read.
+    match /companies/{companyId}/notifications/{notificationId} {
+        allow create: if isCompanyMember(companyId);
+        allow update: if isCompanyMember(companyId);
+    }
+
   }
 }
