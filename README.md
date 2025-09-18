@@ -18,16 +18,36 @@ To enable the CUIT lookup feature for Argentinian clients, you need to obtain an
 
 To enable paid subscriptions for companies, you need to configure Stripe.
 
-1.  **Get API Keys:** Find your secret and publishable keys in your [Stripe Dashboard](https://dashboard.stripe.com/apikeys).
-2.  **Add Keys to `.env`:**
+1.  **Create a Stripe Account:** Go to [stripe.com](https://stripe.com) and create a free account.
+2.  **Get API Keys:** In your Stripe Dashboard, go to the [Developers > API keys](https://dashboard.stripe.com/apikeys) section.
+    *   Copy the **Publishable key**.
+    *   Click "Reveal test key" and copy the **Secret key**.
+3.  **Add Keys to `.env`:**
     ```
+    # .env
     STRIPE_SECRET_KEY="sk_test_..."
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="pk_test_..."
     ```
-3.  **Set App URL:** For Stripe redirects to work correctly, set your local development URL.
+4.  **Set App URL:** For Stripe redirects to work correctly, set your local development URL.
     `NEXT_PUBLIC_APP_URL="http://localhost:9002"`
-4.  **Create a Product in Stripe:**
-    *   Go to the [Stripe Products Dashboard](https://dashboard.stripe.com/products) and create a new product (e.g., "PymeWise Pro Plan").
-    *   Add a price to this product (e.g., $10/month).
-    *   Copy the Price ID (it will look like `price_...`).
-    *   You will need this ID to configure the checkout flow in the code.
+5.  **Create a Product in Stripe:**
+    *   Go to the [Products Dashboard](https://dashboard.stripe.com/products) and click "+ Add product".
+    *   Give it a name (e.g., "PymeWise Pro Plan").
+    *   Under "Pricing", set a price (e.g., $10) and select "Recurring".
+    *   Save the product.
+    *   On the product detail page, copy the **Price ID** (it will look like `price_...`).
+    *   **Crucially, paste this Price ID into the `settings/page.tsx` file where `testPriceId` is defined.**
+6.  **Configure the Webhook:**
+    *   While in development, you need the [Stripe CLI](https://stripe.com/docs/stripe-cli) to forward webhook events to your local server.
+    *   Install it, then run: `stripe login`
+    *   Run the following command to start forwarding events:
+        ```bash
+        stripe listen --forward-to http://localhost:9002/api/stripe/webhook
+        ```
+    *   Stripe CLI will print a **webhook signing secret** (it looks like `whsec_...`).
+    *   Add this secret to your `.env` file:
+        ```
+        # .env
+        STRIPE_WEBHOOK_SECRET="whsec_..."
+        ```
+    *   Keep this command running in a separate terminal while you test the checkout process.
