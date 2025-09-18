@@ -4,16 +4,38 @@
 import { useNotifications, Notification } from "@/hooks/use-notifications.tsx";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BellOff, BellRing, Check } from "lucide-react";
+import { BellOff, BellRing, Check, CheckCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { approveInventoryAdjustment } from "@/ai/flows/approve-inventory-adjustment-flow";
+
 
 export default function NotificationsPage() {
   const { notifications, loading, markAllAsRead } = useNotifications();
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const { toast } = useToast();
 
   const unreadCount = notifications.filter(n => !n.read).length;
+
+  const handleApproveAdjustment = async (adjustmentId: string) => {
+    setApprovingId(adjustmentId);
+    try {
+      const result = await approveInventoryAdjustment({ adjustmentId });
+      if (result.success) {
+        toast({ title: "Ajuste Aprobado", description: result.message });
+      } else {
+        throw new Error(result.message);
+      }
+    } catch (error: any) {
+      toast({ title: "Error al Aprobar", description: error.message, variant: "destructive" });
+    } finally {
+      setApprovingId(null);
+    }
+  };
 
   return (
     <div className="flex-1 space-y-4">
@@ -51,10 +73,21 @@ export default function NotificationsPage() {
                     <div className="flex-1">
                       <p className="font-semibold">{notification.title}</p>
                       <p className="text-sm text-muted-foreground">{notification.body}</p>
-                      {notification.link && (
+                      {notification.link && notification.action !== 'approve_inventory_adjustment' && (
                         <Button variant="link" asChild className="p-0 h-auto mt-1">
                             <Link href={notification.link}>Ver detalle</Link>
                         </Button>
+                      )}
+                      {notification.action === 'approve_inventory_adjustment' && notification.actionPayload?.adjustmentId && (
+                         <Button
+                            size="sm"
+                            className="mt-2"
+                            onClick={() => handleApproveAdjustment(notification.actionPayload.adjustmentId)}
+                            disabled={approvingId === notification.actionPayload.adjustmentId}
+                          >
+                           <CheckCircle className="mr-2 h-4 w-4" />
+                           {approvingId === notification.actionPayload.adjustmentId ? 'Procesando...' : 'Aprobar y Aplicar Ajuste'}
+                         </Button>
                       )}
                       <p className="text-xs text-muted-foreground mt-2">
                         {formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true, locale: es })}

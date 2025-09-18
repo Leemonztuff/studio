@@ -12,6 +12,7 @@ import {
   limit,
   getDocs,
   serverTimestamp,
+  addDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company.tsx";
@@ -35,6 +36,7 @@ export interface InventoryAdjustment {
   warehouseId: string;
   warehouseName: string;
   date: Timestamp;
+  status: 'pending_approval' | 'completed' | 'rejected';
   notes?: string;
   items: AdjustmentItem[];
   createdAt: Timestamp;
@@ -109,18 +111,18 @@ export function useInventoryAdjustments() {
                 const previousQuantity = itemData.stock?.[formData.warehouseId]?.physical || 0;
                 const variance = item.countedQuantity - previousQuantity;
                 
-                if (variance !== 0) {
-                     // Update the physical stock for the item
-                    transaction.update(itemRef, {
-                        [`stock.${formData.warehouseId}.physical`]: item.countedQuantity
-                    });
-                }
-                
                 adjustmentItems.push({
                     ...item,
                     previousQuantity,
                     variance,
                 });
+            }
+
+            const itemsWithVariance = adjustmentItems.filter(item => item.variance !== 0);
+
+            if (itemsWithVariance.length === 0) {
+              toast({ title: "Sin Novedades", description: "El stock contado coincide con el del sistema. No se requiere ajuste."});
+              return; // Stop transaction if no changes
             }
 
             const newAdjustmentRef = doc(getCollection("inventory_adjustments"));
@@ -129,22 +131,36 @@ export function useInventoryAdjustments() {
                 warehouseId: formData.warehouseId,
                 warehouseName: warehouseSnap.data().name,
                 date: Timestamp.fromDate(formData.date),
+                status: 'pending_approval', // New status
                 notes: formData.notes,
-                items: adjustmentItems.filter(item => item.variance !== 0), // Only log items with changes
+                items: itemsWithVariance,
             };
             
             transaction.set(newAdjustmentRef, { ...newAdjustment, createdAt: serverTimestamp() });
+            
+            // Create a notification for the admin
+            const notificationSummary = itemsWithVariance.map(i => `${i.itemName}: ${i.previousQuantity} -> ${i.countedQuantity} (${i.variance > 0 ? '+' : ''}${i.variance})`).join(', ');
+            const notificationRef = doc(collection(db, `companies/${activeCompany.id}/notifications`));
+            transaction.set(notificationRef, {
+              title: `Ajuste de Inventario pendiente: ${adjustmentNumber}`,
+              body: `Se ha registrado un nuevo conteo en ${newAdjustment.warehouseName} con diferencias. Resumen: ${notificationSummary}`,
+              link: `/dashboard/inventory_adjustments/${newAdjustmentRef.id}`, // Link to the adjustment detail/approval
+              action: 'approve_inventory_adjustment',
+              actionPayload: { adjustmentId: newAdjustmentRef.id },
+              read: false,
+              createdAt: serverTimestamp(),
+            });
         });
         
         toast({
-            title: "Ajuste de Inventario Completo",
-            description: `Se ha registrado el ajuste ${adjustmentNumber} y se ha actualizado el stock.`,
+            title: "Conteo Registrado",
+            description: `Se ha enviado la solicitud de ajuste ${adjustmentNumber} para su aprobación.`,
         });
 
       } catch (error: any) {
         console.error("Error creating inventory adjustment:", error);
         toast({
-            title: "Error al Ajustar Inventario",
+            title: "Error al Registrar Conteo",
             description: error.message || "No se pudo completar la operación.",
             variant: "destructive",
         });
