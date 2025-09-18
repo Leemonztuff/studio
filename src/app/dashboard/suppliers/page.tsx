@@ -6,9 +6,11 @@ import { format } from "date-fns";
 import { useSuppliers, Supplier } from "@/hooks/use-suppliers";
 import { SupplierForm, SupplierFormValues } from "./supplier-form";
 import { DashboardPage } from "@/components/dashboard-page";
+import { useCompany } from "@/hooks/use-company";
 
 export default function SuppliersPage() {
   const { suppliers, loading, error, addSupplier, updateSupplier, deleteSupplier } = useSuppliers();
+  const { activeRole } = useCompany();
 
   const supplierColumns = [
     { header: "Nombre", accessor: (s: Supplier) => s.name },
@@ -22,6 +24,7 @@ export default function SuppliersPage() {
     if ('id' in values) {
       updateSupplier((values as Supplier).id, values);
     }
+     return Promise.resolve(true);
   };
 
   return (
@@ -47,6 +50,13 @@ export default function SuppliersPage() {
         title: "No se encontraron proveedores.",
         description: 'Añade tu primer proveedor para empezar a gestionar tus compras.',
       }}
+      permissions={{
+        write: ['admin'],
+        delete: ['admin']
+      }}
+      activeRole={activeRole}
     />
   );
 }
+
+    

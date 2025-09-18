@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { UserRole } from "@/hooks/use-company";
 
 interface DashboardPageProps<T> {
   pageTitle: string;
@@ -30,8 +31,8 @@ interface DashboardPageProps<T> {
   }[];
   loading: boolean;
   error?: Error | null;
-  onAdd: (item?: any) => void;
-  onUpdate: (item: T) => void;
+  onAdd: (item?: any) => Promise<any>;
+  onUpdate: (item: T) => Promise<any>;
   onDelete: (item: T) => void;
   FormComponent: React.FC<any>;
   formDialogProps: {
@@ -46,7 +47,12 @@ interface DashboardPageProps<T> {
     title: string;
     description: string;
   };
-  children?: ReactNode; // To allow custom actions or components
+  children?: ReactNode;
+  permissions?: {
+    write?: UserRole[];
+    delete?: UserRole[];
+  };
+  activeRole: UserRole | null;
 }
 
 export function DashboardPage<T extends { id: string; name?: string }>({
@@ -63,12 +69,18 @@ export function DashboardPage<T extends { id: string; name?: string }>({
   searchPlaceholder,
   searchKey = "name",
   emptyState,
-  children
+  children,
+  permissions,
+  activeRole,
 }: DashboardPageProps<T>) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingItem, setEditingItem] = useState<T | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+
+  const canWrite = permissions?.write ? (activeRole && permissions.write.includes(activeRole)) : true;
+  const canDelete = permissions?.delete ? (activeRole && permissions.delete.includes(activeRole)) : true;
+
 
   const handleOpenDialog = (item?: T) => {
     setEditingItem(item || null);
@@ -83,12 +95,13 @@ export function DashboardPage<T extends { id: string; name?: string }>({
   const handleFormSubmit = async (values: any) => {
     setIsSubmitting(true);
     try {
-      if (editingItem) {
-        await onUpdate({ ...editingItem, ...values });
-      } else {
-        await onAdd(values);
+      const success = editingItem 
+        ? await onUpdate({ ...editingItem, ...values })
+        : await onAdd(values);
+        
+      if (success) {
+        handleCloseDialog();
       }
-      handleCloseDialog();
     } catch (error) {
       console.error(`Failed to submit ${pageTitle} form:`, error);
     } finally {
@@ -124,12 +137,12 @@ export function DashboardPage<T extends { id: string; name?: string }>({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleOpenDialog(item)}>
+              {canWrite && <DropdownMenuItem onClick={() => handleOpenDialog(item)}>
                 <Pencil className="mr-2 h-4 w-4" /> Editar
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive">
+              </DropdownMenuItem>}
+              {canDelete && <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive">
                 <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               {children && React.Children.map(children, (child: any) => 
                 child.type === DropdownMenu && React.cloneElement(child, { item })
               )}
@@ -158,13 +171,13 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                 <File className="h-3.5 w-3.5" />
                 <span>Exportar</span>
               </Button>
-              <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()}>
+              <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()} disabled={!canWrite}>
                 <PlusCircle className="h-3.5 w-3.5" />
                 <span>Añadir</span>
               </Button>
             </div>
              <div className="sm:hidden">
-                 <Button size="icon" className="h-8 w-8" onClick={() => handleOpenDialog()}>
+                 <Button size="icon" className="h-8 w-8" onClick={() => handleOpenDialog()} disabled={!canWrite}>
                     <PlusCircle className="h-4 w-4" />
                     <span className="sr-only">Añadir</span>
                 </Button>
@@ -241,8 +254,8 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => handleOpenDialog(item)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar</DropdownMenuItem>
+                            {canWrite && <DropdownMenuItem onClick={() => handleOpenDialog(item)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>}
+                            {canDelete && <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar</DropdownMenuItem>}
                              {children && React.Children.map(children, (child: any) => 
                                 child.type === DropdownMenu && React.cloneElement(child.props.children, { item })
                               )}
@@ -305,3 +318,5 @@ export function DashboardPage<T extends { id: string; name?: string }>({
     </>
   );
 }
+
+    

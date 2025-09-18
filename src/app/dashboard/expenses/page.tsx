@@ -6,9 +6,11 @@ import { format } from "date-fns";
 import { useExpenses, Expense, ExpenseFormValues } from "@/hooks/use-expenses";
 import { ExpenseForm } from "./expense-form";
 import { DashboardPage } from "@/components/dashboard-page";
+import { useCompany } from "@/hooks/use-company";
 
 export default function ExpensesPage() {
   const { expenses, loading, error, addExpense, updateExpense, deleteExpense } = useExpenses();
+  const { activeRole } = useCompany();
 
   const expenseColumns = [
     { header: "Fecha", accessor: (e: Expense) => format(e.date.toDate(), 'dd/MM/yyyy') },
@@ -22,6 +24,7 @@ export default function ExpensesPage() {
     if ('id' in values) {
       updateExpense((values as Expense).id, values);
     }
+    return Promise.resolve(true);
   };
 
   return (
@@ -47,6 +50,13 @@ export default function ExpensesPage() {
         title: "No se encontraron gastos.",
         description: "Añade tu primer gasto para empezar a controlar tus finanzas.",
       }}
+      permissions={{
+        write: ['admin', 'accountant'],
+        delete: ['admin']
+      }}
+      activeRole={activeRole}
     />
   );
 }
+
+    
