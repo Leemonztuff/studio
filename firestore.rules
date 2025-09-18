@@ -3,41 +3,137 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Helper function to check if a user is a member of a specific company.
-    // It reads the user's private document to check their roles.
-    function isCompanyMember(companyId) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
+    // Helper functions to make rules more readable.
+    function isAuthed() {
+      return request.auth != null;
     }
-    
-    // Users can only read their own document and cannot write to it directly
-    // (roles are managed by backend functions).
-    match /users/{userId} {
-      allow read: if request.auth.uid == userId;
-      allow write: if false; // Managed by backend logic/admins
-    }
-    
-    // The main rule: protect all data within a company.
-    match /companies/{companyId} {
-    
-      // Allow a company member to read the company's info document.
-      match /info/data {
-         allow read: if isCompanyMember(companyId);
-         // Writes should be more restricted, e.g., only for 'admin' roles.
-         // For now, we'll allow any member to write, but this should be refined.
-         allow write: if isCompanyMember(companyId); 
-      }
-      
-      // Generic rule for all sub-collections within a company.
-      // This is a powerful rule that secures all current and future collections.
-      match /{collection}/{docId} {
-        allow read, write: if isCompanyMember(companyId);
-      }
 
-      // We can add more granular rules later. For example:
-      // Only admins can delete clients.
-      // match /clients/{clientId} {
-      //   allow delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] == 'admin';
-      // }
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
+    
+    function getRole(companyId) {
+      return getUserData().companies[companyId];
+    }
+    
+    function isCompanyMember(companyId) {
+      return companyId in getUserData().companies;
+    }
+    
+    function isAdmin(companyId) {
+      return getRole(companyId) == 'admin';
+    }
+
+    function isSalesperson(companyId) {
+      return getRole(companyId) == 'salesperson';
+    }
+    
+    function isOperator(companyId) {
+      return getRole(companyId) == 'operator';
+    }
+
+    // Users can read their own document, and create it.
+    match /users/{userId} {
+      allow read: if isAuthed() && request.auth.uid == userId;
+      allow create: if isAuthed() && request.auth.uid == userId;
+      // Updates are tricky, allow for now but should be restricted.
+      allow update: if isAuthed() && request.auth.uid == userId;
+    }
+    
+    // Invitations can be read by anyone to check for their email, but only created by company members.
+    match /invitations/{invitationId} {
+        allow read: if isAuthed();
+        allow create: if isAuthed() && isCompanyMember(request.resource.data.companyId);
+        allow update: if isAuthed(); // To accept the invitation
+    }
+
+    // Rules for all subcollections within a company.
+    match /companies/{companyId}/{document=**} {
+      // General rule: All authenticated members of a company can read its data.
+      allow read: if isAuthed() && isCompanyMember(companyId);
+    }
+    
+    // Company Info: Only admins can change company details.
+    match /companies/{companyId}/info/{docId} {
+        allow write: if isAdmin(companyId);
+    }
+    
+    // Clients & Suppliers: Admins and Salespeople can manage them.
+    match /companies/{companyId}/clients/{clientId} {
+      allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    match /companies/{companyId}/suppliers/{supplierId} {
+      allow write: if isAdmin(companyId); // Only admins manage suppliers for now
+    }
+    
+    // Products, Pricelists, Covenants: Admins and Salespeople.
+    match /companies/{companyId}/products/{productId} {
+      allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    match /companies/{companyId}/supplies/{supplyId} {
+      allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    match /companies/{companyId}/pricelists/{pricelistId} {
+      allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+     match /companies/{companyId}/covenants/{covenantId} {
+      allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    
+    // Sales Documents: Admins and Salespeople.
+    match /companies/{companyId}/orders/{orderId} {
+      allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    match /companies/{companyId}/proforma_invoices/{proformaId} {
+       allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    match /companies/{companyId}/invoices/{invoiceId} {
+       allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+     match /companies/{companyId}/receipts/{receiptId} {
+       allow write: if isAdmin(companyId) || isSalesperson(companyId);
+    }
+    
+    // Logistics: Admins and Operators can update delivery notes and work orders.
+    match /companies/{companyId}/delivery_notes/{noteId} {
+      allow write: if isAdmin(companyId) || isOperator(companyId);
+    }
+     match /companies/{companyId}/work_orders/{woId} {
+      allow write: if isAdmin(companyId) || isOperator(companyId);
+    }
+    match /companies/{companyId}/production_batches/{batchId} {
+       allow write: if isAdmin(companyId) || isOperator(companyId);
+    }
+     match /companies/{companyId}/inventory_adjustments/{adjId} {
+       allow write: if isAdmin(companyId) || isOperator(companyId);
+    }
+    match /companies/{companyId}/carriers/{carrierId} {
+      allow write: if isAdmin(companyId) || isOperator(companyId);
+    }
+    match /companies/{companyId}/warehouses/{warehouseId} {
+      allow write: if isAdmin(companyId) || isOperator(companyId);
+    }
+
+
+    // Financials: Only Admins.
+    match /companies/{companyId}/purchases/{purchaseId} {
+      allow write: if isAdmin(companyId);
+    }
+    match /companies/{companyId}/expenses/{expenseId} {
+      allow write: if isAdmin(companyyId);
+    }
+    match /companies/{companyId}/treasury_accounts/{accountId} {
+       allow write: if isAdmin(companyId);
+    }
+     match /companies/{companyId}/cash_flow_entries/{entry_id} {
+       allow write: if isAdmin(companyId); // Only system can write this, but we'll use admin for now.
+    }
+    
+    // Notifications can be created by the system (or admins) and updated by anyone (to mark as read).
+    match /companies/{companyId}/notifications/{notificationId} {
+        allow create: if true; // Let server-side logic create these.
+        allow update: if isCompanyMember(companyId); // To mark as read
+    }
+
   }
 }
