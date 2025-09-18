@@ -14,7 +14,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
-import { enableIndexedDbPersistence, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { enableIndexedDbPersistence, doc, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 
 export interface User extends FirebaseUser {
   stripeId?: string;
