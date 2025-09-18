@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
-import { usePublicInventory } from "@/hooks/use-public-inventory";
+import { usePublicInventory, StockItem } from "@/hooks/use-public-inventory";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +28,7 @@ const itemSchema = z.object({
   itemName: z.string(),
   itemType: z.enum(["product", "supply"]),
   countedQuantity: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
+  systemStock: z.number(), // Added to hold the system stock value
 });
 
 const countSchema = z.object({
@@ -60,13 +61,16 @@ export function PublicInventoryCountForm({ companyId, warehouseId }: PublicInven
     name: "items"
   });
 
+  const watchItems = form.watch("items");
+
   useEffect(() => {
     if (!loading && items.length > 0) {
       const itemsForForm = items.map(item => ({
         itemId: item.id,
         itemName: item.name,
         itemType: item.type,
-        countedQuantity: 0, // Start with 0 for blind count
+        countedQuantity: item.currentStock, // Pre-fill with system stock for easy validation
+        systemStock: item.currentStock,
       }));
       replace(itemsForForm);
     }
@@ -83,10 +87,10 @@ export function PublicInventoryCountForm({ companyId, warehouseId }: PublicInven
             });
             // Don't reset the form, just show success.
         }
-    } catch (error) {
+    } catch (error: any) {
         toast({
             title: "Error al enviar el conteo",
-            description: "No se pudo procesar tu solicitud. Por favor, intenta de nuevo más tarde.",
+            description: error.message || "No se pudo procesar tu solicitud. Por favor, intenta de nuevo más tarde.",
             variant: "destructive"
         });
     } finally {
@@ -123,32 +127,53 @@ export function PublicInventoryCountForm({ companyId, warehouseId }: PublicInven
           <Card>
             <CardHeader>
                 <CardTitle>Listado de Ítems</CardTitle>
-                <CardDescription>Ingresa la cantidad física contada para cada ítem en el almacén.</CardDescription>
+                <CardDescription>Verifica el stock del sistema e ingresa la cantidad física contada para cada ítem.</CardDescription>
             </CardHeader>
             <CardContent>
                 <ScrollArea className="h-96 w-full pr-4">
                     <div className="space-y-4">
-                        {fields.map((field, index) => (
-                           <FormField
-                            key={field.id}
-                            control={form.control}
-                            name={`items.${index}.countedQuantity`}
-                            render={({ field: inputField }) => (
-                                <FormItem className="grid grid-cols-3 items-center gap-4">
-                                <FormLabel className="col-span-2 text-base">{field.itemName}</FormLabel>
-                                <FormControl className="col-span-1">
-                                    <Input
-                                        type="number"
-                                        pattern="\d*"
-                                        placeholder="Cantidad"
-                                        className="text-right h-12 text-lg"
-                                        {...inputField}
+                        {fields.map((field, index) => {
+                           const watchedItem = watchItems[index];
+                           const difference = watchedItem.countedQuantity - watchedItem.systemStock;
+                           return (
+                           <div key={field.id}>
+                             <div className="grid grid-cols-12 items-center gap-x-4 gap-y-2">
+                                <FormLabel className="col-span-12 text-base">{field.itemName}</FormLabel>
+                                <div className="col-span-4 text-center">
+                                    <p className="text-sm text-muted-foreground">Sistema</p>
+                                    <p className="font-bold text-lg">{watchedItem.systemStock}</p>
+                                </div>
+                                <div className="col-span-4">
+                                     <FormField
+                                        control={form.control}
+                                        name={`items.${index}.countedQuantity`}
+                                        render={({ field: inputField }) => (
+                                            <FormItem>
+                                                <FormLabel className="text-center block text-sm">Contado</FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        type="number"
+                                                        pattern="\d*"
+                                                        placeholder="Cantidad"
+                                                        className="text-center h-12 text-lg font-bold"
+                                                        {...inputField}
+                                                    />
+                                                </FormControl>
+                                            </FormItem>
+                                        )}
                                     />
-                                </FormControl>
-                                </FormItem>
-                            )}
-                        />
-                        ))}
+                                </div>
+                                 <div className="col-span-4 text-center">
+                                    <p className="text-sm text-muted-foreground">Diferencia</p>
+                                    <p className={`font-bold text-lg ${difference > 0 ? 'text-emerald-600' : difference < 0 ? 'text-destructive' : ''}`}>
+                                        {difference > 0 ? `+${difference}` : difference}
+                                    </p>
+                                </div>
+                            </div>
+                            <Separator className="mt-4"/>
+                           </div>
+                           )
+                        })}
                     </div>
                 </ScrollArea>
             </CardContent>
