@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState } from "react";
 import { Order, useOrders } from "@/hooks/use-orders";
 import { Company, useCompany } from "@/hooks/use-company";
 import { OrderTemplate } from "@/app/print/order-template";
@@ -13,16 +13,12 @@ function OrderPrintPageContent({ params }: { params: { id: string } }) {
   const { activeCompany } = useCompany();
 
   const [order, setOrder] = useState<Order | null>(null);
-  const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const resolvedParams = use(params);
-  const documentId = resolvedParams.id;
+  const documentId = params.id;
   
   useEffect(() => {
     if (!activeCompany || !documentId) return;
-
-    setCompany(activeCompany);
 
     const fetchData = async () => {
       setLoading(true);
@@ -34,6 +30,13 @@ function OrderPrintPageContent({ params }: { params: { id: string } }) {
     fetchData();
   }, [documentId, getOrder, activeCompany]);
 
+  useEffect(() => {
+    if(!loading && order) {
+      setTimeout(() => window.print(), 500);
+    }
+  }, [loading, order]);
+
+
   if (loading) {
     return (
         <div className="p-10 text-center">
@@ -42,7 +45,7 @@ function OrderPrintPageContent({ params }: { params: { id: string } }) {
     );
   }
 
-  if (!order || !company) {
+  if (!order || !activeCompany) {
     return (
         <div className="p-10 text-center">
           <h1 className="text-xl font-bold text-destructive">Documento no encontrado</h1>
@@ -52,7 +55,7 @@ function OrderPrintPageContent({ params }: { params: { id: string } }) {
   }
 
   return (
-      <OrderTemplate order={order} company={company} />
+      <OrderTemplate order={order} company={activeCompany} />
   );
 }
 

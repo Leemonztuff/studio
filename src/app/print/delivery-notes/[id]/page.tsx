@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState } from "react";
 import { DeliveryNote, useDeliveryNotes } from "@/hooks/use-delivery-notes";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
@@ -17,17 +17,13 @@ function DeliveryNotePrintPageContent({ params }: { params: { id: string } }) {
 
   const [deliveryNote, setDeliveryNote] = useState<DeliveryNote | null>(null);
   const [client, setClient] = useState<Client | null>(null);
-  const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   
-  const resolvedParams = use(params);
-  const documentId = resolvedParams.id;
+  const documentId = params.id;
 
   useEffect(() => {
     if (!activeCompany || !documentId) return;
     
-    setCompany(activeCompany);
-
     const fetchData = async () => {
       setLoading(true);
       const noteData = await getDeliveryNote(documentId);
@@ -57,7 +53,7 @@ function DeliveryNotePrintPageContent({ params }: { params: { id: string } }) {
     );
   }
   
-  if (!deliveryNote || !company) {
+  if (!deliveryNote || !activeCompany) {
     return (
         <div className="p-10 text-center">
           <h1 className="text-xl font-bold text-destructive">Documento no encontrado</h1>
@@ -67,7 +63,7 @@ function DeliveryNotePrintPageContent({ params }: { params: { id: string } }) {
   }
 
   return (
-      <DeliveryNoteTemplate deliveryNote={deliveryNote} client={client} company={company} />
+      <DeliveryNoteTemplate deliveryNote={deliveryNote} client={client} company={activeCompany} />
   );
 }
 

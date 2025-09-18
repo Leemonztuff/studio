@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState } from "react";
 import { Receipt, useReceipts } from "@/hooks/use-receipts";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
@@ -17,17 +17,13 @@ function ReceiptPrintPageContent({ params }: { params: { id: string } }) {
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [client, setClient] = useState<Client | null>(null);
-  const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   
-  const resolvedParams = use(params);
-  const documentId = resolvedParams.id;
+  const documentId = params.id;
 
   useEffect(() => {
     if (!activeCompany || !documentId) return;
     
-    setCompany(activeCompany);
-
     const fetchData = async () => {
       setLoading(true);
       const receiptData = await getReceipt(documentId);
@@ -57,7 +53,7 @@ function ReceiptPrintPageContent({ params }: { params: { id: string } }) {
     );
   }
   
-  if (!receipt || !company) {
+  if (!receipt || !activeCompany) {
     return (
         <div className="p-10 text-center">
           <h1 className="text-xl font-bold text-destructive">Documento no encontrado</h1>
@@ -67,7 +63,7 @@ function ReceiptPrintPageContent({ params }: { params: { id: string } }) {
   }
 
   return (
-      <ReceiptTemplate receipt={receipt} client={client} company={company} />
+      <ReceiptTemplate receipt={receipt} client={client} company={activeCompany} />
   );
 }
 

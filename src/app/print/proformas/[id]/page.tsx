@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState } from "react";
 import { Proforma, useProformas } from "@/hooks/use-proformas";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
@@ -17,17 +17,13 @@ function ProformaPrintPageContent({ params }: { params: { id: string } }) {
 
   const [proforma, setProforma] = useState<Proforma | null>(null);
   const [client, setClient] = useState<Client | null>(null);
-  const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const resolvedParams = use(params);
-  const documentId = resolvedParams.id;
+  const documentId = params.id;
 
 
   useEffect(() => {
     if (!activeCompany || !documentId) return;
-
-    setCompany(activeCompany);
 
     const fetchData = async () => {
       setLoading(true);
@@ -58,7 +54,7 @@ function ProformaPrintPageContent({ params }: { params: { id: string } }) {
     );
   }
 
-  if (!proforma || !company) {
+  if (!proforma || !activeCompany) {
     return (
         <div className="p-10 text-center">
           <h1 className="text-xl font-bold text-destructive">Documento no encontrado</h1>
@@ -68,7 +64,7 @@ function ProformaPrintPageContent({ params }: { params: { id: string } }) {
   }
 
   return (
-      <ProformaTemplate proforma={proforma} client={client} company={company} />
+      <ProformaTemplate proforma={proforma} client={client} company={activeCompany} />
   );
 }
 

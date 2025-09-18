@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState } from "react";
 import { Invoice, useInvoices } from "@/hooks/use-invoices";
 import { Client, useClients } from "@/hooks/use-clients";
 import { Company, useCompany } from "@/hooks/use-company";
@@ -17,17 +17,13 @@ function InvoicePrintPageContent({ params }: { params: { id: string } }) {
 
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [client, setClient] = useState<Client | null>(null);
-  const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const resolvedParams = use(params);
-  const documentId = resolvedParams.id;
+  const documentId = params.id;
 
   useEffect(() => {
     if (!activeCompany || !documentId) return;
     
-    setCompany(activeCompany);
-
     const fetchData = async () => {
       setLoading(true);
       const invoiceData = await getInvoice(documentId);
@@ -57,7 +53,7 @@ function InvoicePrintPageContent({ params }: { params: { id: string } }) {
     );
   }
 
-  if (!invoice || !company) {
+  if (!invoice || !activeCompany) {
     return (
         <div className="p-10 text-center">
           <h1 className="text-xl font-bold text-destructive">Documento no encontrado</h1>
@@ -67,7 +63,7 @@ function InvoicePrintPageContent({ params }: { params: { id: string } }) {
   }
 
   return (
-      <InvoiceTemplate invoice={invoice} client={client} company={company} />
+      <InvoiceTemplate invoice={invoice} client={client} company={activeCompany} />
   );
 }
 
