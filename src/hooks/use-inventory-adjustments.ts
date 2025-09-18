@@ -20,6 +20,8 @@ import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 import type { Product } from "./use-products";
 import type { Supply } from "./use-supplies";
+import { generateAdjustmentNumber } from "@/services/work-order-service";
+
 
 export interface AdjustmentItem {
   itemId: string;
@@ -52,24 +54,6 @@ export type InventoryAdjustmentFormValues = {
     itemName: string;
     countedQuantity: number;
   }[];
-};
-
-const generateAdjustmentNumber = async (companyId: string): Promise<string> => {
-    const adjustmentsCollectionRef = collection(db, `companies/${companyId}/inventory_adjustments`);
-    const q = query(adjustmentsCollectionRef, orderBy("adjustmentNumber", "desc"), limit(1));
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) {
-      return "AJ-00001";
-    }
-    const lastNumberStr = querySnapshot.docs[0].data().adjustmentNumber;
-    if (!lastNumberStr || !lastNumberStr.includes('-')) return "AJ-00001";
-    
-    const lastNum = parseInt(lastNumberStr.split("-")[1], 10);
-    if (isNaN(lastNum)) {
-        return "AJ-00001";
-    }
-    const newNum = (lastNum + 1).toString().padStart(5, "0");
-    return `AJ-${newNum}`;
 };
 
 

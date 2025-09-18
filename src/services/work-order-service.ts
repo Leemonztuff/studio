@@ -30,7 +30,7 @@ const getItemRef = (companyId: string, itemId: string, itemType: 'product' | 'su
     return doc(db, `companies/${companyId}/${collectionName}`, itemId);
 };
 
-const generateWorkOrderNumber = async (companyId: string): Promise<string> => {
+export const generateWorkOrderNumber = async (companyId: string): Promise<string> => {
     const workOrdersCollectionRef = collection(db, `companies/${companyId}/work_orders`);
     const q = query(workOrdersCollectionRef, orderBy("workOrderNumber", "desc"), limit(1));
     const querySnapshot = await getDocs(q);
@@ -45,6 +45,24 @@ const generateWorkOrderNumber = async (companyId: string): Promise<string> => {
     
     const newNum = (lastNum + 1).toString().padStart(5, "0");
     return `OT-${newNum}`;
+};
+
+export const generateAdjustmentNumber = async (companyId: string): Promise<string> => {
+    const adjustmentsCollectionRef = collection(db, `companies/${companyId}/inventory_adjustments`);
+    const q = query(adjustmentsCollectionRef, orderBy("adjustmentNumber", "desc"), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) {
+      return "AJ-00001";
+    }
+    const lastNumberStr = querySnapshot.docs[0].data().adjustmentNumber;
+    if (!lastNumberStr || !lastNumberStr.includes('-')) return "AJ-00001";
+    
+    const lastNum = parseInt(lastNumberStr.split("-")[1], 10);
+    if (isNaN(lastNum)) {
+        return "AJ-00001";
+    }
+    const newNum = (lastNum + 1).toString().padStart(5, "0");
+    return `AJ-${newNum}`;
 };
 
 /**

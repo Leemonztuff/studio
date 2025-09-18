@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, query, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Company } from './use-company';
 import type { Product } from './use-products';
@@ -10,7 +10,7 @@ import type { Supply } from './use-supplies';
 import type { Warehouse } from './use-warehouses';
 import { InventoryAdjustment, AdjustmentItem } from './use-inventory-adjustments';
 import { useToast } from './use-toast';
-import { generateAdjustmentNumber } from '@/services/work-order-service'; // Assuming the function is moved or shared
+import { generateAdjustmentNumber } from '@/services/work-order-service';
 
 
 export interface StockItem {
