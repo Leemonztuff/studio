@@ -7,7 +7,6 @@ import {
   Home,
   Users,
   Package,
-  ShoppingCart,
   LineChart,
   Briefcase,
   Settings,
@@ -30,6 +29,7 @@ import {
   FlaskConical,
   Landmark,
   Bell,
+  Warehouse,
 } from 'lucide-react';
 
 import {
@@ -50,7 +50,6 @@ import { useCompany } from '@/hooks/use-company';
 
 const mainMenuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/dashboard/logistics', label: 'Logística', icon: Rocket, roles: ['admin', 'operator'] },
   { href: '/dashboard/notifications', label: 'Notificaciones', icon: Bell },
   { href: '/dashboard/reports', label: 'Reportes', icon: LineChart },
 ];
@@ -67,22 +66,34 @@ const salesGroup = {
   ]
 };
 
+const shippingGroup = {
+    label: 'Envíos',
+    icon: Rocket,
+    roles: ['admin', 'operator'],
+    items: [
+        { href: '/dashboard/delivery-notes', label: 'Remitos', icon: FileText },
+        { href: '/dashboard/carriers', label: 'Transportistas', icon: Truck },
+    ]
+}
+
+const warehouseGroup = {
+    label: 'Almacén',
+    icon: Warehouse,
+    roles: ['admin', 'operator'],
+    items: [
+        { href: '/dashboard/logistics/warehouses', label: 'Almacenes', icon: Warehouse },
+        { href: '/dashboard/inventory-adjustments', label: 'Ajustes de Inventario', icon: Columns3 },
+        { href: '/dashboard/work-orders', label: 'Órdenes de Trabajo', icon: Factory },
+        { href: '/dashboard/production-tracking', label: 'Seguimiento Producción', icon: Columns3 },
+    ]
+}
+
 const treasuryGroup = {
     label: 'Tesorería',
     icon: Landmark,
     roles: ['admin', 'accountant'],
     items: [
         { href: '/dashboard/treasury', label: 'Cuentas y Movimientos', icon: Wallet },
-    ]
-};
-
-const productionGroup = {
-    label: 'Producción',
-    icon: Factory,
-    roles: ['admin', 'operator'],
-    items: [
-        { href: '/dashboard/work-orders', label: 'Órdenes de Trabajo', icon: Factory },
-        { href: '/dashboard/production-tracking', label: 'Seguimiento', icon: Columns3 },
     ]
 };
 
@@ -194,7 +205,8 @@ export default function AppSidebar() {
           ))}
           {hasPermission(activeRole, treasuryGroup.roles) && <SidebarMenuItem><NavGroup group={treasuryGroup} pathname={pathname} /></SidebarMenuItem>}
           {hasPermission(activeRole, salesGroup.roles) && <SidebarMenuItem><NavGroup group={salesGroup} pathname={pathname} /></SidebarMenuItem>}
-          {hasPermission(activeRole, productionGroup.roles) && <SidebarMenuItem><NavGroup group={productionGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, shippingGroup.roles) && <SidebarMenuItem><NavGroup group={shippingGroup} pathname={pathname} /></SidebarMenuItem>}
+          {hasPermission(activeRole, warehouseGroup.roles) && <SidebarMenuItem><NavGroup group={warehouseGroup} pathname={pathname} /></SidebarMenuItem>}
           {hasPermission(activeRole, catalogGroup.roles) && <SidebarMenuItem><NavGroup group={catalogGroup} pathname={pathname} /></SidebarMenuItem>}
           {hasPermission(activeRole, contactsGroup.roles) && <SidebarMenuItem><NavGroup group={contactsGroup} pathname={pathname} /></SidebarMenuItem>}
           {hasPermission(activeRole, expensesGroup.roles) && <SidebarMenuItem><NavGroup group={expensesGroup} pathname={pathname} /></SidebarMenuItem>}
@@ -216,5 +228,3 @@ export default function AppSidebar() {
     </Sidebar>
   );
 }
-
-    

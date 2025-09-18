@@ -22,26 +22,18 @@ export default function LogisticsPage() {
   return (
     <div className="flex-1 space-y-4">
         <div className="flex items-center">
-            <h1 className="text-lg font-semibold md:text-2xl font-headline">Logística e Inventario</h1>
+            <h1 className="text-lg font-semibold md:text-2xl font-headline">Envíos</h1>
         </div>
         <Tabs defaultValue="delivery-notes" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="delivery-notes">Remitos</TabsTrigger>
                 <TabsTrigger value="carriers">Transportistas</TabsTrigger>
-                <TabsTrigger value="warehouses">Almacenes</TabsTrigger>
-                <TabsTrigger value="inventory-adjustments">Ajustes de Inventario</TabsTrigger>
             </TabsList>
             <TabsContent value="delivery-notes">
                 <DeliveryNotesPage />
             </TabsContent>
             <TabsContent value="carriers">
                 <CarriersPage />
-            </TabsContent>
-            <TabsContent value="warehouses">
-                <WarehousesPage />
-            </TabsContent>
-            <TabsContent value="inventory-adjustments">
-                <InventoryAdjustmentsPage />
             </TabsContent>
         </Tabs>
     </div>
