@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview Invoice Service
  *
@@ -50,17 +51,20 @@ const generateInvoiceNumber = async (companyId: string): Promise<string> => {
 /**
  * Creates an Invoice from a Delivery Note.
  * @param companyId The ID of the company.
- * @param deliveryNote The delivery note object to invoice.
+ * @param deliveryNoteId The ID of the delivery note to invoice.
  */
-export async function createInvoiceFromDeliveryNote(companyId: string, deliveryNote: DeliveryNote): Promise<void> {
+export async function createInvoiceFromDeliveryNote(companyId: string, deliveryNoteId: string): Promise<void> {
     const getCollection = (name: string) => collection(db, `companies/${companyId}/${name}`);
 
     await runTransaction(db, async (transaction) => {
-        const deliveryNoteRef = doc(db, `companies/${companyId}/delivery_notes`, deliveryNote.id);
+        const deliveryNoteRef = doc(db, `companies/${companyId}/delivery_notes`, deliveryNoteId);
         const deliveryNoteSnap = await transaction.get(deliveryNoteRef);
+        
         if (!deliveryNoteSnap.exists() || deliveryNoteSnap.data().relatedInvoiceId) {
-            throw new Error("El remito ya ha sido facturado.");
+            throw new Error("El remito no existe o ya ha sido facturado.");
         }
+        
+        const deliveryNote = deliveryNoteSnap.data() as DeliveryNote;
         
         const subtotal = deliveryNote.items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0);
         const taxAmount = subtotal * 0.21;
@@ -102,21 +106,13 @@ export async function createInvoiceFromDeliveryNote(companyId: string, deliveryN
 /**
  * Creates an Invoice directly from an Order.
  * @param companyId The ID of the company.
- * @param order The order to invoice directly.
+ * @param orderId The ID of the order to invoice directly.
  */
-export async function createInvoiceFromOrder(companyId: string, order: Order): Promise<void> {
+export async function createInvoiceFromOrder(companyId: string, orderId: string): Promise<void> {
     const getCollection = (name: string) => collection(db, `companies/${companyId}/${name}`);
-
-    const invoiceNumber = await generateInvoiceNumber(companyId);
-      
-    const itemsWithTypes = await Promise.all(order.items.map(async item => {
-        const productRef = doc(db, `companies/${companyId}/products`, item.productId);
-        const productSnap = await getDoc(productRef);
-        return { ...item, type: productSnap.exists() ? (productSnap.data().type as 'product' | 'service') : 'product' };
-    }));
-
+    
     await runTransaction(db, async (transaction) => {
-        const orderRef = doc(db, `companies/${companyId}/orders`, order.id);
+        const orderRef = doc(db, `companies/${companyId}/orders`, orderId);
         const orderSnap = await transaction.get(orderRef);
 
         if (!orderSnap.exists() || orderSnap.data().status !== 'pending') {
@@ -125,6 +121,15 @@ export async function createInvoiceFromOrder(companyId: string, order: Order): P
         if (orderSnap.data().relatedInvoiceId || orderSnap.data().relatedDeliveryNoteId) {
             throw new Error("La nota de pedido ya tiene una factura o remito asociado.");
         }
+
+        const order = orderSnap.data() as Order;
+        const invoiceNumber = await generateInvoiceNumber(companyId);
+      
+        const itemsWithTypes = await Promise.all(order.items.map(async item => {
+            const productRef = doc(db, `companies/${companyId}/products`, item.productId);
+            const productSnap = await transaction.get(productRef); // Read in transaction
+            return { ...item, type: productSnap.exists() ? (productSnap.data().type as 'product' | 'service') : 'product' };
+        }));
 
         const { clientId, clientName, total, subtotal, taxAmount } = order;
         const newInvoiceRef = doc(getCollection("invoices"));

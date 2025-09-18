@@ -264,7 +264,7 @@ export function useInvoices() {
   const createInvoiceFromDeliveryNote = useCallback(async (deliveryNote: DeliveryNote) => {
     if (!activeCompany) throw new Error("No active company found");
     try {
-        await createInvoiceFromDeliveryNoteService(activeCompany.id, deliveryNote);
+        await createInvoiceFromDeliveryNoteService(activeCompany.id, deliveryNote.id);
         toast({
           title: "Factura Generada",
           description: `Se creó una factura a partir del remito ${deliveryNote.deliveryNoteNumber}.`,
@@ -297,7 +297,7 @@ export function useInvoices() {
   const createInvoiceFromOrder = useCallback(async (order: Order) => {
     if (!activeCompany) throw new Error("No active company found");
     try {
-      await createInvoiceFromOrderService(activeCompany.id, order);
+      await createInvoiceFromOrderService(activeCompany.id, order.id);
       toast({
         title: "Factura Generada Directamente",
         description: `Se creó una factura desde la nota de pedido ${order.orderNumber}.`,
