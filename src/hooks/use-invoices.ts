@@ -25,6 +25,8 @@ import type { DeliveryNote } from "./use-delivery-notes";
 import type { Order } from "./use-orders";
 import { useCollection } from "./use-collection";
 import { createInvoiceFromDeliveryNote as createInvoiceFromDeliveryNoteService, createInvoiceFromOrder as createInvoiceFromOrderService } from "@/services/invoice-service";
+import { createAfipInvoice } from "@/ai/flows/create-afip-invoice-flow";
+
 
 interface InvoiceItem {
   productId: string;
@@ -37,10 +39,13 @@ interface InvoiceItem {
 export interface Invoice {
   id: string;
   invoiceNumber: string;
+  afipNumber?: string;
+  cae?: string;
+  caeDueDate?: string;
   clientId: string;
   clientName: string;
   date: Timestamp;
-  status: "pending" | "paid" | "cancelled" | "partially_paid";
+  status: "pending" | "paid" | "cancelled" | "partially_paid" | "authorized";
   items: InvoiceItem[];
   subtotal: number;
   taxAmount: number;
@@ -313,5 +318,28 @@ export function useInvoices() {
     }
   }, [activeCompany, toast]);
 
-  return { invoices, loading, error, addInvoice, updateInvoice, createInvoiceFromDeliveryNote, getInvoice, createInvoiceFromOrder };
+  const authorizeAfipInvoice = useCallback(async (invoiceId: string) => {
+    if (!activeCompany) throw new Error("No active company found");
+    try {
+        const result = await createAfipInvoice({ companyId: activeCompany.id, invoiceId });
+        if (result.success) {
+            toast({
+                title: "Factura Autorizada",
+                description: `Se obtuvo el CAE: ${result.cae}`,
+            });
+        } else {
+            throw new Error(result.error || "La API de AFIP devolvió un error desconocido.");
+        }
+    } catch (e: any) {
+        console.error("Error authorizing AFIP invoice:", e);
+        toast({
+            title: "Error de Autorización AFIP",
+            description: e.message,
+            variant: "destructive",
+        });
+    }
+  }, [activeCompany, toast]);
+
+
+  return { invoices, loading, error, addInvoice, updateInvoice, createInvoiceFromDeliveryNote, getInvoice, createInvoiceFromOrder, authorizeAfipInvoice };
 }

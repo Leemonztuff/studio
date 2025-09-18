@@ -1,7 +1,7 @@
 
 "use client";
 
-import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Receipt as ReceiptIcon, AlertCircle, Printer } from "lucide-react";
+import { PlusCircle, File, MoreHorizontal, Pencil, Trash2, Receipt as ReceiptIcon, AlertCircle, Printer, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
 
@@ -15,6 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -22,14 +23,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useInvoices, Invoice } from "@/hooks/use-invoices";
 import { InvoiceForm, InvoiceFormValues } from "./invoice-form";
 import { PrintActionButton } from "../print/print-action-button";
+import { useToast } from "@/hooks/use-toast";
 
 export default function InvoicesPage() {
-  // NOTE: deleteItem from useInvoices is not used, a custom implementation should be created
-  // that handles reverting the stock and client balance changes.
-  const { invoices, loading, error, addInvoice, updateInvoice } = useInvoices();
+  const { invoices, loading, error, addInvoice, updateInvoice, authorizeAfipInvoice } = useInvoices();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
+  const { toast } = useToast();
 
   const handleOpenDialog = (invoice?: Invoice) => {
     setEditingInvoice(invoice || null);
@@ -56,10 +57,20 @@ export default function InvoicesPage() {
       setIsSubmitting(false);
     }
   };
+  
+  const handleAuthorize = async (invoice: Invoice) => {
+    setIsSubmitting(true);
+    await authorizeAfipInvoice(invoice.id);
+    setIsSubmitting(false);
+  }
 
   const handleDelete = async (invoiceId: string) => {
     // await deleteItem(invoiceId); // This should be a custom function
-    alert("La funcionalidad de eliminar facturas debe implementarse de forma segura, revirtiendo transacciones.");
+    toast({
+        title: "Funcionalidad no implementada",
+        description: "La anulación de facturas debe implementarse de forma segura, revirtiendo transacciones de stock, Cta. Cte. y comunicándose con AFIP.",
+        variant: "destructive"
+    });
   };
 
   const getStatusBadge = (status: Invoice['status']) => {
@@ -69,7 +80,9 @@ export default function InvoicesPage() {
       case "partially_paid":
         return <Badge style={{backgroundColor: 'hsl(var(--accent))'}}>Pago Parcial</Badge>;
       case "paid":
-        return <Badge>Pagada</Badge>;
+        return <Badge className="bg-green-600">Pagada</Badge>;
+      case "authorized":
+        return <Badge className="bg-blue-600">Autorizada</Badge>;
       case "cancelled":
         return <Badge variant="destructive">Anulada</Badge>;
       default:
@@ -110,7 +123,7 @@ export default function InvoicesPage() {
     if (invoices.length > 0) {
       return invoices.map((invoice) => (
         <TableRow key={invoice.id}>
-          <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
+          <TableCell className="font-medium">{invoice.afipNumber || invoice.invoiceNumber}</TableCell>
           <TableCell>{invoice.clientName}</TableCell>
           <TableCell>{getStatusBadge(invoice.status)}</TableCell>
           <TableCell className="hidden md:table-cell">
@@ -127,11 +140,18 @@ export default function InvoicesPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleOpenDialog(invoice)}>
+                <DropdownMenuItem onClick={() => handleOpenDialog(invoice)} disabled={!!invoice.cae}>
                   <Pencil className="mr-2 h-4 w-4" />
                   Editar
                 </DropdownMenuItem>
                  <PrintActionButton documentType="invoices" documentId={invoice.id} />
+                 {!invoice.cae && (
+                    <DropdownMenuItem onClick={() => handleAuthorize(invoice)} disabled={isSubmitting}>
+                        <ShieldCheck className="mr-2 h-4 w-4" />
+                        {isSubmitting ? 'Autorizando...' : 'Autorizar con AFIP'}
+                    </DropdownMenuItem>
+                 )}
+                <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(invoice.id)}>
                   <Trash2 className="mr-2 h-4 w-4" />
                   Anular

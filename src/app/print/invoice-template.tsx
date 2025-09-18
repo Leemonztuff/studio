@@ -33,7 +33,7 @@ export function InvoiceTemplate({ invoice, client, company }: InvoiceTemplatePro
               <div>
                   <p className='text-xs font-mono'>Cod. {docCode}</p>
                   <h2 className="text-xl font-bold">FACTURA</h2>
-                  <p className="font-mono">Nro: {invoice.invoiceNumber}</p>
+                  <p className="font-mono">Nro: {invoice.afipNumber || invoice.invoiceNumber}</p>
                   <p>Fecha: {format(invoice.date.toDate(), 'dd/MM/yyyy')}</p>
               </div>
           </div>
@@ -97,9 +97,11 @@ export function InvoiceTemplate({ invoice, client, company }: InvoiceTemplatePro
         </div>
       </div>
 
-       <div className="text-center text-[10px] mt-4 text-gray-500">
-            <p>CAE: 12345678901234 Fecha Vto. CAE: 2028-08-12</p>
+       {invoice.cae && (
+        <div className="text-center text-[10px] mt-4 text-gray-500">
+            <p>CAE: {invoice.cae} | Fecha Vto. CAE: {invoice.caeDueDate}</p>
         </div>
+       )}
     </div>
   );
 }
