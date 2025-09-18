@@ -9,6 +9,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
 ```
 /companies/{companyId}/
   - info (colección, con un único doc 'data')
+  - members (colección) // NUEVO: para gestionar miembros del equipo
   - clients (colección)
   - products (colección)
   - supplies (colección) // Materias primas y componentes
@@ -182,6 +183,24 @@ Almacena los metadatos de la empresa.
 }
 ```
 
+#### Colección de Miembros (`companies/{companyId}/members`)
+
+Almacena una copia de los datos públicos de los miembros del equipo para facilitar las consultas de listado.
+
+- **Documento:** `companies/{companyId}/members/{userId}`
+
+##### Esquema JSON
+
+```json
+{
+  "uid": "string",
+  "email": "string",
+  "displayName": "string",
+  "photoURL": "string",
+  "role": "string"
+}
+```
+
 ---
 
 ### 2.5. Productos (`products` dentro de `companies`)
@@ -215,9 +234,6 @@ Almacena los metadatos de la empresa.
   "createdAt": "timestamp"
 }
 ```
-
-- **Campos Clave:**
-  - `stock`: Mapa que asocia un `warehouseId` con el stock físico (`physical`) y comprometido (`committed`) en esa ubicación.
 
 ---
 

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Briefcase, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useCompany } from "@/hooks/use-company";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -43,6 +44,7 @@ type SignUpValues = z.infer<typeof signUpSchema>;
 
 export default function LoginPage() {
   const { signInWithEmail, signUpWithEmail, loading: authLoading } = useAuth();
+  const { setupUserAndCompany } = useCompany();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -72,19 +74,29 @@ export default function LoginPage() {
 
   const handleSignUp = async (values: SignUpValues) => {
     setIsSubmitting(true);
-    const { error } = await signUpWithEmail(values.name, values.email, values.password, values.companyName);
+    const { user, error } = await signUpWithEmail(values.name, values.email, values.password);
     
-    if (error) {
+    if (error || !user) {
         toast({
             title: "Error en el registro",
             description: "Este email ya podría estar en uso o la contraseña es muy débil.",
             variant: "destructive",
         });
     } else {
-         toast({
-            title: "¡Registro Exitoso!",
-            description: "Ahora serás redirigido al dashboard.",
-        });
+        // Now that the user is created, set up their company.
+        const { error: companyError } = await setupUserAndCompany(user, values.companyName);
+        if (companyError) {
+             toast({
+                title: "Error al crear la empresa",
+                description: "No se pudo configurar tu empresa. Por favor, contacta a soporte.",
+                variant: "destructive",
+            });
+        } else {
+            toast({
+                title: "¡Registro Exitoso!",
+                description: "Ahora serás redirigido al dashboard.",
+            });
+        }
     }
     // No need to set isSubmitting to false, as successful navigation will unmount this component.
     setIsSubmitting(false);

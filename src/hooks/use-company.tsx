@@ -200,6 +200,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 const newCompanyRef = doc(collection(db, 'companies'));
                 const userRef = doc(db, 'users', user.uid);
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+                const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, user.uid);
 
                 // 1. Create company info
                 transaction.set(companyInfoRef, {
@@ -212,6 +213,15 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 transaction.set(userRef, { 
                     companies: { [newCompanyRef.id]: 'admin' } 
                 }, { merge: true });
+
+                // 3. Create member document in the company
+                transaction.set(memberRef, {
+                    uid: user.uid,
+                    email: user.email,
+                    displayName: user.displayName,
+                    photoURL: user.photoURL,
+                    role: 'admin',
+                });
             });
             
             // Reload to re-trigger the company fetching logic
@@ -251,11 +261,22 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                         stripeId: null,
                     });
 
+                    // Add user to the members subcollection
+                    const memberRef = doc(db, `companies/${companyId}/members`, newUser.uid);
+                    transaction.set(memberRef, {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: newUser.displayName,
+                        photoURL: newUser.photoURL,
+                        role,
+                    });
+
                     transaction.update(invitationDoc.ref, { status: "accepted", acceptedAt: serverTimestamp(), acceptedByUid: newUser.uid });
 
                 } else {
                     const newCompanyRef = doc(collection(db, 'companies'));
                     const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+                    const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
 
                     transaction.set(companyInfoRef, {
                         name: companyName,
@@ -271,6 +292,15 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                         createdAt: serverTimestamp(),
                         companies: { [newCompanyRef.id]: 'admin' },
                         stripeId: null,
+                    });
+
+                    // Add creator as the first member
+                    transaction.set(memberRef, {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: newUser.displayName,
+                        photoURL: newUser.photoURL,
+                        role: 'admin',
                     });
                 }
             });
@@ -318,6 +348,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             return { error: 'No active company or user session.' };
         }
         try {
+            // We only add to the invitations collection. The user will be added to the `members`
+            // subcollection when they accept the invitation and sign up.
             const invitationsRef = collection(db, `invitations`);
             await addDoc(invitationsRef, {
                 companyId: activeCompany.id,
