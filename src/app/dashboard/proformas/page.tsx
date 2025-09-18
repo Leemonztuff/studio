@@ -42,6 +42,8 @@ export default function ProformasPage() {
           });
           return;
       }
+      // This function is now a placeholder as the logic was moved.
+      // A proper implementation would open a dialog to select a treasury account.
       await createReceiptFromProforma(proforma);
   }
 

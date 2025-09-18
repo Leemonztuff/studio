@@ -14,6 +14,7 @@ import { useCompany } from "@/hooks/use-company";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 import { createReceipt as createReceiptService } from "@/services/receipt-service";
+import type { Proforma } from "./use-proformas";
 
 
 export interface Imputation {
@@ -81,6 +82,35 @@ export function useReceipts() {
     }
   }, [activeCompany, toast]);
 
+  const createReceiptFromProforma = useCallback(async (proforma: Proforma) => {
+    if (!activeCompany) throw new Error("No active company found");
+
+    const receiptData: ReceiptFormValues = {
+      clientId: proforma.clientId,
+      treasuryAccountId: '', // User will select this in a future form
+      date: new Date(),
+      amount: proforma.total,
+      imputations: [], // This would need to be mapped if proforma is linked to invoices
+      notes: `Cobro total de Factura Proforma N° ${proforma.proformaNumber}`
+    };
+
+    // NOTE: This flow is incomplete. A real implementation would need a form
+    // to select the treasury account and to which invoices (if any) this payment applies.
+    // For now, we call the main service which would handle the transaction.
+    // This is a placeholder for a more complex UI flow.
+    try {
+      // For now, we can't complete this action without a treasury account.
+      // We simulate what would happen.
+      // await createReceiptService(activeCompany.id, receiptData);
+       toast({
+        title: "Funcionalidad en Desarrollo",
+        description: "La creación de recibos desde proformas requiere seleccionar una cuenta de destino.",
+      });
+    } catch(e) {
+      // handle error
+    }
+  }, [activeCompany, toast]);
+
   const getReceipt = useCallback(async (receiptId: string): Promise<Receipt | null> => {
     if (!activeCompany) return null;
     try {
@@ -93,5 +123,5 @@ export function useReceipts() {
     }
   }, [activeCompany, getCollection]);
 
-  return { receipts, loading, error, createReceipt, getReceipt };
+  return { receipts, loading, error, createReceipt, getReceipt, createReceiptFromProforma };
 }
