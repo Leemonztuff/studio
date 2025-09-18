@@ -36,7 +36,7 @@ To enable paid subscriptions for companies, you need to configure Stripe.
     *   Under "Pricing", set a price (e.g., $10) and select "Recurring".
     *   Save the product.
     *   On the product detail page, copy the **Price ID** (it will look like `price_...`).
-    *   **Crucially, paste this Price ID into the `settings/page.tsx` file where `testPriceId` is defined.**
+    *   **Crucially, paste this Price ID into the `src/app/dashboard/settings/page.tsx` file where `testPriceId` is defined.**
 6.  **Configure the Webhook:**
     *   While in development, you need the [Stripe CLI](https://stripe.com/docs/stripe-cli) to forward webhook events to your local server.
     *   Install it, then run: `stripe login`
