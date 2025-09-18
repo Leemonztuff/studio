@@ -44,6 +44,9 @@ import { InviteMemberForm, InviteMemberFormValues } from "./invite-member-form";
 import { useTeamMembers } from "@/hooks/use-team-members";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { createCheckoutSession } from "@/ai/flows/create-checkout-session";
+import { useAuth } from "@/hooks/use-auth";
+import { loadStripe } from '@stripe/stripe-js';
 
 
 const companyProfileSchema = z.object({
@@ -57,13 +60,17 @@ const companyProfileSchema = z.object({
 });
 type CompanyProfileValues = z.infer<typeof companyProfileSchema>;
 
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
+
 
 export default function SettingsPage() {
-  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo } = useCompany();
+  const { user } = useAuth();
+  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription } = useCompany();
   const { teamMembers, loading: loadingMembers } = useTeamMembers();
   const [isResetting, setIsResetting] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
+  const [isSubscribing, setIsSubscribing] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<CompanyProfileValues>({
@@ -145,6 +152,49 @@ export default function SettingsPage() {
       });
     }
     setIsSavingProfile(false);
+  }
+
+  const handleManageSubscription = async () => {
+    if (!user || !activeCompany) return;
+    setIsSubscribing(true);
+
+    try {
+        // TODO: Replace with dynamic price ID based on selected plan
+        const testPriceId = 'price_1PcvC3Rxp7Bv9A3d3vO5a0w7';
+
+        // Assume user.stripeId is available on the user object.
+        // In a real app, this would be created when the user signs up.
+        // For now, we need a way to get or create it. Let's assume it exists for this flow.
+        const userStripeId = user.stripeId; 
+        if (!userStripeId) {
+            toast({ title: "Error", description: "El ID de cliente de Stripe no fue encontrado.", variant: "destructive" });
+            setIsSubscribing(false);
+            return;
+        }
+
+        const { sessionId } = await createCheckoutSession({
+            priceId: testPriceId,
+            userStripeId: userStripeId,
+            userUid: user.uid,
+            companyId: activeCompany.id,
+        });
+
+        const stripe = await stripePromise;
+        if (!stripe) {
+            throw new Error("Stripe.js no se ha cargado.");
+        }
+        
+        const { error } = await stripe.redirectToCheckout({ sessionId });
+        if (error) {
+            toast({ title: "Error de Redirección", description: error.message, variant: "destructive"});
+        }
+
+    } catch(err: any) {
+        console.error("Subscription error:", err);
+        toast({ title: "Error de Suscripción", description: err.message || "No se pudo iniciar el proceso de pago.", variant: "destructive"});
+    } finally {
+        setIsSubscribing(false);
+    }
   }
 
   const getRoleBadge = (role: string) => {
@@ -347,8 +397,13 @@ export default function SettingsPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                        <p className="text-sm">Actualmente estás en el <span className="font-semibold text-primary">Plan Gratuito</span>.</p>
-                        <Button disabled>Administrar Suscripción</Button>
+                        <p className="text-sm">
+                          {subscription ? `Estás en el plan Pro. Tu suscripción se renueva el ${subscription.current_period_end.toDate().toLocaleDateString()}.` : `Actualmente estás en el Plan Gratuito.`}
+                        </p>
+                        <Button onClick={handleManageSubscription} disabled={isSubscribing}>
+                           {isSubscribing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                           {isSubscribing ? 'Procesando...' : subscription ? 'Administrar Suscripción' : 'Pasar a Pro'}
+                        </Button>
                     </div>
                 </CardContent>
             </Card>
