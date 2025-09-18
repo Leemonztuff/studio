@@ -93,8 +93,9 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 // This can happen briefly during signup. We wait for the user doc to be created.
                 // If it persists, it means the user doc was never created.
                 console.warn("User document not found yet for UID:", user.uid);
-                setNeedsCompanySetup(true); // Assume setup is needed until doc is found
-                setLoading(false);
+                // We don't set `needsCompanySetup` to true here immediately, 
+                // because the doc might just be in the process of being created.
+                // The logic below will handle it.
                 return;
             }
 
@@ -135,7 +136,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     // Set active company and role, and fetch subscription
     useEffect(() => {
         if (loading || companies.length === 0) {
-             if (!loading && !needsCompanySetup && user && companies.length === 0) {
+             if (!loading && !needsCompanySetup && user && Object.keys(companyRoles).length === 0) {
                 setNeedsCompanySetup(true);
             }
             return;
@@ -208,7 +209,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         try {
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', user.uid);
-                const newCompanyRef = doc(collection(db, 'companies'));
+                const companiesCollectionRef = collection(db, 'companies');
+                const newCompanyRef = doc(companiesCollectionRef);
                 const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
                 const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, user.uid);
 
@@ -255,27 +257,72 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
             await runTransaction(db, async (transaction) => {
                 const userRef = doc(db, 'users', newUser.uid);
-                const newCompanyRef = doc(collection(db, 'companies'));
-                const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
-                const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
+                const userSnap = await transaction.get(userRef);
+                if (!userSnap.exists()) {
+                    throw new Error("User document does not exist, something went wrong during sign up.");
+                }
 
-                transaction.set(companyInfoRef, {
-                    name: signUpData.companyName,
-                    ownerUid: newUser.uid,
-                    createdAt: serverTimestamp(),
-                });
-
-                transaction.set(memberRef, {
-                    uid: newUser.uid,
-                    email: newUser.email,
-                    displayName: signUpData.name,
-                    photoURL: null,
-                    role: 'admin',
-                });
+                // Check for pending invitations for this email
+                const invitationsRef = collection(db, 'invitations');
+                const invQuery = query(invitationsRef, where("email", "==", signUpData.email), where("status", "==", "pending"), limit(1));
                 
-                transaction.update(userRef, {
-                    [`companies.${newCompanyRef.id}`]: 'admin'
-                });
+                // Firestore transactions require all reads to be done before any writes.
+                const invQuerySnapshot = await getDocs(invQuery);
+
+                if (!invQuerySnapshot.empty) {
+                    // Invitation found, join existing company
+                    const invitationDoc = invQuerySnapshot.docs[0];
+                    const invitationData = invitationDoc.data();
+                    
+                    const companyId = invitationData.companyId;
+                    const role = invitationData.role;
+
+                    // Add user to the members subcollection
+                    const memberRef = doc(db, `companies/${companyId}/members`, newUser.uid);
+                    transaction.set(memberRef, {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: signUpData.name,
+                        photoURL: newUser.photoURL,
+                        role: role,
+                    });
+
+                    // Add the company/role to the user's document
+                    transaction.update(userRef, {
+                        [`companies.${companyId}`]: role
+                    });
+
+                    // Mark invitation as accepted
+                    transaction.update(invitationDoc.ref, {
+                        status: 'accepted',
+                        acceptedAt: serverTimestamp(),
+                        acceptedByUid: newUser.uid,
+                    });
+
+                } else {
+                    // No invitation, create a new company
+                    const newCompanyRef = doc(collection(db, 'companies'));
+                    const companyInfoRef = doc(db, `companies/${newCompanyRef.id}/info`, 'data');
+                    const memberRef = doc(db, `companies/${newCompanyRef.id}/members`, newUser.uid);
+
+                    transaction.set(companyInfoRef, {
+                        name: signUpData.companyName,
+                        ownerUid: newUser.uid,
+                        createdAt: serverTimestamp(),
+                    });
+
+                    transaction.set(memberRef, {
+                        uid: newUser.uid,
+                        email: newUser.email,
+                        displayName: signUpData.name,
+                        photoURL: null,
+                        role: 'admin',
+                    });
+                    
+                    transaction.update(userRef, {
+                        [`companies.${newCompanyRef.id}`]: 'admin'
+                    });
+                }
             });
              return {};
         } catch(error: any) {
