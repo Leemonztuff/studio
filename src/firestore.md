@@ -118,11 +118,11 @@ Almacena los metadatos de la empresa.
 {
   "name": "string",
   "taxId": "string", // CUIT, NIF, etc.
+  "iibb": "string", // Ingresos Brutos
+  "activityStartDate": "string", // Fecha de Inicio de Actividades
   "address": "string",
   "phone": "string",
   "email": "string",
-  "iibb": "string", // Ingresos Brutos
-  "activityStartDate": "string", // Fecha de Inicio de Actividades
   "currency": "string", // "USD", "EUR", "ARS"
   "logoUrl": "string",
   "createdAt": "timestamp",
@@ -380,3 +380,5 @@ Almacena los metadatos de la empresa.
     "createdAt": "timestamp"
 }
 ```
+
+    

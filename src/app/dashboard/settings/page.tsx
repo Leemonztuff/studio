@@ -49,7 +49,11 @@ import { Badge } from "@/components/ui/badge";
 const companyProfileSchema = z.object({
     name: z.string().min(2, "El nombre de la empresa es obligatorio."),
     taxId: z.string().optional(),
+    iibb: z.string().optional(),
+    activityStartDate: z.string().optional(),
     address: z.string().optional(),
+    phone: z.string().optional(),
+    email: z.string().email({ message: "Debe ser un email válido." }).optional().or(z.literal('')),
 });
 type CompanyProfileValues = z.infer<typeof companyProfileSchema>;
 
@@ -68,6 +72,10 @@ export default function SettingsPage() {
           name: activeCompany?.name || "",
           taxId: activeCompany?.taxId || "",
           address: activeCompany?.address || "",
+          phone: activeCompany?.phone || "",
+          email: activeCompany?.email || "",
+          iibb: activeCompany?.iibb || "",
+          activityStartDate: activeCompany?.activityStartDate || "",
       }
   });
   
@@ -77,6 +85,10 @@ export default function SettingsPage() {
         name: activeCompany.name || "",
         taxId: activeCompany.taxId || "",
         address: activeCompany.address || "",
+        phone: activeCompany.phone || "",
+        email: activeCompany.email || "",
+        iibb: activeCompany.iibb || "",
+        activityStartDate: activeCompany.activityStartDate || "",
       });
     }
   }, [activeCompany, form]);
@@ -152,14 +164,14 @@ export default function SettingsPage() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleProfileSubmit)}>
             <CardContent className="space-y-4">
-              <FormField
+               <FormField
                 control={form.control}
                 name="name"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Nombre de la Empresa</FormLabel>
                     <FormControl>
-                      <Input {...field} disabled={!isAdmin} />
+                      <Input {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -173,12 +185,55 @@ export default function SettingsPage() {
                     <FormItem>
                       <FormLabel>ID Fiscal (CUIT)</FormLabel>
                       <FormControl>
-                        <Input {...field} disabled={!isAdmin} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+                 <FormField
+                  control={form.control}
+                  name="iibb"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>N° Ingresos Brutos</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email de Contacto</FormLabel>
+                      <FormControl>
+                        <Input type="email" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                 <FormField
+                  control={form.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Teléfono</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="address"
@@ -186,13 +241,26 @@ export default function SettingsPage() {
                     <FormItem>
                       <FormLabel>Dirección</FormLabel>
                       <FormControl>
-                        <Input {...field} disabled={!isAdmin} />
+                        <Input {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              </div>
+                <FormField
+                  control={form.control}
+                  name="activityStartDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Inicio de Actividades</FormLabel>
+                      <FormControl>
+                        <Input placeholder="dd/mm/aaaa" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+               </div>
             </CardContent>
             <CardFooter>
               <Button type="submit" disabled={!isAdmin || isSavingProfile}>
@@ -217,9 +285,29 @@ export default function SettingsPage() {
             <FormLabel>ID Fiscal (CUIT)</FormLabel>
             <p className="text-sm mt-1 text-muted-foreground">{activeCompany?.taxId || '-'}</p>
           </div>
+           <div>
+            <FormLabel>N° Ingresos Brutos</FormLabel>
+            <p className="text-sm mt-1 text-muted-foreground">{activeCompany?.iibb || '-'}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+           <div>
+            <FormLabel>Email de Contacto</FormLabel>
+            <p className="text-sm mt-1 text-muted-foreground">{activeCompany?.email || '-'}</p>
+          </div>
+          <div>
+            <FormLabel>Teléfono</FormLabel>
+            <p className="text-sm mt-1 text-muted-foreground">{activeCompany?.phone || '-'}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <FormLabel>Dirección</FormLabel>
             <p className="text-sm mt-1 text-muted-foreground">{activeCompany?.address || '-'}</p>
+          </div>
+          <div>
+            <FormLabel>Inicio de Actividades</FormLabel>
+            <p className="text-sm mt-1 text-muted-foreground">{activeCompany?.activityStartDate || '-'}</p>
           </div>
         </div>
       </CardContent>
@@ -368,3 +456,5 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    

@@ -19,7 +19,7 @@ export interface Company {
     activityStartDate?: string;
 }
 
-export type CompanyUpdateInput = Pick<Company, 'name' | 'taxId' | 'address'>;
+export type CompanyUpdateInput = Omit<Company, 'id'>;
 
 type UserRole = "admin" | "salesperson" | "operator" | "accountant";
 
@@ -330,4 +330,5 @@ export const useCompany = () => {
     return context;
 };
 
+    
     
