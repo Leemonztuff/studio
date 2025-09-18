@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview Receipt Service
  *

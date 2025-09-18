@@ -21,7 +21,8 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { receiveStock } from './inventory-service';
-import type { Purchase, PurchaseFormValues, PurchaseItem } from '@/hooks/use-purchases';
+import type { Purchase, PurchaseFormValues } from '@/hooks/use-purchases';
+import type { PurchaseItem } from '@/hooks/use-purchases';
 
 const generatePurchaseNumber = async (transaction: any, companyId: string): Promise<string> => {
     const purchasesCollectionRef = collection(db, `companies/${companyId}/purchases`);

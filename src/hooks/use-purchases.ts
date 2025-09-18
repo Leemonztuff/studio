@@ -27,7 +27,7 @@ import { receiveStock } from "@/services/inventory-service";
 import { createPurchase } from "@/services/purchase-service";
 
 
-interface PurchaseItem {
+export interface PurchaseItem {
   itemId: string;
   itemType: "product" | "supply";
   itemName: string;
