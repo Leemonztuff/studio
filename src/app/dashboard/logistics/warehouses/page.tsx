@@ -23,7 +23,7 @@ const JWT_SECRET = process.env.NEXT_PUBLIC_JWT_SECRET || 'your-default-secret';
 
 export default function WarehousesPage() {
   const { warehouses, loading, error, addWarehouse, updateWarehouse, deleteWarehouse } = useWarehouses();
-  const { activeCompany } = useCompany();
+  const { activeCompany, activeRole } = useCompany();
   const { toast } = useToast();
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
   const [generatedLink, setGeneratedLink] = useState("");
@@ -65,7 +65,15 @@ export default function WarehousesPage() {
     if ('id' in values) {
       updateWarehouse((values as WarehouseType).id, values);
     }
+    return Promise.resolve(true);
   };
+  
+  const renderCustomActions = (item: WarehouseType) => (
+    <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleGenerateLink(item); }}>
+      <LinkIcon className="mr-2 h-4 w-4" />
+      Generar Link de Conteo
+    </DropdownMenuItem>
+  );
 
   return (
     <>
@@ -91,12 +99,9 @@ export default function WarehousesPage() {
           title: "No se encontraron almacenes.",
           description: "Añade tu primer almacén para empezar a gestionar tu inventario por ubicación.",
         }}
-      >
-        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleGenerateLink((e.currentTarget as any).item); }}>
-          <LinkIcon className="mr-2 h-4 w-4" />
-          Generar Link de Conteo
-        </DropdownMenuItem>
-      </DashboardPage>
+        renderActions={renderCustomActions}
+        activeRole={activeRole}
+      />
 
       <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
         <DialogContent className="sm:max-w-xl">

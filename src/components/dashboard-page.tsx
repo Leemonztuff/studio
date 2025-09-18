@@ -47,7 +47,8 @@ interface DashboardPageProps<T> {
     title: string;
     description: string;
   };
-  children?: ReactNode;
+  children?: ReactNode; // For top-level buttons
+  renderActions?: (item: T) => ReactNode; // For dropdown actions
   permissions?: {
     write?: UserRole[];
     delete?: UserRole[];
@@ -70,6 +71,7 @@ export function DashboardPage<T extends { id: string; name?: string }>({
   searchKey = "name",
   emptyState,
   children,
+  renderActions,
   permissions,
   activeRole,
 }: DashboardPageProps<T>) {
@@ -125,29 +127,28 @@ export function DashboardPage<T extends { id: string; name?: string }>({
     });
   }, [data, searchTerm, searchKey, columns]);
 
+  const renderDropdown = (item: T) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="h-8 w-8">
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+        {canWrite && <DropdownMenuItem onClick={() => handleOpenDialog(item)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>}
+        {renderActions && renderActions(item)}
+        {canDelete && <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const MobileCard = ({ item }: { item: T }) => (
     <Card>
       <CardContent className="p-4">
         <div className="flex justify-between items-start">
           <div className="font-semibold">{columns.find(c => c.header === 'Nombre')?.accessor(item) || columns[0].accessor(item)}</div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-8 w-8 -mt-1 -mr-2">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {canWrite && <DropdownMenuItem onClick={() => handleOpenDialog(item)}>
-                <Pencil className="mr-2 h-4 w-4" /> Editar
-              </DropdownMenuItem>}
-              {canDelete && <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive">
-                <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-              </DropdownMenuItem>}
-              {children && React.Children.map(children, (child: any) => 
-                child.type === DropdownMenu && React.cloneElement(child, { item })
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {renderDropdown(item)}
         </div>
         <div className="text-sm text-muted-foreground mt-2 space-y-1">
             {columns.slice(1).map((col, idx) => !col.hiddenOnMobile && (
@@ -171,20 +172,22 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                 <File className="h-3.5 w-3.5" />
                 <span>Exportar</span>
               </Button>
-              <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()} disabled={!canWrite}>
-                <PlusCircle className="h-3.5 w-3.5" />
-                <span>Añadir</span>
-              </Button>
+              {canWrite && (
+                <Button size="sm" className="h-8 gap-1" onClick={() => handleOpenDialog()}>
+                    <PlusCircle className="h-3.5 w-3.5" />
+                    <span>Añadir</span>
+                </Button>
+              )}
             </div>
              <div className="sm:hidden">
-                 <Button size="icon" className="h-8 w-8" onClick={() => handleOpenDialog()} disabled={!canWrite}>
+                {canWrite && (
+                 <Button size="icon" className="h-8 w-8" onClick={() => handleOpenDialog()}>
                     <PlusCircle className="h-4 w-4" />
                     <span className="sr-only">Añadir</span>
                 </Button>
+                )}
             </div>
-             {children && React.Children.map(children, (child: any) => 
-                child.type !== DropdownMenu && child
-             )}
+             {children}
         </div>
       </div>
       
@@ -248,19 +251,7 @@ export function DashboardPage<T extends { id: string; name?: string }>({
                         </TableCell>
                       ))}
                       <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button aria-haspopup="true" size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                            {canWrite && <DropdownMenuItem onClick={() => handleOpenDialog(item)}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>}
-                            {canDelete && <DropdownMenuItem onClick={() => onDelete(item)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar</DropdownMenuItem>}
-                             {children && React.Children.map(children, (child: any) => 
-                                child.type === DropdownMenu && React.cloneElement(child.props.children, { item })
-                              )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {renderDropdown(item)}
                       </TableCell>
                     </TableRow>
                   ))
@@ -318,5 +309,3 @@ export function DashboardPage<T extends { id: string; name?: string }>({
     </>
   );
 }
-
-    
