@@ -187,7 +187,7 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving, preselectedWarehou
                         onChange={e => setSearchTerm(e.target.value)}
                     />
                 </div>
-                <ScrollArea className="h-72 w-full rounded-md border p-4">
+                <ScrollArea className="h-48 md:h-72 w-full rounded-md border p-4">
                     <div className="space-y-4">
                         {filteredFields.map((field, index) => {
                             const originalIndex = fields.findIndex(f => f.id === field.id);
@@ -209,13 +209,13 @@ export function InventoryAdjustmentForm({ onSubmit, isSaving, preselectedWarehou
                                                     width="40"
                                                 />
                                             </div>
-                                            <FormLabel className="col-span-7 sm:col-span-6">
+                                            <FormLabel className="col-span-7">
                                                 {field.itemName}
                                                 <div className="text-xs text-muted-foreground font-normal">
                                                     Stock Sistema: {itemDetails?.currentStock || 0}
                                                 </div>
                                             </FormLabel>
-                                            <FormControl className="col-span-5 sm:col-span-4">
+                                            <FormControl className="col-span-4">
                                                 <Input
                                                     type="number"
                                                     placeholder="Cantidad"
