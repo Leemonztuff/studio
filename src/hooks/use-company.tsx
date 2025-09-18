@@ -73,26 +73,28 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         const userRef = doc(db, 'users', user.uid);
 
         const unsubscribe = onSnapshot(userRef, async (userSnap) => {
-            if (!userSnap.exists() || !userSnap.data().companies) {
-                setNeedsCompanySetup(true);
-                setCompanies([]);
-                setActiveCompanyState(null);
-                setCompanyRoles({});
-                setLoading(false);
+             // It might take a moment for the user doc to be created after signup.
+            if (!userSnap.exists()) {
+                // We don't set loading to false, just wait for the doc to appear.
+                // This prevents a "needs setup" flash for new users.
                 return;
             }
 
-            setNeedsCompanySetup(false);
-            const userCompanies = userSnap.data().companies as Record<string, UserRole>;
+            const userData = userSnap.data();
+            const userCompanies = userData.companies as Record<string, UserRole> || {};
+            
+            setCompanyRoles(userCompanies);
             const companyIds = Object.keys(userCompanies);
 
             if (companyIds.length === 0) {
                  setNeedsCompanySetup(true);
+                 setCompanies([]);
+                 setActiveCompanyState(null);
                  setLoading(false);
                  return;
             }
             
-            setCompanyRoles(userCompanies);
+            setNeedsCompanySetup(false);
             
             const companyPromises = companyIds.map(id => getDoc(doc(db, `companies/${id}/info/data`)));
             const companySnaps = await Promise.all(companyPromises);
@@ -102,8 +104,8 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 .filter(Boolean) as Company[];
             
             setCompanies(fetchedCompanies);
-
             setLoading(false);
+
         }, (error) => {
             console.error("Error fetching user companies:", error);
             setLoading(false);
@@ -233,17 +235,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 );
 
                 const invitationsSnapshot = await getDocs(invitationsQuery);
-                
-                // Set up base user document first
-                transaction.set(userRef, {
-                    uid: newUser.uid,
-                    email: newUser.email,
-                    displayName: newUser.displayName,
-                    photoURL: newUser.photoURL,
-                    createdAt: serverTimestamp(),
-                    stripeId: null,
-                    companies: {},
-                });
 
                 if (!invitationsSnapshot.empty) {
                     const invitationDoc = invitationsSnapshot.docs[0];

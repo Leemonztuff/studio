@@ -13,7 +13,7 @@ import {
 import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
-import { enableIndexedDbPersistence } from 'firebase/firestore';
+import { enableIndexedDbPersistence, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export interface User extends FirebaseUser {
   // We will add custom claims here later, e.g., roles.
@@ -83,6 +83,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         
         await updateProfile(firebaseUser, { displayName: name });
         
+        // **CRITICAL FIX**: Create the user document immediately after authentication
+        const userRef = doc(db, 'users', firebaseUser.uid);
+        await setDoc(userRef, {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: name,
+            photoURL: firebaseUser.photoURL,
+            createdAt: serverTimestamp(),
+            companies: {}, // Initialize with an empty map
+        });
+
         const updatedUser = { ...firebaseUser, displayName: name } as User;
         
         setUser(updatedUser); // Update local state

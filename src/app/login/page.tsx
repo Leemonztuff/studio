@@ -67,9 +67,9 @@ export default function LoginPage() {
         description: "Las credenciales son incorrectas. Por favor, intenta de nuevo.",
         variant: "destructive",
       });
+       setIsSubmitting(false);
     }
-    // No need to set isSubmitting to false, as successful navigation will unmount this component.
-    setIsSubmitting(false);
+    // On success, the AuthProvider will handle the redirect.
   };
 
   const handleSignUp = async (values: SignUpValues) => {
@@ -82,8 +82,9 @@ export default function LoginPage() {
             description: "Este email ya podría estar en uso o la contraseña es muy débil.",
             variant: "destructive",
         });
+        setIsSubmitting(false);
     } else {
-        // Now that the user is created, set up their company.
+        // Now that the user is created and their user document exists, set up their company.
         const { error: companyError } = await setupUserAndCompany(user, values.companyName);
         if (companyError) {
              toast({
@@ -91,15 +92,15 @@ export default function LoginPage() {
                 description: "No se pudo configurar tu empresa. Por favor, contacta a soporte.",
                 variant: "destructive",
             });
+             setIsSubmitting(false);
         } else {
-            toast({
+            // On success, AuthProvider will redirect to dashboard
+             toast({
                 title: "¡Registro Exitoso!",
                 description: "Ahora serás redirigido al dashboard.",
             });
         }
     }
-    // No need to set isSubmitting to false, as successful navigation will unmount this component.
-    setIsSubmitting(false);
   };
 
   if (authLoading) {
