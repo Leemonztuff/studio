@@ -9,13 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Inbox, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Inbox, Link as LinkIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import Image from "next/image";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { InventoryAdjustmentForm } from "@/app/dashboard/inventory-adjustments/inventory-adjustment-form";
-import { useInventoryAdjustments } from "@/hooks/use-inventory-adjustments";
+import { useCompany } from "@/hooks/use-company";
+import { useToast } from "@/hooks/use-toast";
 
 interface StockItem {
   id: string;
@@ -29,15 +28,15 @@ export default function WarehouseDetailPage() {
   const params = useParams();
   const router = useRouter();
   const warehouseId = params.id as string;
+  const { activeCompany } = useCompany();
+  const { toast } = useToast();
 
   const { warehouses, loading: loadingWarehouses } = useWarehouses();
   const { products, loading: loadingProducts } = useProducts();
   const { supplies, loading: loadingSupplies } = useSupplies();
-  const { createAdjustment, loading: isCreatingAdjustment } = useInventoryAdjustments();
   
   const [warehouse, setWarehouse] = useState<Warehouse | null>(null);
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
-  const [isAdjustmentFormOpen, setIsAdjustmentFormOpen] = useState(false);
   
   const loading = loadingWarehouses || loadingProducts || loadingSupplies;
 
@@ -52,26 +51,25 @@ export default function WarehouseDetailPage() {
     }
     setWarehouse(currentWarehouse);
     
-    // Check if products and supplies are loaded before proceeding
     if(loadingProducts || loadingSupplies) return;
 
     const getStockForWarehouse = (items: (Product[] | Supply[]), type: 'product' | 'supply') => {
         return items
-            .filter((item): item is Product | Supply => { // Type guard
+            .filter((item): item is Product | Supply => { 
                 const stock = (item as Product).stock || (item as Supply).stock;
                 if (type === 'product') {
                     const productStock = stock as Product['stock'];
-                    return !!(productStock && productStock[warehouseId] && productStock[warehouseId].physical > 0);
+                    return !!(productStock && productStock[warehouseId]);
                 }
                 const supplyStock = stock as Supply['stock'];
-                return !!(supplyStock && supplyStock[warehouseId] > 0);
+                return !!(supplyStock && supplyStock[warehouseId]);
             })
             .map((item): StockItem => {
                 let quantity = 0;
                 if (type === 'product') {
-                    quantity = (item as Product).stock![warehouseId].physical;
+                    quantity = (item as Product).stock![warehouseId]?.physical || 0;
                 } else {
-                    quantity = (item as Supply).stock![warehouseId];
+                    quantity = (item as Supply).stock![warehouseId] || 0;
                 }
                 return {
                     id: item.id,
@@ -90,11 +88,16 @@ export default function WarehouseDetailPage() {
 
   }, [loading, warehouses, products, supplies, warehouseId, loadingProducts, loadingSupplies]);
 
-  const handleAdjustmentSubmit = async (values: any) => {
-    await createAdjustment(values);
-    setIsAdjustmentFormOpen(false);
-    return true; // Indicate success to close dialog
+  const handleCopyLink = () => {
+    if (!activeCompany || !warehouseId) return;
+    const link = `${window.location.origin}/inventory/${activeCompany.id}/${warehouseId}`;
+    navigator.clipboard.writeText(link);
+    toast({
+        title: "¡Enlace Copiado!",
+        description: "El enlace para el conteo de inventario ha sido copiado al portapapeles."
+    });
   };
+
 
   if (loading && !warehouse) {
     return (
@@ -143,9 +146,9 @@ export default function WarehouseDetailPage() {
                 Inventario de: {warehouse.name}
             </h1>
           </div>
-           <Button onClick={() => setIsAdjustmentFormOpen(true)}>
-                <SlidersHorizontal className="mr-2 h-4 w-4" />
-                Iniciar Ajuste de Inventario
+           <Button onClick={handleCopyLink}>
+                <LinkIcon className="mr-2 h-4 w-4" />
+                Copiar Link de Conteo
             </Button>
       </div>
       <Card>
@@ -200,23 +203,6 @@ export default function WarehouseDetailPage() {
           </CardContent>
       </Card>
     </div>
-     <Dialog open={isAdjustmentFormOpen} onOpenChange={setIsAdjustmentFormOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="font-headline">Crear Ajuste de Inventario para: {warehouse.name}</DialogTitle>
-            <DialogDescription>
-                Realiza un conteo físico y registra las cantidades para ajustar tu stock. El almacén ya está seleccionado.
-            </DialogDescription>
-          </DialogHeader>
-           <div className="overflow-y-auto px-1">
-             <InventoryAdjustmentForm
-                onSubmit={handleAdjustmentSubmit}
-                isSaving={isCreatingAdjustment}
-                preselectedWarehouseId={warehouseId}
-             />
-           </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

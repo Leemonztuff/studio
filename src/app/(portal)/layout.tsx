@@ -3,8 +3,8 @@ import { Toaster } from "@/components/ui/toaster";
 import "../globals.css";
 
 export const metadata: Metadata = {
-  title: "Portal de Pedidos",
-  description: "Realiza tu pedido de forma rápida y sencilla.",
+  title: "PymeWise Portal",
+  description: "Portal de acceso para clientes y empleados.",
 };
 
 export default function PortalLayout({
