@@ -9,7 +9,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
 ```
 /companies/{companyId}/
   - info (colección, con un único doc 'data')
-  - members (colección) // NUEVO: para gestionar miembros del equipo
+  - members (colección)
   - clients (colección)
   - products (colección)
   - supplies (colección) // Materias primas y componentes
@@ -63,8 +63,8 @@ Almacena la información de cada usuario registrado en la plataforma, independie
   "photoURL": "string",
   "createdAt": "timestamp",
   "companies": {
-    "{companyId_1}": "admin",
-    "{companyId_2}": "salesperson"
+    "companyId_1": "admin",
+    "companyId_2": "salesperson"
   },
   "stripeId": "string"
 }
@@ -72,7 +72,7 @@ Almacena la información de cada usuario registrado en la plataforma, independie
 
 - **Campos Clave:**
   - `uid`: Identificador único del usuario, el mismo que en Firebase Auth.
-  - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa.
+  - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa. Este mapa es la fuente de verdad para determinar las membresías.
   - `stripeId`: ID del objeto `Customer` en Stripe, asociado a este usuario.
 
 ---
@@ -301,10 +301,16 @@ Almacena una copia de los datos públicos de los miembros del equipo para facili
     "clientName": "string",
     "shippingAddress": "string",
     "warehouseId": "string", // Almacén de origen del envío
+    "carrierId": "string",
+    "carrierName": "string",
+    "trackingNumber": "string",
     "status": "string", // "pending" | "in_transit" | "delivered" | "cancelled"
+    "dispatchDate": "timestamp",
+    "estimatedDeliveryDate": "timestamp",
     "items": "array",
     "relatedInvoiceId": "string",
     "notes": "string",
+    "numberOfPackages": "number",
     "createdAt": "timestamp"
 }
 ```

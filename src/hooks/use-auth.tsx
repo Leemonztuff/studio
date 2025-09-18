@@ -14,7 +14,6 @@ import { auth, db } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { Briefcase } from 'lucide-react';
 import { enableIndexedDbPersistence } from 'firebase/firestore';
-import { CompanyProvider } from './use-company';
 
 export interface User extends FirebaseUser {
   // We will add custom claims here later, e.g., roles.
@@ -125,9 +124,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={{ user, loading, signInWithEmail, signUpWithEmail, signOut: handleSignOut }}>
-      <CompanyProvider>
-        {children}
-      </CompanyProvider>
+      {children}
     </AuthContext.Provider>
   );
 };
