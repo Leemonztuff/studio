@@ -32,11 +32,13 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - inventory_adjustments (colección)
 ```
 
-Además, existirán colecciones a nivel raíz para los usuarios y las invitaciones:
+Además, existirán colecciones a nivel raíz para los usuarios, las invitaciones y la gestión de suscripciones del SaaS.
 
 ```
 /users/{userId}
 /invitations/{invitationId}
+/products/{productId} // Planes del SaaS (ej: Básico, Pro)
+/customers/{userId}/subscriptions/{subscriptionId} // Suscripciones de Stripe
 ```
 
 ---
@@ -62,13 +64,15 @@ Almacena la información de cada usuario registrado en la plataforma, independie
   "companies": {
     "{companyId_1}": "admin",
     "{companyId_2}": "salesperson"
-  }
+  },
+  "stripeId": "string" // ID del cliente en Stripe
 }
 ```
 
 - **Campos Clave:**
   - `uid`: Identificador único del usuario, el mismo que en Firebase Auth.
   - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa.
+  - `stripeId`: ID del objeto `Customer` en Stripe, asociado a este usuario.
 
 ---
 
@@ -97,7 +101,55 @@ Almacena las invitaciones pendientes para que nuevos usuarios se unan a una empr
 
 ---
 
-### 2.3. `companies`
+### 2.3. Colecciones de Suscripciones (Billing)
+
+Estas colecciones gestionan los planes del SaaS y las suscripciones de los clientes, y están diseñadas para integrarse con Stripe.
+
+#### 2.3.1. Planes del SaaS (`products`)
+
+- **Colección:** `/products`
+- **Documento:** `{productId}`
+
+##### Esquema JSON (`products/{productId}`)
+```json
+{
+    "name": "string", // "Básico", "Pro"
+    "description": "string",
+    "active": "boolean",
+    "role": "string", // Opcional: rol a asignar con este plan
+    "prices": [ // Subcolección
+        {
+            "priceId": "string",
+            "active": "boolean",
+            "currency": "string",
+            "unit_amount": "number", // en centavos
+            "type": "recurring",
+            "interval": "month"
+        }
+    ]
+}
+```
+
+#### 2.3.2. Suscripciones del Cliente (`customers`)
+
+- **Colección:** `/customers/{userId}/subscriptions`
+- **Documento:** `{subscriptionId}` (ID de la suscripción en Stripe)
+
+##### Esquema JSON (`customers/{userId}/subscriptions/{subscriptionId}`)
+```json
+{
+    "status": "string", // "active", "trialing", "past_due", "canceled"
+    "price": "reference", // a /products/{productId}/prices/{priceId}
+    "product": "reference", // a /products/{productId}
+    "current_period_start": "timestamp",
+    "current_period_end": "timestamp",
+    "cancel_at_period_end": "boolean",
+    "ended_at": "timestamp"
+}
+```
+---
+
+### 2.4. `companies`
 
 Colección raíz que contiene todas las empresas registradas.
 
@@ -132,7 +184,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.4. Productos (`products`)
+### 2.5. Productos (`products` dentro de `companies`)
 
 - **Colección:** `companies/{companyId}/products`
 - **Documento:** `{productId}`
@@ -169,7 +221,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.5. Insumos (`supplies`)
+### 2.6. Insumos (`supplies`)
 
 - **Colección:** `companies/{companyId}/supplies`
 - **Documento:** `{supplyId}`
@@ -191,7 +243,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.6. Notas de Pedido (`orders`)
+### 2.7. Notas de Pedido (`orders`)
 
 - **Colección:** `companies/{companyId}/orders`
 - **Documento:** `{orderId}`
@@ -219,7 +271,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.7. Remitos (`delivery_notes`)
+### 2.8. Remitos (`delivery_notes`)
 
 - **Colección:** `companies/{companyId}/delivery_notes`
 - **Documento:** `{deliveryNoteId}`
@@ -243,7 +295,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.8. Facturas de Venta (`invoices`)
+### 2.9. Facturas de Venta (`invoices`)
 
 - **Colección:** `companies/{companyId}/invoices`
 - **Documento:** `{invoiceId}`
@@ -271,7 +323,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.9. Recibos de Cobranza (`receipts`)
+### 2.10. Recibos de Cobranza (`receipts`)
 
 - **Colección:** `companies/{companyId}/receipts`
 - **Documento:** `{receiptId}`
@@ -298,7 +350,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.10. Órdenes de Trabajo (`work_orders`)
+### 2.11. Órdenes de Trabajo (`work_orders`)
 
 - **Colección:** `companies/{companyId}/work_orders`
 - **Documento:** `{workOrderId}`
@@ -334,7 +386,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.11. Lotes de Producción (`production_batches`)
+### 2.12. Lotes de Producción (`production_batches`)
 
 - **Colección:** `companies/{companyId}/production_batches`
 - **Documento:** `{batchId}`
@@ -354,7 +406,7 @@ Almacena los metadatos de la empresa.
 
 ---
 
-### 2.12. Ajustes de Inventario (`inventory_adjustments`)
+### 2.13. Ajustes de Inventario (`inventory_adjustments`)
 
 - **Colección:** `companies/{companyId}/inventory_adjustments`
 - **Documento:** `{adjustmentId}`
@@ -380,5 +432,3 @@ Almacena los metadatos de la empresa.
     "createdAt": "timestamp"
 }
 ```
-
-    
