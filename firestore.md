@@ -9,7 +9,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
 ```
 /companies/{companyId}/
   - info (colección, con un único doc 'data')
-  - members (colección) // NUEVO: para gestionar miembros del equipo
+  - members (colección)
   - clients (colección)
   - products (colección)
   - supplies (colección) // Materias primas y componentes
@@ -62,12 +62,17 @@ Almacena la información de cada usuario registrado en la plataforma, independie
   "displayName": "string",
   "photoURL": "string",
   "createdAt": "timestamp",
+  "companies": {
+    "companyId_1": "admin",
+    "companyId_2": "salesperson"
+  },
   "stripeId": "string"
 }
 ```
 
 - **Campos Clave:**
   - `uid`: Identificador único del usuario, el mismo que en Firebase Auth.
+  - `companies`: Un mapa donde la clave es el `companyId` y el valor es el rol del usuario en esa empresa. Este mapa es la fuente de verdad para determinar las membresías.
   - `stripeId`: ID del objeto `Customer` en Stripe, asociado a este usuario.
 
 ---
@@ -321,10 +326,13 @@ Almacena una copia de los datos públicos de los miembros del equipo para facili
 ```json
 {
     "invoiceNumber": "string",
+    "afipNumber": "string",
+    "cae": "string",
+    "caeDueDate": "string",
     "clientId": "string",
     "clientName": "string",
     "date": "timestamp",
-    "status": "string", // "pending" | "partially_paid" | "paid" | "cancelled"
+    "status": "string", // "pending" | "partially_paid" | "paid" | "cancelled" | "authorized"
     "items": "array",
     "subtotal": "number",
     "taxAmount": "number",

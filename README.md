@@ -14,6 +14,15 @@ To enable the CUIT lookup feature for Argentinian clients, you need to obtain an
 2.  Add the key to the `.env` file:
     `CUIT_API_KEY=your_secret_api_key`
 
+### AFIP Invoicing (Argentina)
+
+To enable electronic invoicing for Argentina, you need an API key from a provider like the one documented [here](https://documenter.getpostman.com/view/17046114/TzzHjXM3).
+
+1.  Obtain your API key from the service provider.
+2.  Add the key to the `.env` file:
+    `AFIP_API_KEY=your_secret_api_key`
+
+
 ### SaaS Subscriptions (Stripe)
 
 To enable paid subscriptions for companies, you need to configure Stripe.
