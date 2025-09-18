@@ -26,16 +26,26 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog"
 import { useCompany } from "@/hooks/use-company";
 import { useAuth } from "@/hooks/use-auth";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { InviteMemberForm, InviteMemberFormValues } from "./invite-member-form";
 
 
 export default function SettingsPage() {
-  const { activeCompany, resetCompanyData } = useCompany();
+  const { activeCompany, resetCompanyData, inviteMember } = useCompany();
   const { user } = useAuth();
   const [isResetting, setIsResetting] = useState(false);
+  const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const handleReset = async () => {
@@ -56,6 +66,23 @@ export default function SettingsPage() {
     setIsResetting(false);
   }
 
+  const handleInviteSubmit = async (values: InviteMemberFormValues) => {
+    const { error } = await inviteMember(values.email, values.role);
+    if(error){
+        toast({
+            title: "Error al invitar",
+            description: "No se pudo enviar la invitación. Intenta de nuevo.",
+            variant: "destructive"
+        });
+    } else {
+        toast({
+            title: "¡Invitación Enviada!",
+            description: `Se ha enviado una invitación a ${values.email}.`
+        });
+        setIsInviteDialogOpen(false);
+    }
+  }
+
   // Placeholder data for team members
   const teamMembers = user ? [{
     name: user.displayName,
@@ -64,132 +91,146 @@ export default function SettingsPage() {
   }] : [];
 
   return (
-    <div className="flex-1 space-y-6">
-       <div>
-        <h2 className="text-3xl font-bold tracking-tight font-headline">Ajustes</h2>
-        <p className="text-muted-foreground">Gestiona la configuración de tu empresa y los miembros del equipo.</p>
-      </div>
-      <Separator />
+    <>
+      <div className="flex-1 space-y-6">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight font-headline">Ajustes</h2>
+          <p className="text-muted-foreground">Gestiona la configuración de tu empresa y los miembros del equipo.</p>
+        </div>
+        <Separator />
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Building className="h-6 w-6"/>
-            <CardTitle className="font-headline">Perfil de la Empresa</CardTitle>
-          </div>
-          <CardDescription>Actualiza la información de tu empresa.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <Building className="h-6 w-6"/>
+              <CardTitle className="font-headline">Perfil de la Empresa</CardTitle>
+            </div>
+            <CardDescription>Actualiza la información de tu empresa.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="companyName">Nombre de la Empresa</Label>
+                <Input id="companyName" defaultValue={activeCompany?.name} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="companyId">ID Fiscal (CUIT)</Label>
+                <Input id="companyId" defaultValue={activeCompany?.taxId} />
+              </div>
+            </div>
             <div className="space-y-2">
-              <Label htmlFor="companyName">Nombre de la Empresa</Label>
-              <Input id="companyName" defaultValue={activeCompany?.name} />
+              <Label htmlFor="address">Dirección</Label>
+              <Input id="address" defaultValue={activeCompany?.address} />
             </div>
-             <div className="space-y-2">
-              <Label htmlFor="companyId">ID Fiscal (CUIT)</Label>
-              <Input id="companyId" defaultValue={activeCompany?.taxId} />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="address">Dirección</Label>
-            <Input id="address" defaultValue={activeCompany?.address} />
-          </div>
-          <Button>Guardar Cambios</Button>
-        </CardContent>
-      </Card>
+            <Button>Guardar Cambios</Button>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-              <UserPlus className="h-6 w-6"/>
-              <CardTitle className="font-headline">Miembros del Equipo</CardTitle>
-          </div>
-          <CardDescription>Invita y gestiona los roles de los miembros de tu equipo.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="flex justify-end mb-4">
-                <Button disabled>
-                    <UserPlus className="mr-2 h-4 w-4" /> Invitar Miembro
-                </Button>
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+                <UserPlus className="h-6 w-6"/>
+                <CardTitle className="font-headline">Miembros del Equipo</CardTitle>
             </div>
-           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Rol</TableHead>
-                <TableHead>
-                  <span className="sr-only">Acciones</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {teamMembers.map((member, index) => (
-                <TableRow key={index}>
-                  <TableCell className="font-medium">{member.name}</TableCell>
-                  <TableCell>{member.email}</TableCell>
-                  <TableCell>
-                      <span className="px-2 py-1 text-xs font-semibold rounded-full bg-primary/20 text-primary-foreground">
-                          {member.role}
-                      </span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" disabled>Editar</Button>
-                  </TableCell>
+            <CardDescription>Invita y gestiona los roles de los miembros de tu equipo.</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <div className="flex justify-end mb-4">
+                  <Button onClick={() => setIsInviteDialogOpen(true)}>
+                      <UserPlus className="mr-2 h-4 w-4" /> Invitar Miembro
+                  </Button>
+              </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Rol</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Acciones</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {teamMembers.map((member, index) => (
+                  <TableRow key={index}>
+                    <TableCell className="font-medium">{member.name}</TableCell>
+                    <TableCell>{member.email}</TableCell>
+                    <TableCell>
+                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-primary/20 text-primary-foreground">
+                            {member.role}
+                        </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" disabled>Editar</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
-       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <KeyRound className="h-6 w-6"/>
-            <CardTitle className="font-headline">Roles y Permisos</CardTitle>
-          </div>
-          <CardDescription>Define qué puede hacer cada rol dentro de la aplicación.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <p className="text-sm text-muted-foreground">
-                Próximamente: Podrás definir roles personalizados y asignar permisos específicos para cada acción.
-            </p>
-        </CardContent>
-      </Card>
-
-       <Card className="border-destructive">
-        <CardHeader>
-            <div className="flex items-center gap-3 text-destructive">
-                <AlertTriangle className="h-6 w-6"/>
-                <CardTitle className="font-headline">Zona de Peligro</CardTitle>
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <KeyRound className="h-6 w-6"/>
+              <CardTitle className="font-headline">Roles y Permisos</CardTitle>
             </div>
-        </CardHeader>
-        <CardContent>
-            <p className="text-sm text-muted-foreground mb-4">
-                Estas acciones son irreversibles. Por favor, asegúrate de que sabes lo que estás haciendo.
-            </p>
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive">Resetear Datos de la Empresa</Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                    <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Esta acción no se puede deshacer. Se borrarán permanentemente todos los datos de la empresa activa, incluyendo clientes, productos, ventas, compras y cualquier otro registro. Tu usuario y la configuración de la empresa se mantendrán.
-                    </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleReset} disabled={isResetting}>
-                        {isResetting ? "Reseteando..." : "Sí, entiendo las consecuencias, borrar todo"}
-                    </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </CardContent>
-      </Card>
-    </div>
+            <CardDescription>Define qué puede hacer cada rol dentro de la aplicación.</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <p className="text-sm text-muted-foreground">
+                  Próximamente: Podrás definir roles personalizados y asignar permisos específicos para cada acción.
+              </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-destructive">
+          <CardHeader>
+              <div className="flex items-center gap-3 text-destructive">
+                  <AlertTriangle className="h-6 w-6"/>
+                  <CardTitle className="font-headline">Zona de Peligro</CardTitle>
+              </div>
+          </CardHeader>
+          <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                  Estas acciones son irreversibles. Por favor, asegúrate de que sabes lo que estás haciendo.
+              </p>
+              <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                      <Button variant="destructive">Resetear Datos de la Empresa</Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                      <AlertDialogHeader>
+                      <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                          Esta acción no se puede deshacer. Se borrarán permanentemente todos los datos de la empresa activa, incluyendo clientes, productos, ventas, compras y cualquier otro registro. Tu usuario y la configuración de la empresa se mantendrán.
+                      </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleReset} disabled={isResetting}>
+                          {isResetting ? "Reseteando..." : "Sí, entiendo las consecuencias, borrar todo"}
+                      </AlertDialogAction>
+                      </AlertDialogFooter>
+                  </AlertDialogContent>
+              </AlertDialog>
+          </CardContent>
+        </Card>
+      </div>
+
+       <Dialog open={isInviteDialogOpen} onOpenChange={setIsInviteDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                  <DialogTitle className="font-headline">Invitar Nuevo Miembro</DialogTitle>
+                  <DialogDescription>
+                      Ingresa el email y asigna un rol al nuevo miembro para tu empresa.
+                  </DialogDescription>
+              </DialogHeader>
+              <InviteMemberForm onSubmit={handleInviteSubmit} />
+          </DialogContent>
+      </Dialog>
+    </>
   );
 }

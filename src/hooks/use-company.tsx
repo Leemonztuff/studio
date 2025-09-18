@@ -3,7 +3,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from './use-auth';
 
@@ -26,6 +26,7 @@ interface CompanyContextType {
     setActiveCompany: (companyId: string) => void;
     createCompanyForUser: (companyName: string) => Promise<{error: any}>;
     resetCompanyData: () => Promise<{error: any}>;
+    inviteMember: (email: string, role: string) => Promise<{error?: any}>;
     loading: boolean;
 }
 
@@ -190,8 +191,28 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
     }, [activeCompany]);
 
+    const inviteMember = useCallback(async (email: string, role: string) => {
+        if (!activeCompany || !user) {
+            return { error: 'No active company or user session.' };
+        }
+        try {
+            const invitationsRef = collection(db, `companies/${activeCompany.id}/invitations`);
+            await addDoc(invitationsRef, {
+                email,
+                role,
+                status: 'pending',
+                invitedBy: user.uid,
+                createdAt: serverTimestamp(),
+            });
+            return {};
+        } catch (error: any) {
+            console.error("Error sending invitation:", error);
+            return { error };
+        }
+    }, [activeCompany, user]);
+
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, resetCompanyData, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, needsCompanySetup, setActiveCompany, createCompanyForUser, resetCompanyData, inviteMember, loading }}>
             {children}
         </CompanyContext.Provider>
     );

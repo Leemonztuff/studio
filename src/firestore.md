@@ -30,6 +30,7 @@ La base de la arquitectura es la colección `companies`. Cada documento dentro d
   - warehouses (colección)
   - notifications (colección)
   - inventory_adjustments (colección)
+  - invitations (colección) // NUEVO: Para gestionar invitaciones de equipo
 ```
 
 Además, existirá una colección a nivel raíz para los usuarios de la plataforma:
@@ -351,6 +352,24 @@ Almacena los metadatos de la empresa.
         }
     ],
     "notes": "string",
+    "createdAt": "timestamp"
+}
+```
+
+---
+
+### 2.12. Invitaciones (`invitations`)
+
+- **Colección:** `companies/{companyId}/invitations`
+- **Documento:** `{invitationId}`
+
+#### Esquema JSON
+```json
+{
+    "email": "string",
+    "role": "string", // "admin", "salesperson", etc.
+    "status": "string", // "pending" | "accepted"
+    "invitedBy": "string", // UID del usuario que envió la invitación
     "createdAt": "timestamp"
 }
 ```
