@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { UserPlus, Building, KeyRound, AlertTriangle } from "lucide-react";
+import { UserPlus, Building, KeyRound, AlertTriangle, Loader2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -35,9 +35,13 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog"
-import { useCompany } from "@/hooks/use-company";
+import { useCompany, CompanyUpdateInput } from "@/hooks/use-company";
 import { useAuth } from "@/hooks/use-auth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useToast } from "@/hooks/use-toast";
 import { InviteMemberForm, InviteMemberFormValues } from "./invite-member-form";
 import { useTeamMembers } from "@/hooks/use-team-members";
@@ -45,12 +49,41 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 
 
+const companyProfileSchema = z.object({
+    name: z.string().min(2, "El nombre de la empresa es obligatorio."),
+    taxId: z.string().optional(),
+    address: z.string().optional(),
+});
+type CompanyProfileValues = z.infer<typeof companyProfileSchema>;
+
+
 export default function SettingsPage() {
-  const { activeCompany, activeRole, resetCompanyData, inviteMember } = useCompany();
+  const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo } = useCompany();
   const { teamMembers, loading: loadingMembers } = useTeamMembers();
   const [isResetting, setIsResetting] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const { toast } = useToast();
+
+  const form = useForm<CompanyProfileValues>({
+      resolver: zodResolver(companyProfileSchema),
+      defaultValues: {
+          name: activeCompany?.name || "",
+          taxId: activeCompany?.taxId || "",
+          address: activeCompany?.address || "",
+      }
+  });
+  
+  useEffect(() => {
+    if (activeCompany) {
+      form.reset({
+        name: activeCompany.name || "",
+        taxId: activeCompany.taxId || "",
+        address: activeCompany.address || "",
+      });
+    }
+  }, [activeCompany, form]);
+
 
   const handleReset = async () => {
     setIsResetting(true);
@@ -87,6 +120,24 @@ export default function SettingsPage() {
     }
   }
   
+  const handleProfileSubmit = async (values: CompanyProfileValues) => {
+    setIsSavingProfile(true);
+    const { error } = await updateCompanyInfo(values);
+     if (error) {
+      toast({
+        title: "Error al guardar",
+        description: "No se pudieron guardar los cambios.",
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "¡Perfil Guardado!",
+        description: "La información de tu empresa ha sido actualizada.",
+      });
+    }
+    setIsSavingProfile(false);
+  }
+
   const getRoleBadge = (role: string) => {
     const lowerCaseRole = role.toLowerCase();
     let variant: "default" | "secondary" | "outline" = "secondary";
@@ -108,30 +159,66 @@ export default function SettingsPage() {
         <Separator />
 
         <Card>
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <Building className="h-6 w-6"/>
-              <CardTitle className="font-headline">Perfil de la Empresa</CardTitle>
-            </div>
-            <CardDescription>Actualiza la información de tu empresa.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="companyName">Nombre de la Empresa</Label>
-                <Input id="companyName" defaultValue={activeCompany?.name} disabled={!isAdmin} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="companyId">ID Fiscal (CUIT)</Label>
-                <Input id="companyId" defaultValue={activeCompany?.taxId} disabled={!isAdmin}/>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="address">Dirección</Label>
-              <Input id="address" defaultValue={activeCompany?.address} disabled={!isAdmin}/>
-            </div>
-            <Button disabled={!isAdmin}>Guardar Cambios</Button>
-          </CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleProfileSubmit)}>
+              <CardHeader>
+                <div className="flex items-center gap-3">
+                  <Building className="h-6 w-6"/>
+                  <CardTitle className="font-headline">Perfil de la Empresa</CardTitle>
+                </div>
+                <CardDescription>Actualiza la información de tu empresa.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                 <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nombre de la Empresa</FormLabel>
+                        <FormControl>
+                           <Input {...field} disabled={!isAdmin} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <FormField
+                    control={form.control}
+                    name="taxId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>ID Fiscal (CUIT)</FormLabel>
+                        <FormControl>
+                           <Input {...field} disabled={!isAdmin} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="address"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Dirección</FormLabel>
+                        <FormControl>
+                           <Input {...field} disabled={!isAdmin} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </CardContent>
+              <CardFooter>
+                 <Button type="submit" disabled={!isAdmin || isSavingProfile}>
+                    {isSavingProfile && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                    {isSavingProfile ? "Guardando..." : "Guardar Cambios"}
+                </Button>
+              </CardFooter>
+            </form>
+          </Form>
         </Card>
 
         {isAdmin && (

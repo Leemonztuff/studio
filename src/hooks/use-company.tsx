@@ -3,7 +3,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where } from 'firebase/firestore';
+import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
 
@@ -19,6 +19,8 @@ export interface Company {
     activityStartDate?: string;
 }
 
+export type CompanyUpdateInput = Pick<Company, 'name' | 'taxId' | 'address'>;
+
 type UserRole = "admin" | "salesperson" | "operator" | "accountant";
 
 interface CompanyContextType {
@@ -31,6 +33,7 @@ interface CompanyContextType {
     setupUserAndCompany: (user: User, companyName: string) => Promise<{error?: any}>;
     resetCompanyData: () => Promise<{error: any}>;
     inviteMember: (email: string, role: string) => Promise<{error?: any}>;
+    updateCompanyInfo: (data: CompanyUpdateInput) => Promise<{error?: any}>;
     loading: boolean;
 }
 
@@ -277,7 +280,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             return { error: 'No active company or user session.' };
         }
         try {
-            // Invitations are stored in a root collection for easier lookup by new users.
             const invitationsRef = collection(db, `invitations`);
             await addDoc(invitationsRef, {
                 companyId: activeCompany.id,
@@ -295,8 +297,26 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
     }, [activeCompany, user]);
 
+    const updateCompanyInfo = useCallback(async (data: CompanyUpdateInput) => {
+        if (!activeCompany) return { error: "No active company selected" };
+        try {
+            const companyInfoRef = doc(db, `companies/${activeCompany.id}/info`, 'data');
+            await updateDoc(companyInfoRef, data);
+            
+            // Update local state to reflect changes immediately
+            const updatedCompany = { ...activeCompany, ...data };
+            setActiveCompanyState(updatedCompany);
+            setCompanies(prev => prev.map(c => c.id === activeCompany.id ? updatedCompany : c));
+            
+            return { error: null };
+        } catch (error: any) {
+            console.error("Error updating company info:", error);
+            return { error };
+        }
+    }, [activeCompany]);
+
     return (
-        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, loading }}>
+        <CompanyContext.Provider value={{ companies, activeCompany, activeRole, needsCompanySetup, setActiveCompany, createCompanyForUser, setupUserAndCompany, resetCompanyData, inviteMember, updateCompanyInfo, loading }}>
             {children}
         </CompanyContext.Provider>
     );
