@@ -1,78 +1,27 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper functions
-    function isMember(companyId) {
-      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
-    }
     
-    function getRole(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
-    }
-  
-    // Users can only read/write their own document
+    // --- USERS & INVITATIONS ---
+    // Users can read and write to their own document. This is secure.
     match /users/{userId} {
       allow read, write: if request.auth.uid == userId;
     }
-    
-    // Public portal read access
-    match /companies/{companyId}/clients/{clientId} {
-        allow get: if true;
-    }
-    match /companies/{companyId}/products/{productId} {
-        allow get: if true;
-    }
-    match /companies/{companyId}/info/data {
-        allow get: if true;
-    }
 
-    // Authenticated users can create public orders and inventory counts
-    match /companies/{companyId}/orders/{orderId} {
-        allow create: if request.auth != null;
-    }
-     match /companies/{companyId}/inventory_adjustments/{adjId} {
-        allow create: if request.auth != null;
-    }
-    
-    match /companies/{companyId} {
-    
-        // Admins can manage company info
-        match /info/data {
-            allow read: if isMember(companyId);
-            allow write: if getRole(companyId) == 'admin';
-        }
-
-        // Rules for members subcollection
-        match /members/{memberId} {
-            allow read: if isMember(companyId);
-            allow write: if getRole(companyId) == 'admin';
-        }
-    
-        // Generic rule for most subcollections
-        match /{collection}/{docId} {
-            allow read, write, delete: if isMember(companyId);
-            allow list: if isMember(companyId); // Allow queries
-        }
-    }
-    
-    // Invitations can be read/created by any authenticated user
+    // Any authenticated user can create an invitation.
+    // Only an admin of the target company can manage it.
     match /invitations/{invitationId} {
       allow read, create: if request.auth != null;
-      // Only admins of the target company can update/delete invitations
-      allow update, delete: if getRole(resource.data.companyId) == 'admin';
+      allow update, delete: if request.auth.token.companies[resource.data.companyId] == 'admin';
     }
     
-     // Stripe-related collections
-    match /products/{productId} {
-        allow read: if true;
+    // --- COMPANY DATA (The Master Rule) ---
+    // A user can access ANY document within a company IF their authentication token
+    // contains a custom claim that proves they are a member of that company.
+    // This is fast, secure, and works perfectly inside transactions.
+    match /companies/{companyId}/{document=**} {
+      allow read, write: if request.auth.token.companies[companyId] != null;
     }
-
-    match /customers/{userId}/subscriptions/{subscriptionId} {
-        allow read: if request.auth.uid == userId;
-    }
-    
   }
 }

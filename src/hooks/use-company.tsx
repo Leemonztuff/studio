@@ -103,6 +103,9 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             docs.forEach((docSnap, index) => {
                 if (docSnap.exists()) {
                     fetchedCompanies.push({ id: companyIds[index], ...docSnap.data() } as Company);
+                } else {
+                    // This can happen if a company is deleted but not removed from the user's map.
+                    console.warn(`Company with ID ${companyIds[index]} not found in 'companies' collection.`);
                 }
             });
             setCompanies(fetchedCompanies);
@@ -126,7 +129,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             }
             setLoading(false);
         }).catch(error => {
-            console.error("Error fetching initial company data:", error);
+            console.error("Error fetching user's companies:", error);
             setLoading(false);
         });
 
@@ -163,16 +166,16 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [user, activeCompany]);
 
     const setActiveCompany = useCallback(async (companyId: string) => {
-        if (!user?.companies || !user.companies[companyId]) return;
-
-        // Force token refresh to get new custom claims if logic were implemented
-        await user.getIdToken(true);
+        if (!user || !user.companies || !user.companies[companyId]) return;
 
         const newActiveCompany = companies.find(c => c.id === companyId);
         if (newActiveCompany) {
             setActiveCompanyState(newActiveCompany);
             setActiveRole(user.companies[companyId] as UserRole);
             localStorage.setItem('activeCompanyId', companyId);
+            
+            // Force a token refresh to get new custom claims from the backend function
+            await user.getIdToken(true);
             window.location.reload();
         }
     }, [companies, user]);
@@ -207,6 +210,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                     [`companies.${newCompanyRef.id}`]: 'admin',
                 });
             });
+
+            // After successfully creating the company, refresh the token to get new claims
+            await user.getIdToken(true);
+            window.location.reload(); // Reload to apply the new company context
 
             return { error: null };
         } catch (error: any) {
