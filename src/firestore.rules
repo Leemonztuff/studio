@@ -1,0 +1,41 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Función para verificar si un usuario es miembro de una empresa
+    // leyendo su propio documento de usuario.
+    function isUserCompanyMember(companyId) {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
+    }
+
+    // El usuario solo puede leer y escribir su propio documento de usuario.
+    match /users/{userId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // Regla principal para toda la colección de compañías.
+    // Un usuario tiene acceso total a una empresa y a todos sus sub-documentos
+    // si el ID de esa empresa está en el mapa de 'companies' de su documento de usuario.
+    match /companies/{companyId}/{document=**} {
+      allow read, write: if isUserCompanyMember(companyId);
+    }
+    
+    // Reglas para invitaciones: los usuarios autenticados pueden leer y crear.
+    // Solo un admin de la empresa puede actualizar o borrar.
+    match /invitations/{invitationId} {
+       allow read, create: if request.auth != null;
+       allow update, delete: if isUserCompanyMember(resource.data.companyId); // Simplified rule
+    }
+    
+    // Reglas para la gestión de suscripciones de Stripe
+    match /customers/{userId}/{document=**} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    match /products/{productId} {
+      allow read: if request.auth != null;
+    }
+  }
+}

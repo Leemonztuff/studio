@@ -82,7 +82,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             return;
         }
 
-        setLoading(true);
         const userCompanies = user.companies || {};
         const companyIds = Object.keys(userCompanies);
 
@@ -95,6 +94,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
         
         setNeedsCompanySetup(false);
+        setLoading(true);
 
         const companyPromises = companyIds.map(id => getDoc(doc(db, `companies/${id}/info`, 'data')));
         
@@ -162,8 +162,11 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         return () => unsubscribe();
     }, [user, activeCompany]);
 
-    const setActiveCompany = useCallback((companyId: string) => {
+    const setActiveCompany = useCallback(async (companyId: string) => {
         if (!user?.companies || !user.companies[companyId]) return;
+
+        // Force token refresh to get new custom claims if logic were implemented
+        await user.getIdToken(true);
 
         const newActiveCompany = companies.find(c => c.id === companyId);
         if (newActiveCompany) {
