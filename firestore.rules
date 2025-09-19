@@ -3,59 +3,63 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is a member of a specific company.
-    // This function relies on the /companies/{companyId}/members collection being readable.
+    // --- Helper Functions ---
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Checks if the requesting user exists in the members subcollection for a given company.
     function isMember(companyId) {
       return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
 
-    // Rules for root collections
+    // Safely gets the role of the requesting user for a given company.
+    function getRole(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
+    }
+
+
+    // --- Root Collections ---
     match /users/{userId} {
       // Users can read and write to their own user document.
-      allow read, write: if request.auth.uid == userId;
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
     match /invitations/{invitationId} {
-      // Any authenticated user can read invitations (to check if they have one).
-      // Only admins of the target company can create invitations.
-      allow read: if request.auth != null;
-      allow create: if get(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/members/$(request.auth.uid)).data.role == 'admin';
-      // The user being invited can update the invitation to accept it.
-      allow update: if request.auth.token.email == resource.data.email;
+      allow read: if isAuthenticated();
+      // Only admins of the target company can create invitations for it.
+      allow create: if getRole(request.resource.data.companyId) == 'admin';
+      // Only the invited user can accept the invitation.
+      allow update: if isAuthenticated() && request.resource.data.email == request.auth.token.email;
     }
-
+    
     // SaaS product definitions are public to read.
     match /products/{productId} {
-      allow read: if true;
-      allow write: if false; // Managed from console only.
+        allow get: if true;
+        allow list, write: if false; // Disallow listing all plans and all writes.
     }
-
-    // Stripe customer and subscription data is private to the user.
+    
+    // Stripe customer subscriptions are private to the user.
     match /customers/{userId}/{document=**} {
-      allow read, write: if request.auth.uid == userId;
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Main multi-tenant rules for company-specific data.
-    match /companies/{companyId} {
 
-      // The company's public info document is readable by anyone for public portals.
-      match /info/data {
-          allow get: if true;
-          allow list, write: if isMember(companyId);
+    // --- Multi-Tenant Company Rules ---
+    match /companies/{companyId} {
+      
+      // Allow authenticated users to read the list of members.
+      // This is crucial to break the "chicken-and-egg" permission problem.
+      // It's safe because members documents only contain public-ish info.
+      match /members/{memberId} {
+        allow read: if isAuthenticated();
+        // Only admins can add, update, or remove members.
+        allow write: if getRole(companyId) == 'admin';
       }
       
-      // PUBLIC READ on members collection is CRITICAL to break the permission loop.
-      // Any authenticated user can see who is in a company. This is safe as it only contains public info.
-      // WRITE is restricted to admins of that company.
-      match /members/{memberId} {
-        allow read: if request.auth != null;
-        allow write: if get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role == 'admin';
-      }
-
-      // This is the master rule for ALL OTHER subcollections within a company.
-      // It grants full read and write access IF AND ONLY IF the user is a verified member of the company.
-      // This single rule secures and enables all transactional data like clients, products, orders, etc.
-      match /{allOtherCollections}/{docId} {
+      // This is the CATCH-ALL rule for ALL other subcollections in a company.
+      // It grants full read/write access if the user is a verified member.
+      match /{collection}/{docId} {
         allow read, write: if isMember(companyId);
       }
     }
