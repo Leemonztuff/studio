@@ -16,9 +16,13 @@ import { useSupplies } from "@/hooks/use-supplies";
 import { LatestOrders } from "./latest-orders";
 import { ActionableAlerts } from "./actionable-alerts";
 import { TreasuryBalances } from "./treasury-balances";
+import { useCompany } from "@/hooks/use-company";
+import { OnboardingGuide } from "./onboarding-guide";
+import { useWarehouses } from "@/hooks/use-warehouses";
 
 
 export default function DashboardPage() {
+  const { activeCompany } = useCompany();
   const { invoices, loading: invoicesLoading } = useInvoices();
   const { clients, loading: clientsLoading } = useClients();
   const { orders, loading: ordersLoading } = useOrders();
@@ -26,8 +30,15 @@ export default function DashboardPage() {
   const { adjustments, loading: adjustmentsLoading } = useInventoryAdjustments();
   const { products, loading: productsLoading } = useProducts();
   const { supplies, loading: suppliesLoading } = useSupplies();
+  const { warehouses, loading: warehousesLoading } = useWarehouses();
 
-  const loading = invoicesLoading || clientsLoading || ordersLoading || accountsLoading || adjustmentsLoading || productsLoading || suppliesLoading;
+
+  const loading = invoicesLoading || clientsLoading || ordersLoading || accountsLoading || adjustmentsLoading || productsLoading || suppliesLoading || warehousesLoading;
+
+  const showOnboarding = useMemo(() => {
+    if (loading || !activeCompany) return false;
+    return accounts.length === 0 && warehouses.length === 0;
+  }, [loading, activeCompany, accounts, warehouses]);
 
   const dashboardData = useMemo(() => {
     if (loading) return {
@@ -88,6 +99,8 @@ export default function DashboardPage() {
   }
 
   return (
+    <>
+    {showOnboarding && activeCompany && <OnboardingGuide companyName={activeCompany.name} />}
     <div className="grid gap-4 md:gap-8 lg:grid-cols-3">
       {/* Main Column */}
       <div className="grid auto-rows-max items-start gap-4 md:gap-8 lg:col-span-2">
@@ -133,6 +146,6 @@ export default function DashboardPage() {
         <TreasuryBalances accounts={accounts} loading={loading} />
       </div>
     </div>
+    </>
   );
 }
-
