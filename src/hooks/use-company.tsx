@@ -95,68 +95,42 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
         
         setNeedsCompanySetup(false);
+
+        const companyPromises = companyIds.map(id => getDoc(doc(db, `companies/${id}/info`, 'data')));
         
-        const unsubscribes = companyIds.map(id => {
-            const companyInfoRef = doc(db, `companies/${id}/info`, 'data');
-            return onSnapshot(companyInfoRef, (snap) => {
-                if (snap.exists()) {
-                    const companyData = { id, ...snap.data() } as Company;
-                    setCompanies(prev => {
-                        const existingIndex = prev.findIndex(c => c.id === id);
-                        if (existingIndex > -1) {
-                            const newCompanies = [...prev];
-                            newCompanies[existingIndex] = companyData;
-                            return newCompanies;
-                        }
-                        return [...prev, companyData];
-                    });
+        Promise.all(companyPromises).then(docs => {
+            const fetchedCompanies: Company[] = [];
+            docs.forEach((docSnap, index) => {
+                if (docSnap.exists()) {
+                    fetchedCompanies.push({ id: companyIds[index], ...docSnap.data() } as Company);
                 }
-                // setLoading(false) should be outside the map to avoid multiple triggers
-            }, (error) => {
-                 console.error(`Error fetching company ${id}:`, error);
-                 setLoading(false);
             });
+            setCompanies(fetchedCompanies);
+
+            const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
+            let companyToSelect = fetchedCompanies.find(c => c.id === lastActiveCompanyId && userCompanies[c.id]);
+
+            if (!companyToSelect && fetchedCompanies.length > 0) {
+                companyToSelect = fetchedCompanies[0];
+            }
+            
+            if (companyToSelect) {
+                setActiveCompanyState(companyToSelect);
+                setActiveRole(userCompanies[companyToSelect.id] as UserRole);
+                localStorage.setItem('activeCompanyId', companyToSelect.id);
+            } else {
+                 setNeedsCompanySetup(true);
+                 setActiveCompanyState(null);
+                 setActiveRole(null);
+                 localStorage.removeItem('activeCompanyId');
+            }
+            setLoading(false);
+        }).catch(error => {
+            console.error("Error fetching initial company data:", error);
+            setLoading(false);
         });
-        
-        Promise.all(companyIds.map(id => getDoc(doc(db, `companies/${id}/info`, 'data'))))
-            .then(() => setLoading(false))
-            .catch(() => setLoading(false));
 
-
-        return () => unsubscribes.forEach(unsub => unsub());
     }, [user]);
-
-    useEffect(() => {
-        if (!user || loading || companies.length === 0) {
-          if (!user || (user && Object.keys(user.companies || {}).length === 0)) {
-            setNeedsCompanySetup(true);
-          }
-          return;
-        }
-        
-        const userCompanies = user.companies || {};
-
-        const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
-        let companyToSelect = companies.find(c => c.id === lastActiveCompanyId && userCompanies[c.id]);
-
-        if (!companyToSelect) {
-            const firstValidCompanyId = Object.keys(userCompanies)[0];
-            companyToSelect = companies.find(c => c.id === firstValidCompanyId);
-        }
-        
-        if (companyToSelect) {
-            setActiveCompanyState(companyToSelect);
-            setActiveRole(userCompanies[companyToSelect.id] as UserRole);
-            localStorage.setItem('activeCompanyId', companyToSelect.id);
-        } else {
-            // This case happens if user is removed from their only company
-            setNeedsCompanySetup(true);
-            setActiveCompanyState(null);
-            setActiveRole(null);
-            localStorage.removeItem('activeCompanyId');
-        }
-
-    }, [companies, loading, user]);
 
 
     useEffect(() => {
@@ -426,3 +400,4 @@ export const useCompany = () => {
     }
     return context;
 };
+

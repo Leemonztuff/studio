@@ -1,141 +1,83 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Función para verificar si un usuario es miembro de una empresa.
-    function isMember(companyId) {
-      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
-    }
-
-    // Función para obtener el rol de un usuario en una empresa.
-    function getRole(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
-    }
-
-    // Los usuarios pueden leer/escribir su propio documento de usuario.
+    // Los usuarios solo pueden leer/escribir su propio documento de usuario.
     match /users/{userId} {
-      allow read, update: if request.auth.uid == userId;
-      allow create: if request.auth.uid != null;
-    }
-    
-    // Cualquiera puede crear una invitación, pero solo el invitado puede aceptarla.
-    match /invitations/{invitationId} {
-        allow read, create: if request.auth != null;
-        allow update: if request.auth.uid == resource.data.acceptedByUid || isMember(resource.data.companyId);
-    }
-    
-    // Los datos de suscripción son privados para cada usuario.
-    match /customers/{userId}/{document=**} {
       allow read, write: if request.auth.uid == userId;
     }
 
-    // La información de la empresa y todas sus subcolecciones.
-    match /companies/{companyId} {
+    // Un usuario puede leer/escribir cualquier documento dentro de una empresa
+    // si su ID de usuario está en el mapa 'companies' de su propio documento de usuario.
+    // Esta es la regla principal que asegura la arquitectura multi-inquilino.
+    match /companies/{companyId}/{document=**} {
+      allow read, write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
+    }
     
-      // La información general de la empresa es legible por miembros y editable por admins.
-      match /info/data {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin';
-      }
+    // Reglas para invitaciones
+    match /invitations/{invitationId} {
+      // Cualquier usuario autenticado puede leer y crear invitaciones.
+      allow read, create: if request.auth != null;
+      // Solo un admin de la empresa de la invitación puede actualizarla o borrarla.
+      allow update, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[resource.data.companyId] == 'admin';
+    }
 
-      // La lista de miembros es legible por otros miembros.
-      // Un usuario puede ser creado/eliminado solo por un admin.
-      // Un usuario solo puede actualizar su propio rol si es admin.
-      match /members/{memberId} {
-        allow read: if isMember(companyId);
-        allow create, delete: if getRole(companyId) == 'admin';
-        allow update: if getRole(companyId) == 'admin' || request.auth.uid == memberId;
-      }
-      
-      // Regla general para todas las subcolecciones transaccionales.
-      // Si eres miembro, puedes leer y escribir. La lógica de negocio más fina
-      // (ej. "solo un vendedor puede crear un cliente") se delega a la aplicación.
-      // Las eliminaciones se restringen a los administradores para mayor seguridad.
-      match /clients/{clientId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /products/{productId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /supplies/{supplyId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /suppliers/{supplierId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /carriers/{carrierId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /warehouses/{warehouseId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /covenants/{covenantId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-       match /pricelists/{pricelistId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /orders/{orderId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-       match /proforma_invoices/{proformaId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /delivery_notes/{deliveryNoteId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-       match /invoices/{invoiceId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-       match /receipts/{receiptId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /purchases/{purchaseId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /expenses/{expenseId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /treasury_accounts/{accountId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /cash_flow_entries/{entryId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /work_orders/{workOrderId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /production_batches/{batchId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-      match /inventory_adjustments/{adjustmentId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
-       match /notifications/{notificationId} {
-        allow read, create, update: if isMember(companyId);
-        allow delete: if getRole(companyId) == 'admin';
-      }
+    // Reglas para suscripciones (Stripe)
+    match /customers/{userId}/{document=**} {
+        allow read: if request.auth.uid == userId;
+    }
+
+    // --- REGLAS PARA PORTALES PÚBLICOS ---
+    
+    // Permite la lectura PÚBLICA de la información de la empresa y el cliente para el portal de pedidos.
+    match /companies/{companyId}/info/data {
+      allow get: if true;
+    }
+    match /companies/{companyId}/clients/{clientId} {
+      allow get: if true;
+    }
+
+    // Permite la lectura PÚBLICA de productos activos para el portal de pedidos.
+    match /companies/{companyId}/products/{productId} {
+      allow get: if resource.data.status == 'active';
+    }
+
+    // Permite la lectura PÚBLICA de convenios y listas de precios.
+    match /companies/{companyId}/covenants/{covenantId} {
+      allow get: if true;
+    }
+    match /companies/{companyId}/pricelists/{pricelistId} {
+        allow get: if true;
+    }
+    
+    // Permite que CUALQUIERA (con el enlace) cree una nueva nota de pedido a través del portal.
+    match /companies/{companyId}/orders/{orderId} {
+        allow create: if true; 
+    }
+    // Permite que CUALQUIERA (con el enlace) cree una nueva proforma a través del portal.
+    match /companies/{companyId}/proforma_invoices/{proformaId} {
+        allow create: if true;
+    }
+
+    // Permite la lectura PÚBLICA de almacenes para el formulario de inventario
+    match /companies/{companyId}/warehouses/{warehouseId} {
+        allow get: if true;
+    }
+    // Permite la lectura PÚBLICA de insumos para el formulario de inventario
+    match /companies/{companyId}/supplies/{supplyId} {
+        allow get: if true;
+    }
+    
+    // Permite que CUALQUIERA (con el enlace) cree un nuevo ajuste de inventario.
+    match /companies/{companyId}/inventory_adjustments/{adjustmentId} {
+        allow create: if true;
+    }
+
+    // Permite la creación de notificaciones por parte de cualquiera (portales públicos)
+    match /companies/{companyId}/notifications/{notificationId} {
+      allow create: if true;
     }
   }
 }
