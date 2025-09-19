@@ -62,7 +62,6 @@ const CompanyContext = createContext<CompanyContextType | undefined>(undefined);
 export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     const { user, signUpWithEmail } = useAuth();
     const [companies, setCompanies] = useState<Company[]>([]);
-    const [companyRoles, setCompanyRoles] = useState<Record<string, UserRole>>({});
     const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
     const [activeRole, setActiveRole] = useState<UserRole | null>(null);
     const [subscription, setSubscription] = useState<Subscription | null>(null);
@@ -76,7 +75,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             setCompanies([]);
             setActiveCompanyState(null);
             setActiveRole(null);
-            setCompanyRoles({});
             setSubscription(null);
             setNeedsCompanySetup(false);
             setLoading(false);
@@ -86,8 +84,6 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
         setLoading(true);
         const userCompanies = user.companies || {};
-        setCompanyRoles(userCompanies);
-        
         const companyIds = Object.keys(userCompanies);
 
         if (companyIds.length === 0) {
@@ -106,51 +102,61 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
                 if (snap.exists()) {
                     const companyData = { id, ...snap.data() } as Company;
                     setCompanies(prev => {
-                        const existing = prev.find(c => c.id === id);
-                        if (existing) {
-                            return prev.map(c => c.id === id ? companyData : c);
+                        const existingIndex = prev.findIndex(c => c.id === id);
+                        if (existingIndex > -1) {
+                            const newCompanies = [...prev];
+                            newCompanies[existingIndex] = companyData;
+                            return newCompanies;
                         }
                         return [...prev, companyData];
                     });
                 }
-                 setLoading(false);
+                // setLoading(false) should be outside the map to avoid multiple triggers
             }, (error) => {
                  console.error(`Error fetching company ${id}:`, error);
                  setLoading(false);
             });
         });
+        
+        Promise.all(companyIds.map(id => getDoc(doc(db, `companies/${id}/info`, 'data'))))
+            .then(() => setLoading(false))
+            .catch(() => setLoading(false));
+
 
         return () => unsubscribes.forEach(unsub => unsub());
     }, [user]);
 
     useEffect(() => {
-        if (loading) return;
-
-        if (companies.length === 0) {
-            if (user && Object.keys(companyRoles).length === 0) {
-                setNeedsCompanySetup(true);
-            }
-            setActiveCompanyState(null);
-            setActiveRole(null);
-            setSubscription(null);
-            return;
-        }
-
-        const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
-        let companyToSelect = companies.find(c => c.id === lastActiveCompanyId);
-        if (!companyToSelect) {
-            companyToSelect = companies[0];
+        if (!user || loading || companies.length === 0) {
+          if (!user || (user && Object.keys(user.companies || {}).length === 0)) {
+            setNeedsCompanySetup(true);
+          }
+          return;
         }
         
-        setActiveCompanyState(companyToSelect);
-        setActiveRole(companyRoles[companyToSelect.id] || null);
-        if (companyToSelect.id) {
+        const userCompanies = user.companies || {};
+
+        const lastActiveCompanyId = localStorage.getItem('activeCompanyId');
+        let companyToSelect = companies.find(c => c.id === lastActiveCompanyId && userCompanies[c.id]);
+
+        if (!companyToSelect) {
+            const firstValidCompanyId = Object.keys(userCompanies)[0];
+            companyToSelect = companies.find(c => c.id === firstValidCompanyId);
+        }
+        
+        if (companyToSelect) {
+            setActiveCompanyState(companyToSelect);
+            setActiveRole(userCompanies[companyToSelect.id] as UserRole);
             localStorage.setItem('activeCompanyId', companyToSelect.id);
         } else {
+            // This case happens if user is removed from their only company
+            setNeedsCompanySetup(true);
+            setActiveCompanyState(null);
+            setActiveRole(null);
             localStorage.removeItem('activeCompanyId');
         }
 
-    }, [companies, loading, user, companyRoles]);
+    }, [companies, loading, user]);
 
 
     useEffect(() => {
@@ -183,14 +189,16 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
     }, [user, activeCompany]);
 
     const setActiveCompany = useCallback((companyId: string) => {
+        if (!user?.companies || !user.companies[companyId]) return;
+
         const newActiveCompany = companies.find(c => c.id === companyId);
         if (newActiveCompany) {
             setActiveCompanyState(newActiveCompany);
-            setActiveRole(companyRoles[newActiveCompany.id] || null);
+            setActiveRole(user.companies[companyId] as UserRole);
             localStorage.setItem('activeCompanyId', companyId);
             window.location.reload();
         }
-    }, [companies, companyRoles]);
+    }, [companies, user]);
 
     const createCompanyForUser = useCallback(async (companyName: string) => {
         if (!user) return { error: "User not authenticated" };

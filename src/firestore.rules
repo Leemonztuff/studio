@@ -3,106 +3,60 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // HELPER FUNCTIONS
-    function isUserAuthenticated() {
-      return request.auth != null;
-    }
 
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-    
-    // Check if the user is a member of the company by checking the /members subcollection
-    function isMember(companyId) {
-      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
-    }
-    
-    // Get the user's role in a specific company
-    function getRole(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
-    }
-    
-    // ROOT COLLECTIONS
+    // Regla 1: Acceso a la colección de usuarios
+    // Cualquiera puede crear un usuario nuevo (registrarse).
+    // Un usuario solo puede leer o actualizar su propio documento.
     match /users/{userId} {
-      // Users can read and update their own document. Creation is handled by backend.
-      allow read, update: if isOwner(userId);
-      allow create: if isUserAuthenticated();
-      allow delete: if false; // Users should not be able to delete their own account document
+      allow create: if request.auth != null;
+      allow read, update: if request.auth.uid == userId;
     }
-
+    
+    // Regla 2: Invitaciones
+    // Un usuario autenticado puede crear invitaciones.
+    // Un usuario autenticado puede leer invitaciones dirigidas a su email.
     match /invitations/{invitationId} {
-      allow read: if isUserAuthenticated();
-      // Only admins of the target company can create invitations
-      allow create: if getRole(request.resource.data.companyId) == 'admin';
-      // Only the invited user can accept/update it
-      allow update: if request.auth.token.email == resource.data.email;
+        allow create: if request.auth != null;
+        allow read, update: if request.resource.data.email == request.auth.email;
     }
 
-    // Publicly readable SaaS product plans
-    match /products/{productId} {
-      allow read: if true;
-      allow write: if false; // Managed from console/backend
+    // Regla 3: Colección de Empresas
+    // Regla maestra que gobierna el acceso a toda la información de las empresas.
+    match /companies/{companyId}/{document=**} {
+      // PERMISO MAESTRO:
+      // Permite leer o escribir CUALQUIER documento dentro de una empresa si
+      // el ID de esa empresa está en la lista de compañías del usuario que hace la solicitud.
+      // Esta es la única verificación necesaria y rompe los ciclos de dependencia.
+      allow read, write: if request.auth.uid != null && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies;
     }
     
-    // Stripe customer data, only accessible by the owner
-    match /customers/{userId}/{document=**} {
-      allow read, write: if isOwner(userId);
-    }
+    // Reglas para los portales públicos.
+    // Permiten la lectura de datos específicos sin autenticación, pero solo para GET, no para LIST.
     
-    
-    // --- MAIN COMPANY DATA RULES ---
-    match /companies/{companyId} {
-    
-      // Any member can read the company's main info document
-      match /info/data {
-        allow read: if isMember(companyId);
-        // Only admins can update company info
-        allow write: if getRole(companyId) == 'admin';
-      }
-      
-      // KEY RULE: Allow any authenticated user to READ the members list.
-      // This is necessary to break the "chicken-and-egg" problem. The client
-      // needs to read this list to determine if the user has access. This is safe
-      // as the member list contains non-sensitive data (name, role).
-      match /members/{memberId} {
-        allow read: if isUserAuthenticated();
-        // Writing (adding/removing/changing roles) is restricted to admins.
-        allow write: if getRole(companyId) == 'admin';
-      }
-      
-      // BLANKET RULE: For all other subcollections (clients, products, orders, etc.)
-      // the user MUST be a member of the company.
-      match /{collection}/{docId} {
-        allow read, write: if isMember(companyId);
-      }
-    }
-    
-    // --- PUBLIC PORTAL OVERRIDES ---
-    // These rules specifically open up GET access for unauthenticated
-    // users on specific documents needed for public-facing portals.
-    match /companies/{companyId}/products/{productId} {
+    // Portal de Clientes: Lectura de info de la empresa, el cliente, productos, convenios y listas.
+    match /companies/{companyId}/info/data {
         allow get: if true;
     }
     match /companies/{companyId}/clients/{clientId} {
-       allow get: if true;
+        allow get: if true;
     }
+     match /companies/{companyId}/covenants/{covenantId} {
+        allow get: if true;
+    }
+     match /companies/{companyId}/pricelists/{pricelistId} {
+        allow get: if true;
+    }
+    match /companies/{companyId}/products/{productId} {
+        allow get: if true;
+    }
+
+    // Portal de Inventario: Lectura de info de la empresa, almacén, productos e insumos.
     match /companies/{companyId}/warehouses/{warehouseId} {
         allow get: if true;
     }
     match /companies/{companyId}/supplies/{supplyId} {
         allow get: if true;
     }
-    match /companies/{companyId}/covenants/{covenantId} {
-        allow get: if true;
-    }
-     match /companies/{companyId}/pricelists/{pricelistId} {
-        allow get: if true;
-    }
-     match /companies/{companyId}/info/data {
-        allow get: if true; // Allow reading company info for public portals
-     }
+
   }
 }
-
-    
