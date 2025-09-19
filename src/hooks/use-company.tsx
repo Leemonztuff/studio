@@ -3,7 +3,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot, arrayUnion, deleteField } from 'firebase/firestore';
+import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot, deleteField } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
 
@@ -85,47 +85,42 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
 
         setLoading(true);
-        const userRef = doc(db, 'users', user.uid);
+        const userCompanies = (user as any).companies as Record<string, UserRole> || {};
+        
+        setCompanyRoles(userCompanies);
+        const companyIds = Object.keys(userCompanies);
 
-        const unsubscribe = onSnapshot(userRef, async (userSnap) => {
-            if (!userSnap.exists()) {
-                console.warn("User document not found yet for UID:", user.uid);
-                setLoading(false);
-                return;
-            }
-
-            const userData = userSnap.data();
-            const userCompanies = userData.companies as Record<string, UserRole> || {};
-            
-            setCompanyRoles(userCompanies);
-            const companyIds = Object.keys(userCompanies);
-
-            if (companyIds.length === 0) {
-                 setNeedsCompanySetup(true);
-                 setCompanies([]);
-                 setActiveCompanyState(null);
+        if (companyIds.length === 0) {
+             setNeedsCompanySetup(true);
+             setCompanies([]);
+             setActiveCompanyState(null);
+             setLoading(false);
+             return;
+        }
+        
+        setNeedsCompanySetup(false);
+        
+        const unsubscribes = companyIds.map(id => {
+            const companyInfoRef = doc(db, `companies/${id}/info/data`);
+            return onSnapshot(companyInfoRef, (snap) => {
+                if (snap.exists()) {
+                    const companyData = { id, ...snap.data() } as Company;
+                    setCompanies(prev => {
+                        const existing = prev.find(c => c.id === id);
+                        if (existing) {
+                            return prev.map(c => c.id === id ? companyData : c);
+                        }
+                        return [...prev, companyData];
+                    });
+                }
                  setLoading(false);
-                 return;
-            }
-            
-            setNeedsCompanySetup(false);
-            
-            const companyPromises = companyIds.map(id => getDoc(doc(db, `companies/${id}/info/data`)));
-            const companySnaps = await Promise.all(companyPromises);
-            
-            const fetchedCompanies = companySnaps
-                .map((snap, index) => snap.exists() ? ({ id: companyIds[index], ...snap.data() } as Company) : null)
-                .filter(Boolean) as Company[];
-            
-            setCompanies(fetchedCompanies);
-            setLoading(false);
-
-        }, (error) => {
-            console.error("Error fetching user companies:", error);
-            setLoading(false);
+            }, (error) => {
+                 console.error(`Error fetching company ${id}:`, error);
+                 setLoading(false);
+            });
         });
 
-        return () => unsubscribe();
+        return () => unsubscribes.forEach(unsub => unsub());
     }, [user]);
 
     useEffect(() => {
@@ -420,3 +415,5 @@ export const useCompany = () => {
     }
     return context;
 };
+
+    
