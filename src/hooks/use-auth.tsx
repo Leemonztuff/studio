@@ -18,6 +18,7 @@ import { enableIndexedDbPersistence, doc, setDoc, serverTimestamp, getDoc } from
 
 export interface User extends FirebaseUser {
   stripeId?: string;
+  companies?: Record<string, string>;
 }
 
 interface AuthContextType {
@@ -37,7 +38,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
   
   useEffect(() => {
-    // Enable offline persistence for Firestore. This should only be done once.
     try {
         enableIndexedDbPersistence(db)
           .catch((err) => {
@@ -109,7 +109,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             stripeId: null, // Stripe ID is not created on sign up
         });
 
-        const updatedUser = { ...firebaseUser, displayName: name, stripeId: undefined } as User;
+        const updatedUser = { ...firebaseUser, displayName: name, stripeId: undefined, companies: {} } as User;
         
         setUser(updatedUser);
         return { user: updatedUser, error: null };

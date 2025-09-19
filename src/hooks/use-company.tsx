@@ -4,7 +4,7 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { doc, getDoc, collection, runTransaction, serverTimestamp, getDocs, writeBatch, deleteDoc, addDoc, query, where, updateDoc, Timestamp, limit, onSnapshot, deleteField } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { useAuth, User } from './use-auth';
 
 // Simple interface for company data
@@ -85,8 +85,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
 
         setLoading(true);
-        // Corrected Flow: Get roles directly from the user object provided by useAuth
-        const userCompanies = (user as any).companies as Record<string, UserRole> || {};
+        const userCompanies = user.companies || {};
         setCompanyRoles(userCompanies);
         
         const companyIds = Object.keys(userCompanies);
@@ -233,15 +232,12 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
 
     const setupUserAndCompany = useCallback(async (signUpData: SignUpData) => {
         try {
-            // This transaction is complex because it involves auth and external services.
-            // We create the user first, and if that succeeds, we create the company.
             const { user, error } = await signUpWithEmail(signUpData.name, signUpData.email, signUpData.password);
             
             if (error || !user) {
                 throw error || new Error("User creation failed.");
             }
 
-            // After user is created, check for invitations or create a new company
              await runTransaction(db, async (transaction) => {
                 const invitationsRef = collection(db, 'invitations');
                 const invQuery = query(invitationsRef, where("email", "==", signUpData.email), where("status", "==", "pending"), limit(1));
@@ -398,9 +394,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             const userRef = doc(db, 'users', user.uid);
             await updateDoc(userRef, { stripeId: customerId });
             
-            // This is a client-side update for the current session user object
-            // This does not re-trigger the auth state listener but makes the new stripeId available immediately.
-            auth.currentUser?.getIdToken(true); // Force refresh token to get new claims if any
+            auth.currentUser?.getIdToken(true);
             
             return customerId;
         } catch (error: any) {
@@ -424,7 +418,3 @@ export const useCompany = () => {
     }
     return context;
 };
-
-    
-
-    
