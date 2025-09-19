@@ -383,8 +383,12 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         if (!user || user.stripeId) return user?.stripeId || null;
         
         try {
+            const idToken = await user.getIdToken();
             const response = await fetch('/api/create-stripe-customer', {
                 method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${idToken}`
+                }
             });
             const { customerId } = await response.json();
 
@@ -392,6 +396,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
             
             const userRef = doc(db, 'users', user.uid);
             await updateDoc(userRef, { stripeId: customerId });
+            
+            // This is a client-side update for the current session user object
+            // This does not re-trigger the auth state listener but makes the new stripeId available immediately.
+            auth.currentUser?.getIdToken(true); // Force refresh token to get new claims if any
             
             return customerId;
         } catch (error: any) {

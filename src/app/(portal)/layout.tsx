@@ -18,8 +18,8 @@ export default function PortalLayout({
     <AuthProvider>
         <CompanyProvider>
             {children}
-            <Toaster />
         </CompanyProvider>
+        <Toaster />
     </AuthProvider>
   );
 }
