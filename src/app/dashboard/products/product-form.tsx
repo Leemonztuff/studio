@@ -32,6 +32,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { Combobox, ComboboxOption } from "@/components/ui/combobox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import React from 'react';
+import { Label } from "@/components/ui/label";
 
 export const productSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
@@ -220,15 +221,16 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                             warehouses.length > 0 ? (
                                 <div className="space-y-4">
                                   {warehouses.map(warehouse => (
+                                    <div key={warehouse.id} className="grid grid-cols-2 items-center gap-4">
+                                      <Label htmlFor={`stock-${warehouse.id}`}>{warehouse.name}</Label>
                                       <FormField
-                                          key={warehouse.id}
                                           control={form.control}
                                           name={`stock.${warehouse.id}.physical`}
                                           render={({ field }) => (
-                                              <FormItem className="grid grid-cols-2 items-center gap-4">
-                                                  <FormLabel>{warehouse.name}</FormLabel>
+                                              <FormItem>
                                                   <FormControl>
                                                       <Input
+                                                          id={`stock-${warehouse.id}`}
                                                           type="number"
                                                           placeholder="0"
                                                           {...field}
@@ -237,9 +239,11 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
                                                           disabled={isComposition}
                                                       />
                                                   </FormControl>
+                                                  <FormMessage />
                                               </FormItem>
                                           )}
                                       />
+                                    </div>
                                   ))}
                                 </div>
                             ) : (
@@ -338,3 +342,5 @@ export function ProductForm({ onSubmit, defaultValues, isSaving }: ProductFormPr
     </Form>
   );
 }
+
+    
