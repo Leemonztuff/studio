@@ -30,6 +30,8 @@ import {
   Landmark,
   Bell,
   Warehouse,
+  Building,
+  ChevronsUpDown
 } from 'lucide-react';
 
 import {
@@ -46,7 +48,16 @@ import {
   SidebarMenuButton,
   SidebarFooter,
 } from '@/components/ui/sidebar';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useCompany } from '@/hooks/use-company';
+import { Button } from './ui/button';
+import { Skeleton } from './ui/skeleton';
 
 const mainMenuItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
@@ -178,6 +189,35 @@ const hasPermission = (activeRole: string | null, allowedRoles?: string[]) => {
     return allowedRoles.includes(activeRole);
 }
 
+const CompanySelector = () => {
+    const { activeCompany, companies, setActiveCompany, loading: companyLoading } = useCompany();
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="w-full justify-center group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:p-2 h-auto p-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                    {companyLoading ? <Skeleton className="h-5 w-full" /> : 
+                    activeCompany ? (
+                        <>
+                            <Building className="h-5 w-5" />
+                            <span className="truncate group-data-[collapsible=icon]:hidden ml-2">{activeCompany.name}</span>
+                        </>
+                    ) : "Seleccionar Empresa"}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50 group-data-[collapsible=icon]:hidden" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56" side="right" align="start">
+                <DropdownMenuLabel>Mis Empresas</DropdownMenuLabel>
+                {companies.map(company => (
+                    <DropdownMenuItem key={company.id} onSelect={() => setActiveCompany(company.id)}>
+                        {company.name}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 export default function AppSidebar() {
   const pathname = usePathname();
   const { activeRole } = useCompany();
@@ -245,6 +285,9 @@ export default function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+            <SidebarMenuItem>
+                <CompanySelector />
+            </SidebarMenuItem>
             <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Ajustes" isActive={pathname.startsWith('/dashboard/settings')}>
                     <Link href="/dashboard/settings">

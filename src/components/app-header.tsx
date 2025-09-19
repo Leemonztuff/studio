@@ -4,8 +4,6 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import {
   Search,
-  Building,
-  ChevronsUpDown,
   Bell,
   Check,
 } from "lucide-react";
@@ -27,16 +25,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
-import { useCompany } from "@/hooks/use-company";
-import { Skeleton } from "./ui/skeleton";
 import { useNotifications } from "@/hooks/use-notifications";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { formatDistanceToNow } from "date-fns";
 import { es } from 'date-fns/locale';
+import { GlobalSearch } from "./global-search";
 
 const breadcrumbNameMap: { [key: string]: string } = {
   '/dashboard': 'Dashboard',
@@ -62,7 +58,6 @@ const breadcrumbNameMap: { [key: string]: string } = {
 export default function AppHeader() {
   const pathname = usePathname();
   const { user, signOut } = useAuth();
-  const { activeCompany, companies, setActiveCompany, loading: companyLoading } = useCompany();
   const { notifications, markAllAsRead } = useNotifications();
   const pathnames = pathname.split('/').filter(x => x);
 
@@ -100,49 +95,31 @@ export default function AppHeader() {
           })}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="relative ml-auto flex items-center gap-4">
+      <div className="relative ml-auto flex items-center gap-2 md:gap-4">
         
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="w-[200px] justify-between">
-                    {companyLoading ? <Skeleton className="h-5 w-3/4" /> : 
-                    activeCompany ? (
-                        <>
-                            <Building className="mr-2 h-4 w-4" />
-                            <span className="truncate">{activeCompany.name}</span>
-                        </>
-                    ) : "Seleccionar Empresa"}
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-[200px]" align="end">
-                <DropdownMenuLabel>Mis Empresas</DropdownMenuLabel>
-                {companies.map(company => (
-                    <DropdownMenuItem key={company.id} onSelect={() => setActiveCompany(company.id)}>
-                        {company.name}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <GlobalSearch />
 
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                 <Button variant="outline" size="icon" className="relative">
+                 <Button variant="outline" size="icon" className="relative h-9 w-9">
                     <Bell className="h-4 w-4" />
                     {unreadCount > 0 && (
                         <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">
                             {unreadCount}
                         </span>
                     )}
+                    <span className="sr-only">Notificaciones</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80">
                 <Card className="border-0 shadow-none">
                     <CardHeader className="flex-row items-center justify-between p-4">
                         <CardTitle className="text-lg font-headline">Notificaciones</CardTitle>
-                        <Button variant="ghost" size="sm" onClick={markAllAsRead} disabled={unreadCount === 0}>
-                            <Check className="mr-2 h-4 w-4" /> Marcar como leídas
-                        </Button>
+                        {unreadCount > 0 && 
+                          <Button variant="ghost" size="sm" onClick={markAllAsRead}>
+                              <Check className="mr-2 h-4 w-4" /> Marcar como leídas
+                          </Button>
+                        }
                     </CardHeader>
                     <CardContent className="p-0">
                         {notifications.length > 0 ? (
@@ -177,7 +154,7 @@ export default function AppHeader() {
             <Button
                 variant="outline"
                 size="icon"
-                className="overflow-hidden rounded-full"
+                className="overflow-hidden rounded-full h-9 w-9"
             >
                 <Image
                 src={user?.photoURL || "https://picsum.photos/seed/10/36/36"}
