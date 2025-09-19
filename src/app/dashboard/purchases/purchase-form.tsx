@@ -14,6 +14,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useSuppliers } from "@/hooks/use-suppliers";
 import { useProducts } from "@/hooks/use-products";
@@ -358,5 +359,7 @@ export function PurchaseForm({ onSubmit, defaultValues, isSaving }: PurchaseForm
     </Form>
   );
 }
+
+    
 
     
