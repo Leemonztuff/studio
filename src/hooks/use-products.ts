@@ -33,6 +33,7 @@ export interface Product {
 
 // Interface for new product data (without id and timestamps)
 export type ProductInput = Omit<Product, "id" | "createdAt" | "updatedAt">;
+export type ProductFormValues = ProductInput;
 export type ProductUpdateInput = Partial<ProductInput>;
 
 export function useProducts() {
@@ -58,7 +59,7 @@ export function useProducts() {
         const initialStock: Record<string, { physical: number; committed: number }> = {};
         if (dataToSave.stock) {
           for (const whId in dataToSave.stock) {
-            initialStock[whId] = { physical: Number(dataToSave.stock[whId]) || 0, committed: 0 };
+            initialStock[whId] = { physical: Number((dataToSave.stock[whId] as any)?.physical || dataToSave.stock[whId]) || 0, committed: 0 };
           }
         }
         dataToSave.stock = initialStock;
@@ -68,6 +69,7 @@ export function useProducts() {
         ...dataToSave,
         updatedAt: serverTimestamp(),
       });
+      return true;
     },
     [addItem]
   );
@@ -83,14 +85,15 @@ export function useProducts() {
       } else if (productData.stock) {
         // Ensure format is correct when updating
         const updatedStock: Record<string, { physical: number; committed: number }> = {};
+        const oldProduct = products.find(p => p.id === productId);
         for (const whId in productData.stock) {
            const currentVal = productData.stock[whId];
-           if (typeof currentVal === 'number') {
-             // This might happen from old data, let's keep committed value if it exists.
-             const oldStockEntry = products.find(p => p.id === productId)?.stock?.[whId];
-             updatedStock[whId] = { physical: currentVal, committed: oldStockEntry?.committed || 0 };
+           if (typeof (currentVal as any)?.physical === 'number') {
+             updatedStock[whId] = { physical: (currentVal as any).physical || 0, committed: (currentVal as any).committed || 0 };
            } else {
-             updatedStock[whId] = { physical: currentVal.physical || 0, committed: currentVal.committed || 0 };
+             // This might happen from old data or form initialization, let's keep committed value if it exists.
+             const oldCommitted = oldProduct?.stock?.[whId]?.committed || 0;
+             updatedStock[whId] = { physical: Number(currentVal) || 0, committed: oldCommitted };
            }
         }
         dataToUpdate.stock = updatedStock;
@@ -100,6 +103,7 @@ export function useProducts() {
         ...dataToUpdate,
         updatedAt: serverTimestamp(),
       });
+      return true;
     },
     [updateItem, products]
   );
