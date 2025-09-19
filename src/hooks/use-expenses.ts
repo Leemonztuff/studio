@@ -6,6 +6,7 @@ import { Timestamp } from "firebase/firestore";
 import { useCollection } from "./use-collection";
 import { useToast } from "./use-toast";
 import { createExpense as createExpenseService, updateExpense as updateExpenseService, deleteExpense as deleteExpenseService } from "@/services/expense-service";
+import { useCompany } from "./use-company";
 
 
 export interface Expense {
@@ -33,6 +34,7 @@ export type ExpenseFormValues = {
 export type ExpenseUpdateInput = Partial<ExpenseFormValues>;
 
 export function useExpenses() {
+  const { activeCompany } = useCompany();
   const { toast } = useToast();
   const {
     data: expenses,
@@ -41,8 +43,9 @@ export function useExpenses() {
 
 
   const addExpense = useCallback(async (expenseData: ExpenseFormValues) => {
+      if (!activeCompany) throw new Error("No active company found");
       try {
-        await createExpenseService(expenseData);
+        await createExpenseService(activeCompany.id, expenseData);
         toast({
           title: "Gasto Registrado",
           description: "El gasto y el movimiento de caja han sido registrados.",
@@ -57,11 +60,12 @@ export function useExpenses() {
         });
         return false;
       }
-    }, [toast]);
+    }, [activeCompany, toast]);
 
   const updateExpense = useCallback(async (expenseId: string, expenseData: ExpenseUpdateInput) => {
+      if (!activeCompany) throw new Error("No active company found");
       try {
-        await updateExpenseService(expenseId, expenseData);
+        await updateExpenseService(activeCompany.id, expenseId, expenseData);
         toast({
           title: "Gasto Actualizado",
           description: "El gasto y el movimiento de caja han sido actualizados.",
@@ -76,11 +80,12 @@ export function useExpenses() {
         });
         return false;
       }
-    }, [toast]);
+    }, [activeCompany, toast]);
 
   const deleteExpense = useCallback(async (expenseId: string) => {
+    if (!activeCompany) throw new Error("No active company found");
     try {
-      await deleteExpenseService(expenseId);
+      await deleteExpenseService(activeCompany.id, expenseId);
       toast({
         title: "Gasto Eliminado",
         description: "El gasto y el movimiento de caja asociado han sido eliminados.",
@@ -93,7 +98,7 @@ export function useExpenses() {
           variant: "destructive",
         });
     }
-  }, [toast]);
+  }, [activeCompany, toast]);
 
   return { expenses, loading, addExpense, updateExpense, deleteExpense };
 }

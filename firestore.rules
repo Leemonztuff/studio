@@ -1,61 +1,78 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Función para verificar si el usuario es miembro de la empresa
+  
+    // Helper functions
     function isMember(companyId) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
+      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
-
-    // El usuario solo puede leer/escribir su propio documento
+    
+    function getRole(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
+    }
+  
+    // Users can only read/write their own document
     match /users/{userId} {
       allow read, write: if request.auth.uid == userId;
     }
+    
+    // Public portal read access
+    match /companies/{companyId}/clients/{clientId} {
+        allow get: if true;
+    }
+    match /companies/{companyId}/products/{productId} {
+        allow get: if true;
+    }
+    match /companies/{companyId}/info/data {
+        allow get: if true;
+    }
 
-    // Reglas para las colecciones dentro de cada empresa
+    // Authenticated users can create public orders and inventory counts
+    match /companies/{companyId}/orders/{orderId} {
+        allow create: if request.auth != null;
+    }
+     match /companies/{companyId}/inventory_adjustments/{adjId} {
+        allow create: if request.auth != null;
+    }
+    
     match /companies/{companyId} {
-      
-      // Permite leer la información de la empresa si eres miembro
-      match /info/data {
-        allow read: if isMember(companyId);
-        allow write: if isMember(companyId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] == 'admin';
-      }
+    
+        // Admins can manage company info
+        match /info/data {
+            allow read: if isMember(companyId);
+            allow write: if getRole(companyId) == 'admin';
+        }
 
-      // Permite a los usuarios autenticados leer la lista de miembros para verificar roles
-      match /members/{memberId} {
-        allow read: if request.auth != null;
-        allow write: if isMember(companyId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] == 'admin';
-      }
-
-      // Regla especial para ajustes de inventario para permitir la consulta del número
-      match /inventory_adjustments/{adjustmentId} {
-        allow list, read: if isMember(companyId);
-        allow create, update: if isMember(companyId);
-      }
-      
-      // Regla para el resto de las subcolecciones de la empresa
-      match /{collection}/{docId} {
-        allow read, write: if isMember(companyId);
-      }
+        // Rules for members subcollection
+        match /members/{memberId} {
+            allow read: if isMember(companyId);
+            allow write: if getRole(companyId) == 'admin';
+        }
+    
+        // Generic rule for most subcollections
+        match /{collection}/{docId} {
+            allow read, write, delete: if isMember(companyId);
+            allow list: if isMember(companyId); // Allow queries
+        }
     }
-
-    // Reglas para colecciones a nivel raíz (invitaciones, suscripciones, etc.)
+    
+    // Invitations can be read/created by any authenticated user
     match /invitations/{invitationId} {
-       allow read, create: if request.auth != null;
-       // Solo un admin de la empresa objetivo puede modificar o borrar la invitación
-       allow update, delete: if isMember(resource.data.companyId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[resource.data.companyId] == 'admin';
+      allow read, create: if request.auth != null;
+      // Only admins of the target company can update/delete invitations
+      allow update, delete: if getRole(resource.data.companyId) == 'admin';
+    }
+    
+     // Stripe-related collections
+    match /products/{productId} {
+        allow read: if true;
     }
 
-    // Los productos y clientes de Stripe son gestionados por el backend (webhooks)
-    // Se puede restringir el acceso si fuera necesario, pero por ahora se deja abierto
-    // para la lógica del backend.
-    match /customers/{userId}/{document=**} {
-      allow read, write: if request.auth.uid == userId;
+    match /customers/{userId}/subscriptions/{subscriptionId} {
+        allow read: if request.auth.uid == userId;
     }
-     match /products/{productId}/{document=**} {
-      allow read;
-      allow write: if false; // Nadie puede escribir los productos del SaaS desde el cliente
-    }
+    
   }
 }

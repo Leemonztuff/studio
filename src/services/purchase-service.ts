@@ -19,6 +19,7 @@ import {
     getDocs,
     increment,
     Timestamp,
+    where,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { receiveStock } from './inventory-service';
@@ -135,7 +136,7 @@ export async function updatePurchase(companyId: string, purchaseId: string, purc
 
         // Revert old transaction
         if (oldStatus === 'received') {
-            const itemsToSubtract = oldData.items.map(i => ({...i, quantity: -i.quantity}));
+            const itemsToSubtract = oldData.items.map(i => ({...i, quantity: -i.quantity, itemId: i.itemId, itemType: i.itemType}));
             await receiveStock(transaction, companyId, itemsToSubtract, oldData.warehouseId);
         }
         const oldAccountRef = doc(getCompanyCollection(companyId, "treasury_accounts"), oldData.treasuryAccountId);
@@ -213,7 +214,7 @@ export async function deletePurchase(companyId: string, purchaseId: string): Pro
         
         // Revert changes
         if (purchase.status === 'received') {
-            const itemsToSubtract = purchase.items.map(i => ({...i, quantity: -i.quantity}));
+            const itemsToSubtract = purchase.items.map(i => ({...i, quantity: -i.quantity, itemId: i.itemId, itemType: i.itemType}));
             await receiveStock(transaction, companyId, itemsToSubtract, purchase.warehouseId);
         }
         const accountRef = doc(getCompanyCollection(companyId, "treasury_accounts"), purchase.treasuryAccountId);
