@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { UserPlus, Building, KeyRound, AlertTriangle, Loader2, CreditCard, MoreHorizontal, Trash2 } from "lucide-react";
+import { UserPlus, Building, KeyRound, AlertTriangle, Loader2, CreditCard, MoreHorizontal, Trash2, Palette, Sun, Moon, Laptop } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -57,6 +57,8 @@ import { Badge } from "@/components/ui/badge";
 import { createCheckoutSession } from "@/ai/flows/create-checkout-session";
 import { useAuth } from "@/hooks/use-auth";
 import { loadStripe } from '@stripe/stripe-js';
+import { useTheme } from "next-themes";
+import { Label } from "@/components/ui/label";
 
 
 const companyProfileSchema = z.object({
@@ -77,6 +79,7 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const { activeCompany, activeRole, resetCompanyData, inviteMember, updateCompanyInfo, subscription, isAdmin, updateMemberRole, removeMember, createStripeCustomer } = useCompany();
   const { teamMembers, loading: loadingMembers } = useTeamMembers();
+  const { setTheme } = useTheme();
   const [isResetting, setIsResetting] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
@@ -408,6 +411,35 @@ export default function SettingsPage() {
               <CardDescription>Actualiza la información de tu empresa.</CardDescription>
             </CardHeader>
             {renderProfileContent()}
+        </Card>
+
+        <Card>
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <Palette className="h-6 w-6"/>
+                <CardTitle className="font-headline">Apariencia</CardTitle>
+              </div>
+              <CardDescription>Personaliza la apariencia de la aplicación.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <div className="space-y-2">
+                    <Label>Tema</Label>
+                    <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => setTheme('light')}>
+                            <Sun className="mr-2 h-4 w-4" />
+                            Claro
+                        </Button>
+                        <Button variant="outline" onClick={() => setTheme('dark')}>
+                            <Moon className="mr-2 h-4 w-4" />
+                            Oscuro
+                        </Button>
+                        <Button variant="outline" onClick={() => setTheme('system')}>
+                            <Laptop className="mr-2 h-4 w-4" />
+                            Sistema
+                        </Button>
+                    </div>
+                </div>
+            </CardContent>
         </Card>
 
         {isAdmin && (
