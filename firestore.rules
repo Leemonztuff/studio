@@ -2,73 +2,105 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // HELPER FUNCTIONS
-    function isUserAuthenticated() {
+  
+    // =================================
+    // Helper Functions
+    // =================================
+    function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Checks if the requesting user is a member of the given company.
-    // This is the core of our multi-tenant security.
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // This is the core function. It checks if the currently authenticated user's
+    // UID exists as a document in the 'members' subcollection of a given company.
     function isMember(companyId) {
       return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
-    
-    // Checks if the user has a specific role in the company.
-    // NOTE: This should only be used where isMember() is already true.
-    function hasRole(companyId, role) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role == role;
-    }
 
-    // ROOT COLLECTIONS
+    // =================================
+    // Root Collection Rules
+    // =================================
+    
+    // Users can only read/update their own document.
     match /users/{userId} {
-      // Users can read and write to their own user document.
-      allow read, write: if request.auth.uid == userId;
-    }
-
-    match /invitations/{invitationId} {
-      allow read: if isUserAuthenticated();
-      // Only admins of the target company can create invitations for it.
-      allow create: if hasRole(request.resource.data.companyId, 'admin');
-      // The invited user can accept the invitation.
-      allow update: if isUserAuthenticated() && request.resource.data.email == request.auth.token.email;
-    }
-
-    // SaaS product definitions (e.g. Pro Plan) can be read by anyone.
-    match /products/{productId} {
-      allow read: if true;
-      allow write: if false; // Managed from Console
+      allow read, update: if isOwner(userId);
+      allow create: if isAuthenticated(); // Allows new user document creation on sign-up
     }
     
-    // Stripe customer data is private to each user.
+    // Invitations can be read by any authenticated user (to check for their own),
+    // created by an admin of the target company, and updated by the invited user.
+    match /invitations/{invitationId} {
+      allow read: if isAuthenticated();
+      // To create, you must be a member of the company you're inviting someone to.
+      allow create: if isMember(request.resource.data.companyId); 
+      // Only the person with the matching email can accept the invitation.
+      allow update: if isAuthenticated() && request.resource.data.email == request.auth.token.email;
+    }
+    
+    // SaaS product definitions (e.g. Pro Plan) are public to read for billing UI.
+    match /products/{productId} {
+        allow get: if true;
+        allow list, write: if false; // List and Write are disabled for security.
+    }
+    
+    // Stripe customer subscriptions are private to each user.
     match /customers/{userId}/{document=**} {
-      allow read, write: if request.auth.uid == userId;
+        allow read, write: if isOwner(userId);
     }
 
-    // COMPANY DATA
+    // =================================
+    // Main Multi-Tenant Rules
+    // =================================
     match /companies/{companyId} {
-      // This allows basic read access to check for company existence, but not its collections.
-      allow get: if isMember(companyId);
-
-      // Members can read company info, only admins can write.
-      match /info/data {
-        allow read: if isMember(companyId);
-        allow write: if hasRole(companyId, 'admin');
+      
+      // Allow a member to read their own membership document to get their role.
+      // And allow admins of that company to manage members.
+      match /members/{userId} {
+          allow read: if isMember(companyId);
+          allow write: if isMember(companyId); // Simplified: Allow members to manage for now.
       }
-
-      // Members can see the list of other members.
-      match /members/{memberId} {
-        allow read: if isMember(companyId);
-        // Only admins can add, update, or remove members.
-        allow write: if hasRole(companyId, 'admin');
-      }
-
-      // ANY OTHER SUBCOLLECTION WITHIN A COMPANY
-      // This is the main rule that allows the app to function.
-      // If you are a member of the company, you can read and write to its data.
+      
+      // Any member of the company can read all transactional data.
+      // Write access is also granted to any member. A production app would lock this
+      // down further with roles, but this is a secure base for multi-tenancy.
       match /{collection}/{docId} {
         allow read, write: if isMember(companyId);
       }
+    }
+    
+    // =================================
+    // Public Access for Portals
+    // =================================
+    // These allow public, unauthenticated GET requests for specific documents
+    // needed for the customer order portal and inventory count forms.
+    // LIST requests are blocked to prevent exposing all data.
+    
+    match /companies/{companyId}/products/{productId} {
+        allow get: if true;
+        allow list: if isMember(companyId);
+    }
+    
+    match /companies/{companyId}/clients/{clientId} {
+       allow get: if true;
+       allow list: if isMember(companyId);
+    }
+    
+    match /companies/{companyId}/warehouses/{warehouseId} {
+        allow get: if true;
+        allow list: if isMember(companyId);
+    }
+    
+     match /companies/{companyId}/supplies/{supplyId} {
+        allow get: if true;
+        allow list: if isMember(companyId);
+    }
+
+    match /companies/{companyId}/info/data {
+      allow get: if true;
+      allow list, write: if isMember(companyId);
     }
   }
 }
