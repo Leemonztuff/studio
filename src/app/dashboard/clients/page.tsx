@@ -21,13 +21,16 @@ export default function ClientsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [initialData, setInitialData] = useState<Partial<ClientFormValues> | undefined>(undefined);
   
-  const handleAdd = (values: ClientFormValues) => addClient(values);
+  const handleAdd = async (values: ClientFormValues) => {
+    await addClient(values);
+    return true;
+  };
   
-  const handleUpdate = (values: ClientFormValues) => {
+  const handleUpdate = async (values: ClientFormValues) => {
     if ('id' in values) {
-      updateClient((values as Client).id, values);
+      await updateClient((values as Client).id, values);
     }
-    return Promise.resolve(true);
+    return true;
   };
   
   const handleCopyPortalLink = (clientId: string) => {

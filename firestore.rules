@@ -1,83 +1,61 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Los usuarios solo pueden leer/escribir su propio documento de usuario.
+    
+    // Función para verificar si el usuario es miembro de la empresa
+    function isMember(companyId) {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
+    }
+
+    // El usuario solo puede leer/escribir su propio documento
     match /users/{userId} {
       allow read, write: if request.auth.uid == userId;
     }
 
-    // Un usuario puede leer/escribir cualquier documento dentro de una empresa
-    // si su ID de usuario está en el mapa 'companies' de su propio documento de usuario.
-    // Esta es la regla principal que asegura la arquitectura multi-inquilino.
-    match /companies/{companyId}/{document=**} {
-      allow read, write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] != null;
+    // Reglas para las colecciones dentro de cada empresa
+    match /companies/{companyId} {
+      
+      // Permite leer la información de la empresa si eres miembro
+      match /info/data {
+        allow read: if isMember(companyId);
+        allow write: if isMember(companyId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] == 'admin';
+      }
+
+      // Permite a los usuarios autenticados leer la lista de miembros para verificar roles
+      match /members/{memberId} {
+        allow read: if request.auth != null;
+        allow write: if isMember(companyId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[companyId] == 'admin';
+      }
+
+      // Regla especial para ajustes de inventario para permitir la consulta del número
+      match /inventory_adjustments/{adjustmentId} {
+        allow list, read: if isMember(companyId);
+        allow create, update: if isMember(companyId);
+      }
+      
+      // Regla para el resto de las subcolecciones de la empresa
+      match /{collection}/{docId} {
+        allow read, write: if isMember(companyId);
+      }
     }
-    
-    // Reglas para invitaciones
+
+    // Reglas para colecciones a nivel raíz (invitaciones, suscripciones, etc.)
     match /invitations/{invitationId} {
-      // Cualquier usuario autenticado puede leer y crear invitaciones.
-      allow read, create: if request.auth != null;
-      // Solo un admin de la empresa de la invitación puede actualizarla o borrarla.
-      allow update, delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[resource.data.companyId] == 'admin';
+       allow read, create: if request.auth != null;
+       // Solo un admin de la empresa objetivo puede modificar o borrar la invitación
+       allow update, delete: if isMember(resource.data.companyId) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies[resource.data.companyId] == 'admin';
     }
 
-    // Reglas para suscripciones (Stripe)
+    // Los productos y clientes de Stripe son gestionados por el backend (webhooks)
+    // Se puede restringir el acceso si fuera necesario, pero por ahora se deja abierto
+    // para la lógica del backend.
     match /customers/{userId}/{document=**} {
-        allow read: if request.auth.uid == userId;
+      allow read, write: if request.auth.uid == userId;
     }
-
-    // --- REGLAS PARA PORTALES PÚBLICOS ---
-    
-    // Permite la lectura PÚBLICA de la información de la empresa y el cliente para el portal de pedidos.
-    match /companies/{companyId}/info/data {
-      allow get: if true;
-    }
-    match /companies/{companyId}/clients/{clientId} {
-      allow get: if true;
-    }
-
-    // Permite la lectura PÚBLICA de productos activos para el portal de pedidos.
-    match /companies/{companyId}/products/{productId} {
-      allow get: if resource.data.status == 'active';
-    }
-
-    // Permite la lectura PÚBLICA de convenios y listas de precios.
-    match /companies/{companyId}/covenants/{covenantId} {
-      allow get: if true;
-    }
-    match /companies/{companyId}/pricelists/{pricelistId} {
-        allow get: if true;
-    }
-    
-    // Permite que CUALQUIERA (con el enlace) cree una nueva nota de pedido a través del portal.
-    match /companies/{companyId}/orders/{orderId} {
-        allow create: if true; 
-    }
-    // Permite que CUALQUIERA (con el enlace) cree una nueva proforma a través del portal.
-    match /companies/{companyId}/proforma_invoices/{proformaId} {
-        allow create: if true;
-    }
-
-    // Permite la lectura PÚBLICA de almacenes para el formulario de inventario
-    match /companies/{companyId}/warehouses/{warehouseId} {
-        allow get: if true;
-    }
-    // Permite la lectura PÚBLICA de insumos para el formulario de inventario
-    match /companies/{companyId}/supplies/{supplyId} {
-        allow get: if true;
-    }
-    
-    // Permite que CUALQUIERA (con el enlace) cree un nuevo ajuste de inventario.
-    match /companies/{companyId}/inventory_adjustments/{adjustmentId} {
-        allow create: if true;
-    }
-
-    // Permite la creación de notificaciones por parte de cualquiera (portales públicos)
-    match /companies/{companyId}/notifications/{notificationId} {
-      allow create: if true;
+     match /products/{productId}/{document=**} {
+      allow read;
+      allow write: if false; // Nadie puede escribir los productos del SaaS desde el cliente
     }
   }
 }

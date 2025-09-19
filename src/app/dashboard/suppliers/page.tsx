@@ -19,12 +19,15 @@ export default function SuppliersPage() {
     { header: "Registrado el", accessor: (s: Supplier) => s.createdAt ? format(s.createdAt.toDate(), 'dd/MM/yyyy') : '-', hiddenOnMobile: true },
   ];
 
-  const handleAdd = (values: SupplierFormValues) => addSupplier(values);
-  const handleUpdate = (values: SupplierFormValues) => {
+  const handleAdd = async (values: SupplierFormValues) => {
+    await addSupplier(values);
+    return true;
+  };
+  const handleUpdate = async (values: SupplierFormValues) => {
     if ('id' in values) {
-      updateSupplier((values as Supplier).id, values);
+      await updateSupplier((values as Supplier).id, values);
     }
-     return Promise.resolve(true);
+    return true;
   };
 
   return (
