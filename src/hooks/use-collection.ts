@@ -16,6 +16,7 @@ import {
   WithFieldValue,
   UpdateData,
   orderBy,
+  limit,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useCompany } from "@/hooks/use-company";
@@ -28,7 +29,9 @@ export interface DocumentWithId extends DocumentData {
 
 export function useCollection<T extends DocumentWithId>(
   collectionName: string,
-  orderByField: string = "createdAt"
+  orderByField: string = "createdAt",
+  orderDirection: "asc" | "desc" = "desc",
+  limitCount?: number
 ) {
   const { activeCompany } = useCompany();
   const [data, setData] = useState<T[]>([]);
@@ -54,7 +57,11 @@ export function useCollection<T extends DocumentWithId>(
       db,
       `companies/${activeCompany.id}/${collectionName}`
     );
-    const q = query(collectionRef, orderBy(orderByField, "desc"));
+    
+    let q = query(collectionRef, orderBy(orderByField, orderDirection));
+    if (limitCount) {
+        q = query(q, limit(limitCount));
+    }
 
     const unsubscribe = onSnapshot(
       q,
@@ -81,7 +88,7 @@ export function useCollection<T extends DocumentWithId>(
     );
 
     return () => unsubscribe();
-  }, [activeCompany, collectionName, toast, orderByField]);
+  }, [activeCompany, collectionName, toast, orderByField, orderDirection, limitCount]);
 
   const addItem = useCallback(
     async (itemData: WithFieldValue<Omit<T, "id" | "createdAt">>) => {

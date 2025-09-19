@@ -79,7 +79,7 @@ export function useInvoices() {
     data: invoices,
     loading,
     error,
-  } = useCollection<Invoice>("invoices");
+  } = useCollection<Invoice>("invoices", "date");
   const { toast } = useToast();
 
   const getCollection = useCallback((collectionName: string) => {

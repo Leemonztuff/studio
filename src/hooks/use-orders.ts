@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useCallback } from "react";
@@ -89,7 +88,7 @@ export function useOrders() {
     loading,
     addItem: baseAddItem,
     updateItem,
-  } = useCollection<Order>("orders");
+  } = useCollection<Order>("orders", "date");
   const { toast } = useToast();
 
   const getOrdersCollection = useCallback(() => {
