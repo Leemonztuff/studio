@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -33,7 +34,7 @@ export function useCollection<T extends DocumentWithId>(
   orderDirection: "asc" | "desc" = "desc",
   limitCount?: number
 ) {
-  const { activeCompany } = useCompany();
+  const { activeCompany, loading: companyLoading } = useCompany(); // <-- Obtener el estado de carga
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
@@ -46,9 +47,10 @@ export function useCollection<T extends DocumentWithId>(
   }, [activeCompany, collectionName]);
 
   useEffect(() => {
-    if (!activeCompany) {
+    // No hacer nada si el contexto de la empresa aún está cargando o no es válido.
+    if (companyLoading || !activeCompany) {
       setData([]);
-      setLoading(false);
+      setLoading(false); // No estamos "cargando" esta colección si no hay empresa.
       return;
     }
 
@@ -88,7 +90,7 @@ export function useCollection<T extends DocumentWithId>(
     );
 
     return () => unsubscribe();
-  }, [activeCompany, collectionName, toast, orderByField, orderDirection, limitCount]);
+  }, [activeCompany, companyLoading, collectionName, toast, orderByField, orderDirection, limitCount]);
 
   const addItem = useCallback(
     async (itemData: WithFieldValue<Omit<T, "id" | "createdAt">>) => {
