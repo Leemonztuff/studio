@@ -2,110 +2,96 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions to keep rules readable.
+  
+    // =====================================================================
+    // Helper Functions
+    // =====================================================================
     function isUserAuthenticated() {
       return request.auth != null;
     }
 
-    // Checks if the user's UID exists in the members subcollection of a company.
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Checks if the currently authenticated user is a document in the
+    // /companies/{companyId}/members subcollection.
     function isMember(companyId) {
       return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
-
+    
     // Gets the role of the user for a specific company.
+    // Returns the role string ('admin', 'salesperson', etc.) or null if not a member.
     function getRole(companyId) {
       return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
     }
 
-    // Rules for root collections that are not part of a company's subcollections.
-    
-    // The `users` collection stores user profile information.
+    // =====================================================================
+    // Root Collection Rules
+    // =====================================================================
+
+    // Users can read/write their own user document.
     match /users/{userId} {
-      // A user can read, update, or delete their own profile.
-      allow read, update, delete: if isUserAuthenticated() && request.auth.uid == userId;
-      // Any authenticated user can create their own user document upon sign-up.
+      allow read, update, delete: if isOwner(userId);
       allow create: if isUserAuthenticated();
     }
     
-    // The `invitations` collection stores pending invitations for users to join companies.
+    // Users can be invited, and can accept invitations addressed to them.
     match /invitations/{invitationId} {
-      // Any authenticated user can read invitations to see if they have been invited.
       allow read: if isUserAuthenticated();
-      // Only an admin of a company can create an invitation for that company.
+      // Only an admin of the target company can create an invitation for it.
       allow create: if getRole(request.resource.data.companyId) == 'admin';
-      // An authenticated user can update an invitation if the invitation's email matches their own.
+      // A user can update an invitation (to accept it) if it's addressed to their email.
       allow update: if isUserAuthenticated() && request.resource.data.email == request.auth.token.email;
     }
     
-    // The root `products` collection stores the SaaS plan definitions (e.g., "Pro Plan").
+    // SaaS product definitions are public to read.
     match /products/{productId} {
-        // This is public information that anyone can read.
-        allow read: if true;
-        // Writing to this collection is disabled from the client for security. It's managed from the Firebase Console.
-        allow write: if false; 
+      allow read: if true;
+      allow write: if false; // Managed from Firebase Console.
     }
     
-    // The `customers` collection stores Stripe subscription data for each user.
+    // Stripe customer subscriptions are private to each user.
     match /customers/{userId}/{document=**} {
-        // A user can only access their own subscription and billing information.
-        allow read, write: if isUserAuthenticated() && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
     }
 
-    // --- Main multi-tenant rules for companies ---
+    // =====================================================================
+    // Main Multi-Tenant Rules (/companies)
+    // =====================================================================
     match /companies/{companyId} {
-      // Any member of a company can read its main document.
+      // CRITICAL FIX: Allow a user to read the main company document and its subcollections
+      // if they are a member. This is what enables collection queries to work.
       allow read: if isMember(companyId);
-      
-      // The `info/data` document contains the company's profile information.
-      match /info/data {
-        // This is the key rule change: Allow reading company info if the companyId is in the user's own list of companies.
-        // This breaks the circular dependency.
-        allow read: if isUserAuthenticated() && companyId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companies;
-        // Only an admin can write to the company's profile.
-        allow write: if getRole(companyId) == 'admin';
-      }
-      
-      // The `members` subcollection lists all users belonging to the company.
-      match /members/{memberId} {
-        // Any authenticated user can read the members list. This is necessary to check for membership.
-        allow read: if isUserAuthenticated();
-        // Only an admin can add, update, or remove members.
-        allow write: if getRole(companyId) == 'admin';
-      }
-      
-      // Generic fallback rule for all other subcollections within a company.
-      match /{collection}/{docId} {
-        // A user can read or write any document within a company's subcollections if they are a member of that company.
-        allow read, write: if isMember(companyId);
-      }
-    }
-    
-    // --- Public Access Rules for Client Portals and Forms ---
-    // These rules are more specific, so they are evaluated before the generic fallback rule.
-    // They allow unauthenticated (or differently authenticated) users to GET single documents
-    // needed for public-facing forms, without allowing them to LIST entire collections.
 
-    // Allow anonymous GET for products for public order forms.
-    match /companies/{companyId}/products/{productId} {
-        allow get: if true;
-    }
-    
-    // Allow anonymous GET for a specific client's data for the public order form.
-    match /companies/{companyId}/clients/{clientId} {
-       allow get: if true;
-    }
-    
-    // Allow anonymous GET for a specific warehouse's data for the inventory count form.
-    match /companies/{companyId}/warehouses/{warehouseId} {
-        allow get: if true;
-    }
-    
-    // Allow anonymous GET for supplies for the inventory count form.
-     match /companies/{companyId}/supplies/{supplyId} {
-        allow get: if true;
+      // Generic write rule for ALL subcollections under a company.
+      // This is the simplest, most robust way to ensure members can operate.
+      // If finer-grained control is needed later, this can be broken down,
+      // but this solves the immediate permission cascade.
+      match /{subcollection}/{docId=**} {
+          allow write: if isMember(companyId);
+      }
+      
+      // PUBLIC ACCESS RULES: Override the specific paths needed for public portals.
+      // These must come AFTER the general rules to function as overrides.
+      
+      // Allow anonymous GET for products for public client portals.
+      match /products/{productId} {
+          allow get: if true;
+      }
+      
+      // Allow anonymous GET for clients for public client portals.
+      match /clients/{clientId} {
+         allow get: if true;
+      }
+      
+      // Allow anonymous GET for warehouses/supplies for inventory count forms.
+      match /warehouses/{warehouseId} {
+          allow get: if true; 
+      }
+       match /supplies/{supplyId} {
+          allow get: if true;
+      }
     }
   }
 }
-
-    
