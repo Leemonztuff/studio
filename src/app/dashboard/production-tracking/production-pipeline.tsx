@@ -23,11 +23,11 @@ import {
 } from "@/components/ui/tooltip";
 
 
-const statusConfig: Record<ProductionStatus, { title: string; icon: React.ElementType }> = {
-  pending: { title: "Pendiente", icon: Play },
-  in_process: { title: "En Proceso", icon: Rocket },
-  completed: { title: "Completada", icon: CheckCircle },
-  cancelled: { title: "Anulada", icon: Ban },
+const statusConfig: Record<ProductionStatus, { title: string; icon: React.ElementType, colorClass: string }> = {
+  pending: { title: "Pendiente", icon: Play, colorClass: "text-yellow-600" },
+  in_process: { title: "En Proceso", icon: Rocket, colorClass: "text-primary" },
+  completed: { title: "Completada", icon: CheckCircle, colorClass: "text-emerald-600" },
+  cancelled: { title: "Anulada", icon: Ban, colorClass: "text-destructive" },
 };
 
 const ProductionBatchCard = ({ batch }: { batch: ProductionBatch }) => {
@@ -128,8 +128,8 @@ export function ProductionPipeline() {
         const statusBatches = groupedBatches[status] || [];
         return (
           <div key={status} className="p-2 rounded-lg bg-muted/50">
-            <h3 className="font-semibold text-md mb-3 flex items-center gap-2 px-2">
-                <Icon className="h-5 w-5 text-primary" />
+            <h3 className={`font-semibold text-md mb-3 flex items-center gap-2 px-2 ${config.colorClass}`}>
+                <Icon className="h-5 w-5" />
                 {config.title}
                 <span className="ml-auto text-sm font-normal text-muted-foreground">{statusBatches.length}</span>
             </h3>
