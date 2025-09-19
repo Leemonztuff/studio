@@ -85,9 +85,10 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         }
 
         setLoading(true);
+        // Corrected Flow: Get roles directly from the user object provided by useAuth
         const userCompanies = (user as any).companies as Record<string, UserRole> || {};
-        
         setCompanyRoles(userCompanies);
+        
         const companyIds = Object.keys(userCompanies);
 
         if (companyIds.length === 0) {
@@ -101,7 +102,7 @@ export const CompanyProvider = ({ children }: { children: ReactNode }) => {
         setNeedsCompanySetup(false);
         
         const unsubscribes = companyIds.map(id => {
-            const companyInfoRef = doc(db, `companies/${id}/info/data`);
+            const companyInfoRef = doc(db, `companies/${id}/info`, 'data');
             return onSnapshot(companyInfoRef, (snap) => {
                 if (snap.exists()) {
                     const companyData = { id, ...snap.data() } as Company;
@@ -423,5 +424,7 @@ export const useCompany = () => {
     }
     return context;
 };
+
+    
 
     
