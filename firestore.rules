@@ -3,34 +3,20 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // =================================
-    // Helper Functions
-    // =================================
-
+    // Helper functions
     function isUserAuthenticated() {
       return request.auth != null;
     }
 
-    // Checks if the requesting user is a member of the specified company.
-    function isMember(companyId) {
-      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
-    }
-    
-    // Gets the role of the requesting user for a specific company.
     function getRole(companyId) {
       return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
     }
-    
-    // Checks if the user has a specific role or a set of roles.
-    function hasAnyRole(companyId, roles) {
-      let userRole = getRole(companyId);
-      return userRole in roles;
+
+    function isMember(companyId) {
+      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
 
-    // =================================
-    // Root Collections Rules
-    // =================================
-
+    // Rules for root collections
     match /users/{userId} {
       allow read, update: if request.auth.uid == userId;
       allow create: if isUserAuthenticated();
@@ -38,108 +24,120 @@ service cloud.firestore {
     
     match /invitations/{invitationId} {
       allow read: if isUserAuthenticated();
-      allow create: if hasAnyRole(request.resource.data.companyId, ['admin']);
-      // Allow the invited user to accept the invitation, which updates the status
+      allow create: if getRole(request.resource.data.companyId) == 'admin';
       allow update: if isUserAuthenticated() && request.resource.data.email == request.auth.token.email;
     }
     
-    // SaaS product definitions (e.g. Pro Plan) - public to read
     match /products/{productId} {
         allow read: if true;
         allow write: if false; // Only manageable from Firebase Console
     }
     
-    // Stripe customer subscriptions - only accessible by the customer themselves
     match /customers/{userId}/{document=**} {
         allow read, write: if request.auth.uid == userId;
     }
 
-    // =================================
-    // Multi-Tenant Company Rules
-    // =================================
-
+    // Main multi-tenant rules
     match /companies/{companyId} {
       
-      // Company-level documents
+      // Company info can be read by members, written by admin
       match /info/data {
         allow read: if isMember(companyId);
-        allow write: if hasAnyRole(companyId, ['admin']);
+        allow write: if getRole(companyId) == 'admin';
       }
       
+      // Members can read other members, admin can write
       match /members/{memberId} {
         allow read: if isMember(companyId);
-        allow write: if hasAnyRole(companyId, ['admin']);
+        allow create, update, delete: if getRole(companyId) == 'admin';
       }
 
-      // Default read for all members on most subcollections
-      match /{collection}/{docId} {
+      match /clients/{docId} {
+        allow get: if true; // Public read for portal
+        allow list, read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+
+      match /products/{docId} {
+        allow get: if true; // Public read for portal
+        allow list, read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+      
+       match /supplies/{docId} {
+        allow get: if true; // Public read for portal
+        allow list, read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+      
+      match /orders/{docId} {
         allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
+        allow delete: if getRole(companyId) == 'admin';
       }
       
-      // Granular Write Rules per Collection
-      match /clients/{clientId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'salesperson']);
-      }
-      match /products/{productId} {
-        allow write: if hasAnyRole(companyId, ['admin']);
-      }
-       match /supplies/{supplyId} {
-        allow write: if hasAnyRole(companyId, ['admin']);
-      }
-      match /suppliers/{supplierId} {
-        allow write: if hasAnyRole(companyId, ['admin']);
-      }
-      match /carriers/{carrierId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'operator']);
-      }
-      match /covenants/{covenantId} {
-        allow write: if hasAnyRole(companyId, ['admin']);
-      }
-      match /pricelists/{pricelistId} {
-        allow write: if hasAnyRole(companyId, ['admin']);
-      }
-      match /warehouses/{warehouseId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'operator']);
+      match /invoices/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson' || getRole(companyId) == 'accountant';
+        allow delete: if getRole(companyId) == 'admin';
       }
       
-      // Transactional Documents
-      match /orders/{orderId} {
-        allow create, update: if hasAnyRole(companyId, ['admin', 'salesperson']);
-      }
-      match /proforma_invoices/{proformaId} {
-        allow create, update: if hasAnyRole(companyId, ['admin', 'salesperson']);
-      }
-      match /delivery_notes/{deliveryNoteId} {
-        allow create, update: if hasAnyRole(companyId, ['admin', 'operator', 'salesperson']);
-      }
-      match /invoices/{invoiceId} {
-        allow create, update: if hasAnyRole(companyId, ['admin', 'salesperson', 'accountant']);
-      }
-       match /receipts/{receiptId} {
-        allow create: if hasAnyRole(companyId, ['admin', 'salesperson', 'accountant']);
-      }
-      match /purchases/{purchaseId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'accountant']);
-      }
-      match /expenses/{expenseId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'accountant']);
-      }
-       match /work_orders/{workOrderId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'operator']);
-      }
-      match /inventory_adjustments/{adjustmentId} {
-        allow create, update: if hasAnyRole(companyId, ['admin', 'operator']);
+      match /proforma_invoices/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
+        allow delete: if getRole(companyId) == 'admin';
       }
       
-      // Notifications and internal collections
-       match /notifications/{notificationId} {
-        allow read, write: if isMember(companyId);
+      match /delivery_notes/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
+        allow delete: if getRole(companyId) == 'admin';
       }
-       match /cash_flow_entries/{entryId} {
-        allow read, write: if hasAnyRole(companyId, ['admin', 'accountant']);
+      
+      match /receipts/{docId} {
+        allow read: if isMember(companyId);
+        allow create: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
+        allow update, delete: if getRole(companyId) == 'admin';
       }
-       match /treasury_accounts/{accountId} {
-        allow write: if hasAnyRole(companyId, ['admin', 'accountant']);
+
+      match /expenses/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+      
+      match /purchases/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+      
+      match /treasury_accounts/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+      
+      match /work_orders/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+      
+      match /inventory_adjustments/{docId} {
+        allow read: if isMember(companyId);
+        allow create, update: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
+        allow delete: if getRole(companyId) == 'admin';
+      }
+
+      // Default for other collections (less critical)
+      match /{collection}/{docId} {
+          allow read: if isMember(companyId);
+          // Default write for admins to prevent blockage
+          allow write: if getRole(companyId) == 'admin';
       }
     }
   }
