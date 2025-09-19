@@ -1,100 +1,74 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
   
     // Helper functions
-    function isUserAuthenticated() {
+    function isAuthenticated() {
       return request.auth != null;
     }
 
-    function getCompanyId() {
-      return request.auth.token.companies[0]; // Simplified for single company context
-    }
-    
     function isMember(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data != null;
+      return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
     
-    function hasRole(companyId, role) {
-      let userRole = get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
-      if (role == 'member') {
-        return userRole != null;
-      }
-      return userRole == role;
+    function getRole(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
     }
 
     // Rules for root collections
     match /users/{userId} {
       allow read, update, delete: if request.auth.uid == userId;
-      allow create: if isUserAuthenticated();
+      allow create: if isAuthenticated();
     }
     
     match /invitations/{invitationId} {
-      allow read: if isUserAuthenticated();
-      allow create: if hasRole(request.resource.data.companyId, 'admin');
-      allow update: if isUserAuthenticated() && request.resource.data.email == request.auth.token.email;
+      allow read: if isAuthenticated();
+      // Only admins of the company being invited to can create an invitation.
+      allow create: if getRole(request.resource.data.companyId) == 'admin';
+      // The invited user can accept the invitation.
+      allow update: if isAuthenticated() && request.resource.data.email == request.auth.token.email;
     }
     
     // SaaS product definitions (e.g. Pro Plan) - public to read
     match /products/{productId} {
-        allow read: if true;
-        allow write: if false; // Only manageable from Firebase Console
+      allow read: if true;
+      allow write: if false; // Only manageable from Firebase Console
     }
     
     // Stripe customer subscriptions
     match /customers/{userId}/{document=**} {
-        allow read, write: if request.auth.uid == userId;
+      allow read, write: if request.auth.uid == userId;
     }
 
     // Main multi-tenant rules
     match /companies/{companyId} {
-      allow read: if isMember(companyId);
-      
-      // Company info can be read by members, written by admin
+      // Members can read all documents within their company, but can't list all companies.
+      allow list: if false;
+      allow get: if isMember(companyId);
+
+      // Specific subcollection rules
       match /info/data {
         allow read: if isMember(companyId);
-        allow write: if hasRole(companyId, 'admin');
+        allow write: if getRole(companyId) == 'admin';
       }
       
-      // Members can read other members, admin can write
       match /members/{memberId} {
         allow read: if isMember(companyId);
-        allow write: if hasRole(companyId, 'admin');
+        allow write: if getRole(companyId) == 'admin';
       }
       
-      // All other subcollections can be read by members, and written to by members.
-      // Specific write logic should be more granular in a production app.
-      // For now, this allows the app to function.
+      // Generic rule for most business data collections
       match /{collection}/{docId} {
+        // Any member of the company can read.
         allow read: if isMember(companyId);
-        // Allow write access to admins, and specific roles for certain collections
-        allow write: if hasRole(companyId, 'admin') ||
-                       (collection == 'orders' && hasRole(companyId, 'salesperson')) ||
-                       (collection == 'clients' && hasRole(companyId, 'salesperson')) ||
-                       (collection == 'invoices' && (hasRole(companyId, 'salesperson') || hasRole(companyId, 'accountant'))) ||
-                       (collection == 'expenses' && hasRole(companyId, 'accountant'));
-                       
-        // Default allow create/update/delete for any member for now to prevent blocking UI
-        allow create, update, delete: if isMember(companyId);
+        // Any member of the company can create, update, or delete for now.
+        // This is a permissive rule to get the app working. For production,
+        // you would add more granular checks, e.g. based on roles.
+        // Example: allow write: if getRole(companyId) == 'admin';
+        allow write: if isMember(companyId);
       }
-    }
-    
-    // Public access for client portal and inventory count forms
-    match /companies/{companyId}/products/{productId} {
-        allow get: if true; // Allow anonymous read for public portals
-        allow list: if isMember(companyId);
-    }
-    
-    match /companies/{companyId}/clients/{clientId} {
-       allow get: if true; // Allow anonymous read for public portals
-    }
-    
-    match /companies/{companyId}/warehouses/{warehouseId} {
-        allow get: if true; // Allow anonymous read for inventory count
-    }
-     match /companies/{companyId}/supplies/{supplyId} {
-        allow get: if true; // Allow anonymous read for inventory count
     }
   }
 }
