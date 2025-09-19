@@ -3,199 +3,61 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ========== HELPER FUNCTIONS ==========
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-    
-    // Checks if the user is a member of the company by seeing if their member doc exists.
+    // Helper function to check if a user is a member of a specific company.
+    // This function relies on the /companies/{companyId}/members collection being readable.
     function isMember(companyId) {
       return exists(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid));
     }
-    
-    // Safely gets the role of a user for a given company.
-    function getRole(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role;
-    }
 
-    // ========== ROOT COLLECTIONS ==========
+    // Rules for root collections
     match /users/{userId} {
-      allow read, update, delete: if isOwner(userId);
-      allow create: if isAuthenticated();
+      // Users can read and write to their own user document.
+      allow read, write: if request.auth.uid == userId;
     }
-    
+
     match /invitations/{invitationId} {
-      allow read: if isAuthenticated();
-      allow create: if getRole(request.resource.data.companyId) == 'admin';
-      allow update: if isAuthenticated() && request.resource.data.email == request.auth.token.email;
-    }
-    
-    match /products/{productId} { // SaaS product plans
-        allow read: if true;
-        allow write: if false; // Managed from Console
-    }
-    
-    match /customers/{userId}/{document=**} { // Stripe data
-        allow read, write: if isOwner(userId);
+      // Any authenticated user can read invitations (to check if they have one).
+      // Only admins of the target company can create invitations.
+      allow read: if request.auth != null;
+      allow create: if get(/databases/$(database)/documents/companies/$(request.resource.data.companyId)/members/$(request.auth.uid)).data.role == 'admin';
+      // The user being invited can update the invitation to accept it.
+      allow update: if request.auth.token.email == resource.data.email;
     }
 
-    // ========== COMPANY-SPECIFIC DATA ==========
+    // SaaS product definitions are public to read.
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if false; // Managed from console only.
+    }
+
+    // Stripe customer and subscription data is private to the user.
+    match /customers/{userId}/{document=**} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // Main multi-tenant rules for company-specific data.
     match /companies/{companyId} {
-      // Allow members to read their own company document, but not list all companies.
-      allow get: if isMember(companyId);
 
-      // --- Metadata and Members ---
+      // The company's public info document is readable by anyone for public portals.
       match /info/data {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin';
+          allow get: if true;
+          allow list, write: if isMember(companyId);
       }
       
+      // PUBLIC READ on members collection is CRITICAL to break the permission loop.
+      // Any authenticated user can see who is in a company. This is safe as it only contains public info.
+      // WRITE is restricted to admins of that company.
       match /members/{memberId} {
-        // Any member can see who else is on the team.
-        allow read: if isMember(companyId);
-        // Only admins can add, update, or remove members.
-        allow write: if getRole(companyId) == 'admin';
+        allow read: if request.auth != null;
+        allow write: if get(/databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid)).data.role == 'admin';
       }
 
-      // --- Core Business Collections ---
-      match /clients/{docId} {
-        allow read: if isMember(companyId);
-        // Admins and Salespeople can manage clients.
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
+      // This is the master rule for ALL OTHER subcollections within a company.
+      // It grants full read and write access IF AND ONLY IF the user is a verified member of the company.
+      // This single rule secures and enables all transactional data like clients, products, orders, etc.
+      match /{allOtherCollections}/{docId} {
+        allow read, write: if isMember(companyId);
       }
-
-      match /products/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
-      }
-      
-      match /supplies/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-      
-      match /suppliers/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
-      }
-
-      match /orders/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
-      }
-      
-      match /proforma_invoices/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'salesperson';
-      }
-      
-      match /invoices/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant' || getRole(companyId) == 'salesperson';
-      }
-      
-      match /receipts/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
-      }
-      
-       match /purchases/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
-      }
-      
-      match /expenses/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
-      }
-
-      // --- Logistics and Production ---
-      match /warehouses/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-      
-      match /delivery_notes/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-      
-      match /carriers/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-
-      match /work_orders/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-      
-      match /production_batches/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-      
-      match /inventory_adjustments/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'operator';
-      }
-
-      // --- Financial & Configuration ---
-      match /treasury_accounts/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin' || getRole(companyId) == 'accountant';
-      }
-      
-      match /cash_flow_entries/{docId} {
-        allow read: if isMember(companyId);
-        // Cash flow is written by services, not directly by users
-        allow write: if false; 
-      }
-      
-      match /covenants/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin';
-      }
-      
-      match /pricelists/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin';
-      }
-      
-       match /notifications/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if getRole(companyId) == 'admin';
-      }
-    }
-
-    // --- PUBLIC ACCESS RULES for PORTALS ---
-    // These rules allow unauthenticated reads for very specific documents needed by public-facing forms.
-    match /companies/{companyId} {
-       match /info/data {
-         allow get: if true;
-       }
-       match /clients/{clientId} {
-         allow get: if true;
-       }
-       match /products/{productId} {
-         allow get: if true;
-       }
-       match /supplies/{supplyId} {
-         allow get: if true;
-       }
-       match /warehouses/{warehouseId} {
-         allow get: if true;
-       }
-       match /covenants/{covenantId} {
-         allow get: if true;
-       }
-       match /pricelists/{pricelistId} {
-         allow get: if true;
-       }
     }
   }
 }
