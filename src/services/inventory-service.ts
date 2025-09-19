@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview Inventory Service
  *
@@ -118,45 +119,45 @@ export async function releaseCommittedStock(
 export async function dispatchStock(
   transaction: Transaction,
   companyId: string,
-  items: { productId: string; itemType?: 'product' | 'supply'; quantity: number }[],
+  items: { productId?: string; itemId?: string; itemType: 'product' | 'supply'; quantity: number }[],
   warehouseId: string
 ) {
   for (const item of items) {
-    // Default to 'product' if itemType is not provided for backward compatibility with sales flow
-    const itemType = item.itemType || 'product';
-    const itemRef = getItemRef(companyId, item.productId, itemType);
+    const itemId = item.itemId || item.productId;
+    if (!itemId) continue;
+
+    const itemRef = getItemRef(companyId, itemId, item.itemType);
     const itemSnap = await transaction.get(itemRef);
 
     if (itemSnap.exists()) {
       const itemData = itemSnap.data() as Product | Supply;
 
-      // Handle composite products (only products can have composition)
-      if (itemType === 'product' && 'composition' in itemData && itemData.composition && itemData.composition.length > 0) {
+      if (item.itemType === 'product' && 'composition' in itemData && itemData.composition && itemData.composition.length > 0) {
         for (const component of itemData.composition) {
           const componentRef = getItemRef(companyId, component.supplyId, 'supply');
           const componentSnap = await transaction.get(componentRef);
           if (componentSnap.exists() && (componentSnap.data() as Supply).stockTracking) {
             const quantityToDecrement = component.quantity * item.quantity;
             transaction.update(componentRef, {
-              [`stock.${warehouseId}.physical`]: increment(-quantityToDecrement)
+              [`stock.${warehouseId}`]: increment(-quantityToDecrement) // Supplies have simple stock
             });
           }
         }
-        // If it's a composite product being sold, also release its own commitment
         if (itemData.stockTracking) {
            transaction.update(itemRef, {
             [`stock.${warehouseId}.committed`]: increment(-item.quantity)
           });
         }
       } else if (itemData.stockTracking) {
-        // Simple product or supply, decrement its own physical stock
-        const stockUpdate: { [key: string]: any } = {
-          [`stock.${warehouseId}.physical`]: increment(-item.quantity)
-        };
-        // If it's a product being sold, also release the commitment
-        if (itemType === 'product') {
+        const stockUpdate: { [key: string]: any } = {};
+        
+        if (item.itemType === 'product') {
+            stockUpdate[`stock.${warehouseId}.physical`] = increment(-item.quantity);
             stockUpdate[`stock.${warehouseId}.committed`] = increment(-item.quantity);
+        } else { // supply
+             stockUpdate[`stock.${warehouseId}`] = increment(-item.quantity);
         }
+        
         transaction.update(itemRef, stockUpdate);
       }
     }
@@ -184,8 +185,9 @@ export async function receiveStock(
         const itemSnap = await transaction.get(itemRef);
         
         if (itemSnap.exists() && itemSnap.data().stockTracking) {
+            const fieldPath = item.itemType === 'product' ? `stock.${warehouseId}.physical` : `stock.${warehouseId}`;
             transaction.update(itemRef, {
-                [`stock.${warehouseId}.physical`]: increment(item.quantity)
+                [fieldPath]: increment(item.quantity)
             });
         }
     }
